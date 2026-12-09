@@ -13,7 +13,7 @@
 |---|---|---|---|
 | 주영 | `juyoung` | | |
 | 지우 | `jiwoo` | | |
-| 승원 | `seungwon` | | |
+| 승원 | `seungwon` | | @kvara66 |
 
 ---
 
