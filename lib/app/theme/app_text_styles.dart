@@ -1,0 +1,26 @@
+import 'package:flutter/material.dart';
+
+import 'app_colors.dart';
+
+/// 디자인 토큰: 글자 (Pretendard)
+class AppTextStyles {
+  AppTextStyles._();
+
+  static const fontFamily = 'Pretendard';
+
+  static const largeTitle = TextStyle(
+      fontSize: 28, fontWeight: FontWeight.w700, color: AppColors.textPrimary, height: 1.3);
+  static const pageTitle = TextStyle(
+      fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.textPrimary, height: 1.3);
+  static const sectionTitle = TextStyle(
+      fontSize: 20, fontWeight: FontWeight.w600, color: AppColors.textPrimary, height: 1.35);
+  static const cardTitle = TextStyle(
+      fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.textPrimary, height: 1.4);
+  static const body = TextStyle(
+      fontSize: 15, fontWeight: FontWeight.w400, color: AppColors.textPrimary, height: 1.5);
+  static const bodySecondary = TextStyle(
+      fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.textSecondary, height: 1.5);
+  static const caption = TextStyle(
+      fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary, height: 1.4);
+  static const button = TextStyle(fontSize: 16, fontWeight: FontWeight.w600);
+}
