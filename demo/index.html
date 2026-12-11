@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>펫토리얼 데모</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root, [data-theme="green"]{
+  --p:#83A996; --pd:#5C8B73; --s:#F3A996; --a:#FFD98B;
+  --bg:#FFF8ED; --sf:#F1F7F3; --card:#FFFFFF; --tx:#2E3A32; --mut:#7C877F; --line:#E7ECE8;
+  --fur:#F6D9A8; --fur2:#FFF1D6; --furd:#E2B97A;
+}
+[data-theme="purple"]{
+  --p:#7766FF; --pd:#5A48E8; --s:#B894FF; --a:#FFB86B;
+  --bg:#F8F7FF; --sf:#F1EFFF; --card:#FFFFFF; --tx:#1F1F2E; --mut:#7D7A93; --line:#E9E7F5;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--tx);
+  background:radial-gradient(1200px 600px at 20% 0%, color-mix(in srgb,var(--p) 18%,transparent), transparent 60%),
+             radial-gradient(900px 500px at 100% 100%, color-mix(in srgb,var(--s) 22%,transparent), transparent 60%), var(--bg);
+  display:flex;align-items:center;justify-content:center;gap:40px;transition:background .4s}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select{font:inherit;color:inherit}
+
+/* ---------- 데스크톱 사이드 패널 ---------- */
+.side{width:300px;display:flex;flex-direction:column;gap:16px}
+.brand{display:flex;align-items:center;gap:14px}
+.brand .logo{width:64px;height:64px;border-radius:20px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.08);display:grid;place-items:center}
+.brand h1{font-size:34px;font-weight:800;letter-spacing:-1px}
+.brand h1 b{color:var(--s)}
+.brand p{font-size:14px;color:var(--mut);margin-top:2px}
+.panel{background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(8px);border-radius:20px;padding:16px 18px;box-shadow:0 6px 20px rgba(0,0,0,.05)}
+.panel h3{font-size:13px;font-weight:700;color:#fff;background:var(--p);display:inline-block;padding:4px 12px;border-radius:99px;margin-bottom:10px}
+.panel li{list-style:none;font-size:13.5px;line-height:1.7;padding-left:22px;position:relative}
+.panel li::before{content:"";position:absolute;left:2px;top:6px;width:13px;height:13px;border-radius:50%;background:var(--p);
+  -webkit-mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm-1.5 14.5L6 12l1.4-1.4 3.1 3.1 6.1-6.1L18 9z"/></svg>') center/contain no-repeat}
+.swatches{display:flex;gap:8px}
+.sw{flex:1;padding:10px;border-radius:14px;border:2px solid transparent;font-size:12px;font-weight:600;display:flex;align-items:center;gap:8px;background:var(--card)}
+.sw.on{border-color:var(--p)}
+.sw i{width:18px;height:18px;border-radius:50%}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:7px 12px;border-radius:99px;background:var(--sf);font-size:12.5px;font-weight:600;color:var(--mut)}
+.chip.on{background:var(--p);color:#fff}
+@media (max-width:820px){.side{display:none} body{display:block}}
+
+/* ---------- 폰 프레임 ---------- */
+.phone{width:390px;height:844px;max-height:calc(100vh - 32px);background:var(--bg);border-radius:46px;position:relative;overflow:hidden;
+  box-shadow:0 30px 80px rgba(30,40,35,.18),0 0 0 10px #fff,0 0 0 11px var(--line);display:flex;flex-direction:column}
+@media (max-width:820px){.phone{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:0;box-shadow:none}}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:14px;font-weight:700}
+.status .ic{display:flex;gap:5px;align-items:center}
+.mode-badge{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--sf);color:var(--pd)}
+.screen{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 20px 24px;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}
+.nav{height:78px;flex:none;display:flex;justify-content:space-around;align-items:flex-start;padding-top:10px;background:var(--card);border-top:1px solid var(--line)}
+.nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--mut);width:60px}
+.nav button svg{width:24px;height:24px}
+.nav button.on{color:var(--pd);font-weight:700}
+.nav button.on svg{stroke:var(--pd)}
+
+/* ---------- 공통 ---------- */
+h2.t{font-size:20px;font-weight:800;text-align:center;margin:6px 0 16px}
+.card{background:var(--card);border-radius:20px;padding:16px;box-shadow:0 4px 14px rgba(0,0,0,.04)}
+.row{display:flex;align-items:center;gap:10px}
+.sp{flex:1}
+.mut{color:var(--mut)}
+.sm{font-size:12.5px}
+.btn{background:var(--p);color:#fff;font-weight:700;border-radius:16px;padding:15px;width:100%;font-size:15px;transition:transform .1s,filter .2s}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--sf);color:var(--pd)}
+.btn.sm2{padding:9px 14px;width:auto;font-size:13px;border-radius:12px}
+.sec{font-size:15px;font-weight:800;margin:20px 2px 10px;display:flex;align-items:center;gap:6px}
+.bar{height:8px;background:var(--sf);border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--p);border-radius:99px;transition:width .5s}
+.tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--sf);color:var(--pd)}
+.tag.warn{background:#FFE9E2;color:#D0583A}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--card);border-radius:18px;padding:16px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.04)}
+.tile svg{width:28px;height:28px;stroke:var(--pd)}
+.note{font-size:11.5px;color:var(--mut);background:var(--sf);border-radius:12px;padding:10px 12px;line-height:1.55;margin-top:12px}
+.fade{animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------- 온보딩 ---------- */
+.onb{display:flex;flex-direction:column;height:100%;text-align:center}
+.onb .art{flex:1;display:grid;place-items:center;min-height:240px}
+.hero{position:relative;padding:10px 0 0}
+.hero>*{position:absolute}.hero>div{position:relative}
+.hero-rug{left:0;right:0;bottom:-6px;height:56px;border-radius:50%;background:url(assets/rug.jpg) center/70px;box-shadow:0 0 0 5px #fff,0 6px 16px #0001}
+.h-kennel{left:-14px;bottom:26px;width:78px}
+.h-ball{right:8px;bottom:2px;width:40px;animation:hop 1.6s ease-in-out infinite}
+.h-treats{right:-6px;bottom:50px;width:42px}
+.onb h2{font-size:24px;font-weight:800;line-height:1.35}
+.onb p{color:var(--mut);margin:12px 0 22px;line-height:1.6;font-size:14.5px}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:14px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--p);width:18px;border-radius:9px}
+.q{text-align:left;margin-bottom:16px}
+.q label{font-weight:700;font-size:14px;display:block;margin-bottom:8px}
+.opts{display:flex;gap:6px;flex-wrap:wrap}
+.opt{padding:10px 14px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);font-size:13.5px;font-weight:600}
+.opt.on{border-color:var(--p);background:var(--sf);color:var(--pd)}
+.inp{width:100%;padding:14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);font-size:15px;outline:none}
+.inp:focus{border-color:var(--p)}
+.breed{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);text-align:left;width:100%;margin-bottom:8px}
+.breed.on{border-color:var(--p);background:var(--sf)}
+.breed .av{width:46px;height:46px;flex:none}
+.breed b{font-size:14.5px}
+.match{margin-left:auto;font-weight:800;color:var(--pd);font-size:14px}
+
+/* ---------- 홈 ---------- */
+.hello{font-size:19px;font-weight:800;line-height:1.4;margin:6px 0 14px}
+.scene{position:relative;height:250px;border-radius:24px;overflow:hidden;background:linear-gradient(#E9F4FF,#FFF6E6);transition:background 1.2s}
+.scene.night{background:linear-gradient(#2C3157,#4B4F7A)}
+.scene.park{background:linear-gradient(#DFF3FF,#E9F7E2)}
+.scene.night.park{background:linear-gradient(#2C3157,#3D5A55)}
+.floor{position:absolute;left:0;right:0;bottom:0;height:70px;background:url(assets/wood.jpg) 0 0/96px;box-shadow:inset 0 6px 0 #fff8,inset 0 10px 12px #0001}
+.scene.park .floor{background:url(assets/grass.jpg) 0 0/110px;box-shadow:none}
+.scene.walking .floor,.scene.walking .path{animation:ground 1.6s linear infinite}
+@keyframes ground{to{background-position:-110px 0}}
+.scene.night .floor,.scene.night .prop,.scene.night .rug,.scene.night .path{filter:brightness(.6) saturate(.8)}
+.rug{position:absolute;left:50%;bottom:8px;width:210px;height:38px;transform:translateX(-50%);border-radius:50%;background:url(assets/rug.jpg) center/70px;box-shadow:0 0 0 4px #fff9,0 3px 8px #0002}
+.path{position:absolute;left:0;right:0;bottom:6px;height:34px;background:url(assets/path.jpg) 0 0/68px;display:none;box-shadow:0 -2px 0 #fff6}
+.scene.park .path{display:block}.scene.park .rug,.scene.park .prop.room{display:none}
+.prop{position:absolute;pointer-events:none;filter:drop-shadow(0 3px 3px #0002);transition:filter .8s}
+.prop.plant{left:8px;bottom:52px;width:62px}
+.prop.bed{right:6px;bottom:4px;width:88px}
+.prop.water{left:66px;bottom:44px;width:42px}
+.prop.rope{right:96px;bottom:30px;width:38px;transform:rotate(-24deg)}
+.win{position:absolute;top:22px;left:22px;width:70px;height:60px;border-radius:10px;border:5px solid #fff;background:linear-gradient(#BFE6FF,#E5F5FF)}
+.scene.night .win{background:linear-gradient(#1D2245,#39407A)}
+.win::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;background:#fff;transform:translateX(-50%)}
+.scene.park .win{display:none}
+.trees{position:absolute;bottom:60px;left:0;width:200%;height:80px;display:none}
+.scene.park .trees{display:block}
+.scene.walking .trees{animation:scroll 3s linear infinite}
+@keyframes scroll{to{transform:translateX(-50%)}}
+.moon{position:absolute;right:26px;top:22px;width:34px;height:34px;border-radius:50%;box-shadow:-8px 4px 0 0 #FFE7A8;opacity:0;transition:.8s}
+.scene.night .moon{opacity:1}
+.sun{position:absolute;right:26px;top:20px;width:38px;height:38px;border-radius:50%;background:#FFD98B;box-shadow:0 0 0 8px #FFD98B44;transition:.8s}
+.scene.night .sun{opacity:0}
+.zz{position:absolute;left:58%;top:40px;font-weight:800;color:#fff;opacity:0;font-size:18px}
+.scene.sleeping .zz{animation:zz 2.4s infinite}
+@keyframes zz{0%{opacity:0;transform:translate(0,10px)}50%{opacity:1}100%{opacity:0;transform:translate(16px,-20px)}}
+.dogwrap{position:absolute;left:50%;bottom:14px;width:190px;transform:translateX(-50%)}
+.bubble{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#fff;border-radius:14px;padding:7px 12px;font-size:12.5px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.08);white-space:nowrap;opacity:0;transition:.3s;z-index:3}
+.bubble.show{opacity:1}
+.hearts{position:absolute;inset:0;pointer-events:none;z-index:2}
+.hearts span{position:absolute;font-size:20px;animation:up 1.4s ease-out forwards}
+@keyframes up{from{opacity:1;transform:translateY(0) scale(.6)}to{opacity:0;transform:translateY(-90px) scale(1.2)}}
+.poop{position:absolute;bottom:34px;left:96px;width:34px;cursor:pointer;animation:pop .4s}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.clock-chip{position:absolute;left:12px;bottom:10px;font-size:11px;font-weight:700;background:#ffffffcc;padding:4px 9px;border-radius:99px;z-index:3}
+.issue-chip{position:absolute;right:12px;bottom:10px;font-size:11px;font-weight:700;background:#FFE9E2;color:#D0583A;padding:4px 9px;border-radius:99px;z-index:3}
+
+/* 강아지 애니메이션 */
+.dog{width:100%;overflow:visible}
+.dog .tail{transform-origin:150px 150px;animation:wag .5s ease-in-out infinite alternate}
+.dog .head{transform-origin:100px 120px;animation:breathe 3s ease-in-out infinite}
+.dog .eyes{transform-origin:100px 84px;animation:blink 4s infinite}
+.dog .earL{transform-origin:66px 58px;animation:earL 3s ease-in-out infinite}
+.dog .earR{transform-origin:134px 58px;animation:earR 3s ease-in-out infinite}
+.dog .brow,.dog .tongue,.dog .tear,.dog .closed,.dog .bowl,.dog .ball,.dog .leash,.dog .grey{opacity:0;transition:opacity .3s}
+@keyframes wag{from{transform:rotate(-14deg)}to{transform:rotate(18deg)}}
+@keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes earL{0%,100%{transform:rotate(0)}50%{transform:rotate(4deg)}}
+@keyframes earR{0%,100%{transform:rotate(0)}50%{transform:rotate(-4deg)}}
+.dog.happy .tongue{opacity:1}
+.dog.happy .tail{animation-duration:.18s}
+.dog.happy{animation:hop .5s ease-in-out 3}
+@keyframes hop{50%{transform:translateY(-16px)}}
+.dog.sad .tail{animation:none;transform:rotate(30deg)}
+.dog.sad .earL{animation:none;transform:rotate(14deg)}
+.dog.sad .earR{animation:none;transform:rotate(-14deg)}
+.dog.sad .brow{opacity:1}
+.dog.sad .tear{opacity:1;animation:tear 1.6s infinite}
+.dog.sad .head{animation:none;transform:translateY(5px) rotate(-4deg)}
+@keyframes tear{from{transform:translateY(0)}to{transform:translateY(10px);opacity:0}}
+.dog.sleep .eyes{opacity:0}
+.dog.sleep .closed{opacity:1}
+.dog.sleep .tail{animation:none}
+.dog.sleep .head{animation:breathe 4s ease-in-out infinite;transform:translateY(8px)}
+.dog.eat .bowl{opacity:1}
+.dog.eat .head{animation:eat .35s ease-in-out infinite alternate}
+@keyframes eat{from{transform:translateY(4px)}to{transform:translateY(14px) rotate(2deg)}}
+.dog.walk{animation:trot .32s ease-in-out infinite alternate}
+.dog.walk .leash{opacity:1}
+.dog.walk .legL{animation:leg .32s infinite alternate}
+.dog.walk .legR{animation:leg .32s infinite alternate-reverse}
+@keyframes trot{to{transform:translateY(-6px)}}
+@keyframes leg{to{transform:translateY(-6px)}}
+.dog.play .ball{opacity:1;animation:ball .7s ease-in-out infinite alternate}
+.dog.play .tongue{opacity:1}
+.dog.play .head{animation:look .7s ease-in-out infinite alternate}
+@keyframes ball{from{transform:translate(0,0)}to{transform:translate(-30px,-60px)}}
+@keyframes look{to{transform:rotate(-6deg) translateY(-3px)}}
+.dog.senior .grey{opacity:1}
+.dog.senior .head,.dog.senior .tail{animation-duration:5s}
+.dogwrap.puppy{width:150px}
+.dogwrap.senior{width:185px}
+
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:14px}
+.stat .row{font-size:12.5px;font-weight:700;margin-bottom:5px;gap:6px}
+.stat .row span:last-child{margin-left:auto;color:var(--mut);font-weight:600}
+.stat.low .bar>i{background:#EE8A6A}
+.actions{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px}
+.act{background:var(--card);border-radius:16px;padding:12px 0 10px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.04)}
+.act .em{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--sf)}
+.act .em svg{width:22px;height:22px;stroke:var(--pd)}
+.act .em{width:46px;height:46px;border-radius:15px;background:linear-gradient(160deg,#fff,var(--sf))}
+.gx{display:block;object-fit:contain;filter:drop-shadow(0 2px 2px #0002);transition:transform .15s}
+.act:active .gx,.tile:active .gx{transform:scale(.88) rotate(-6deg)}
+.tile .ib{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:var(--sf)}
+.act:disabled{opacity:.45}
+.callout{display:flex;gap:12px;align-items:center;background:linear-gradient(120deg,var(--s),color-mix(in srgb,var(--s) 70%,#fff));color:#fff;border-radius:20px;padding:14px 16px;margin-top:14px;animation:fade .4s}
+.callout b{font-size:14.5px}
+.callout .sm{opacity:.95}
+.callout button{background:#fff;color:#D0583A;font-weight:800;font-size:12.5px;padding:8px 12px;border-radius:12px;white-space:nowrap}
+.quest{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.quest:last-child{border:0}
+.quest .ck{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none}
+.quest.done .ck{background:var(--p);border-color:var(--p)}
+.quest.done .nm{color:var(--mut);text-decoration:line-through}
+.quest .nm{font-size:14px;font-weight:600}
+.quest .who{font-size:11px;color:var(--mut)}
+
+/* 히어로 카드 (홈 상단) */
+.hero{border-radius:22px;padding:18px;color:#fff;background:linear-gradient(120deg,var(--p),color-mix(in srgb,var(--p) 60%,var(--s)));display:flex;align-items:center;gap:10px;margin-bottom:12px;position:relative;overflow:hidden}
+.hero h4{font-size:19px;font-weight:800;line-height:1.3}
+.hero .go{width:30px;height:30px;border-radius:50%;background:#ffffff40;display:grid;place-items:center;margin-top:10px}
+.hero .pic{width:110px;margin:-10px -6px -18px auto}
+
+/* ---------- 튜토리얼 ---------- */
+.tabs{display:flex;background:var(--sf);border-radius:14px;padding:4px;gap:2px;margin-bottom:16px}
+.tabs button{flex:1;padding:8px 0;border-radius:10px;font-size:12.5px;font-weight:600;color:var(--mut)}
+.tabs button.on{background:var(--p);color:#fff}
+.step{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px;width:100%;text-align:left;box-shadow:0 4px 14px rgba(0,0,0,.04)}
+.step .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;background:var(--sf);color:var(--pd);flex:none}
+.step.cur .n{background:var(--s);color:#fff}
+.step.done .n{background:var(--p);color:#fff}
+.step.lock{opacity:.55}
+.step b{font-size:14px;font-weight:700}
+.step .mg{font-size:10.5px;font-weight:700;color:#fff;background:var(--s);padding:2px 7px;border-radius:99px;margin-left:6px}
+
+/* ---------- 시트 ---------- */
+.sheet-bg{position:absolute;inset:0;background:#0006;z-index:20;display:flex;align-items:flex-end;animation:fadebg .25s}
+@keyframes fadebg{from{opacity:0}}
+.sheet{background:var(--bg);width:100%;max-height:88%;overflow-y:auto;border-radius:28px 28px 0 0;padding:22px 20px 28px;animation:slide .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes slide{from{transform:translateY(100%)}}
+.sheet .grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:-8px auto 14px}
+.sheet h3{font-size:19px;font-weight:800;margin-bottom:12px}
+.sheet p,.sheet li{font-size:14px;line-height:1.7}
+.sheet ul{padding-left:18px;margin:6px 0}
+.src{font-size:11px;color:var(--mut);margin-top:10px}
+.choice{display:block;width:100%;text-align:left;padding:14px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);margin-bottom:8px;font-size:14px;font-weight:600}
+.choice.ok{border-color:var(--p);background:var(--sf)}
+.choice.no{border-color:#EE8A6A;background:#FFF0EB}
+.timer{height:6px;background:var(--sf);border-radius:9px;overflow:hidden;margin:4px 0 14px}
+.timer i{display:block;height:100%;background:var(--s);transition:width 1s linear}
+
+/* ---------- 내 펫 ---------- */
+.profile{text-align:center}
+.profile .ph{width:120px;height:120px;border-radius:50%;margin:0 auto;background:var(--sf);display:grid;place-items:center;overflow:hidden;border:4px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.profile h3{font-size:20px;font-weight:800;margin-top:10px}
+.tl{position:relative;display:flex;justify-content:space-between;margin:18px 6px 4px}
+.tl::before{content:"";position:absolute;left:8px;right:8px;top:8px;height:3px;background:var(--line)}
+.tl .fill{position:absolute;left:8px;top:8px;height:3px;background:var(--p)}
+.tl div{position:relative;text-align:center;font-size:11px;color:var(--mut);width:52px}
+.tl div i{display:block;width:17px;height:17px;border-radius:50%;background:#fff;border:3px solid var(--line);margin:0 auto 5px}
+.tl div.on i{border-color:var(--p);background:var(--p)}
+.list-row{display:flex;justify-content:space-between;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line);font-size:13.5px}
+.list-row:last-child{border:0}
+.chart{width:100%;height:110px}
+
+/* ---------- 일정 / 날씨 ---------- */
+.score{display:flex;align-items:center;gap:16px}
+.ring{width:96px;height:96px;flex:none;position:relative}
+.ring svg{transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:24px;font-weight:800}
+.wx{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px}
+.wx div{background:var(--sf);border-radius:12px;padding:8px 4px;text-align:center;font-size:11px;color:var(--mut)}
+.wx div b{display:block;font-size:15px;color:var(--tx)}
+.sched{display:flex;gap:12px;padding:10px 2px;align-items:flex-start}
+.sched time{font-size:12px;font-weight:800;color:var(--pd);width:44px;flex:none;padding-top:2px}
+.sched .d{flex:1;font-size:13.5px;line-height:1.5}
+.sched.past{opacity:.45}
+.sched.now time{color:#D0583A}
+
+/* ---------- 마이 / 성장 현황 ---------- */
+.big-ring{width:170px;height:170px;margin:0 auto 6px;position:relative}
+.big-ring b{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:40px;font-weight:800;line-height:1}
+.big-ring b small{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-top:6px}
+.cheer{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--a) 35%,#fff);border-radius:20px;padding:14px;margin-top:14px}
+.fam{display:flex;align-items:center;gap:10px;padding:9px 0}
+.fam .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px}
+
+/* ---------- 토스트 ---------- */
+.toast{position:absolute;left:14px;right:14px;top:52px;z-index:30;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(10px);border-radius:20px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.15);animation:drop .4s cubic-bezier(.2,.8,.2,1)}
+@keyframes drop{from{transform:translateY(-120%)}}
+.toast .ap{width:36px;height:36px;border-radius:10px;background:var(--p);display:grid;place-items:center;flex:none}
+.toast b{font-size:13px}
+.toast p{font-size:12.5px;color:var(--mut);line-height:1.4}
+</style>
+</head>
+<body data-theme="green">
+
+<aside class="side">
+  <div class="brand">
+    <div class="logo" id="sideLogo"></div>
+    <div><h1>Petorial<b>!</b></h1><p>입양 전부터 함께하는 반려생활 튜토리얼</p></div>
+  </div>
+  <div class="panel">
+    <h3>핵심 가치</h3>
+    <ul>
+      <li>입양 전 미리 키워 보며 현실 체감</li>
+      <li>입양 후 단계별 실천 가이드로 연결</li>
+      <li>체험 기록을 실제 반려견 기록장으로</li>
+    </ul>
+  </div>
+  <div class="panel">
+    <h3>테마</h3>
+    <div class="swatches">
+      <button class="sw" data-th="green"><i style="background:#83A996"></i>포레스트</button>
+      <button class="sw" data-th="purple"><i style="background:#7766FF"></i>라벤더</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>데모 시간 배속</h3>
+    <div class="chips" id="speedChips"></div>
+    <p class="sm mut" style="margin-top:10px;line-height:1.55">앱은 실제 시간 기준으로 알림이 옴. 시연할 때는 배속으로 하루를 빠르게 돌려 볼 수 있음.</p>
+  </div>
+  <div class="panel">
+    <h3>시연용</h3>
+    <div class="chips">
+      <button class="chip" id="jump3">+3시간 건너뛰기</button>
+      <button class="chip" id="night">새벽 3시로</button>
+      <button class="chip" id="resetAll">처음부터</button>
+    </div>
+  </div>
+</aside>
+
+<main class="phone" id="phone">
+  <div class="status">
+    <span id="clock">9:41</span>
+    <span class="mode-badge" id="modeBadge">입양 전 체험</span>
+    <span class="ic">
+      <svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor"/></svg>
+      <svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="currentColor"/><rect x="23" y="4" width="1.5" height="4" rx=".7" fill="currentColor" opacity=".4"/></svg>
+    </span>
+  </div>
+  <section class="screen" id="screen"></section>
+  <nav class="nav" id="nav"></nav>
+</main>
+
+<script>
+/* =========================================================
+   아이콘
+   ========================================================= */
+const I = {
+  home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  book:'<path d="M12 6c-2-1.5-5-2-9-2v15c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v15"/>',
+  paw:'<circle cx="6" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="18" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5c0 2-2 3-4 3s-4-1-4-3z"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  bowl:'<path d="M3 12h18a9 9 0 0 1-18 0zM8 9c0-2 1-3 2-3M13 9c0-2 1-3 2-3"/>',
+  walk:'<circle cx="13" cy="4" r="2"/><path d="M10 21l2-6 3 3v4M8 12l3-4 3 1 2 3M11 8l-1 5"/>',
+  ball:'<circle cx="12" cy="12" r="8"/><path d="M5 9c4 1 10 1 14 0M5 15c4-1 10-1 14 0"/>',
+  clean:'<path d="M4 21h16M7 21l1-8h8l1 8M10 13V4h4v9"/>',
+  heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+  check:'<path d="M5 12l4 4 10-10"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  chev:'<path d="M9 6l6 6-6 6"/>',
+  list:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11l2 2 4-4M9 17h6"/>',
+  cap:'<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5"/>',
+  people:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 3-5.5 6-5.5s6 2 6 5.5M15 15c3 0 6 1.5 6 4.5"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',
+  plus:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
+  shot:'<path d="M18 3l3 3M16 5l3 3-9 9-4 1 1-4zM5 19l-2 2"/>',
+  scale:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 9a5 5 0 0 1 8 0l-3 3"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
+  won:'<path d="M4 6l3 12 3-9 2 0 3 9 3-12M3 11h18"/>'
+};
+const art = (n, s=36) => `<img class="gx" src="assets/${n}.png" width="${s}" height="${s}" alt="" draggable="false">`;
+const ic = (n, s=24, w=1.8) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
+
+/* =========================================================
+   강아지 SVG (표정/동작은 CSS 클래스로 바꿈)
+   ========================================================= */
+/* 견종별 생김새: 귀(ear) · 털(coat) · 꼬리(tail) · 특징(mark) */
+const LOOK = {
+  retriever:{ear:'floppy', coat:'smooth', tail:'plume', fur:'#F6D9A8', light:'#FFF1D6', dark:'#E2B97A'},
+  maltese:  {ear:'hair', coat:'long', tail:'fluff', mark:'ribbon', fur:'#FFFFFF', light:'#FFFFFF', dark:'#EDE6DD'},
+  poodle:   {ear:'puff', coat:'curly', tail:'pom', mark:'topknot', fur:'#C9925E', light:'#E3B98C', dark:'#A87344'},
+  shihtzu:  {ear:'hair', coat:'long', tail:'fluff', mark:'shihtzu', fur:'#FBF4EA', light:'#FFFFFF', dark:'#B07D52'},
+  bichon:   {ear:'none', coat:'cotton', tail:'fluff', mark:'bichon', fur:'#FFFFFF', light:'#FFFFFF', dark:'#E9E2D8'},
+  corgi:    {ear:'big', coat:'smooth', tail:'stub', mark:'blaze', short:true, fur:'#EE9F55', light:'#FFF6EA', dark:'#D9823A'},
+  shiba:    {ear:'small', coat:'smooth', tail:'curl', mark:'urajiro', fur:'#E39A52', light:'#FFF6EA', dark:'#C67C36'},
+  mix:      {ear:'mixed', coat:'smooth', tail:'plume', mark:'patch', fur:'#D2AE85', light:'#F5E6D2', dark:'#9C7552'}
+};
+function puff(cx, cy, rx, ry, n, r, fill, edge){
+  let s = '';
+  const ring = (rr, f) => { for(let i=0;i<n;i++){ const a = i/n*Math.PI*2; s += `<circle cx="${(cx+rx*Math.cos(a)).toFixed(1)}" cy="${(cy+ry*Math.sin(a)).toFixed(1)}" r="${rr}" fill="${f}"/>`; } };
+  if(edge){ ring(r+1.6, edge); s += `<ellipse cx="${cx}" cy="${cy}" rx="${rx+1.6}" ry="${ry+1.6}" fill="${edge}"/>`; }
+  ring(r, fill); s += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`;
+  return s;
+}
+const mirror = s => `<g transform="translate(200 0) scale(-1 1)">${s}</g>`;
+function dogSVG(bid='retriever', cls='', id='dog'){
+  const L = LOOK[bid] || LOOK.retriever, {fur, light, dark} = L, edge = fur==='#FFFFFF' || fur==='#FBF4EA' ? '#E6DDD2' : null;
+  const legY = L.short ? 168 : 156, legH = L.short ? 16 : 28;
+  // 꼬리
+  const tail = {
+    plume:`<path d="M140 150c18-6 30-22 28-36" stroke="${dark}" stroke-width="13" stroke-linecap="round" fill="none"/>`,
+    fluff:`${puff(158,128,10,14,7,7,fur,edge)}`,
+    pom:`<path d="M140 150c10-6 16-16 16-26" stroke="${fur}" stroke-width="6" stroke-linecap="round" fill="none"/>${puff(158,116,6,6,7,6,fur,dark)}`,
+    stub:`<ellipse cx="146" cy="150" rx="9" ry="7" fill="${fur}"/>`,
+    curl:`<circle cx="148" cy="124" r="13" fill="none" stroke="${fur}" stroke-width="11"/><circle cx="148" cy="124" r="5" fill="${light}"/>`
+  }[L.tail];
+  // 몸통
+  let body;
+  if(L.coat==='long') body = `<path d="M56 132 Q100 98 144 132 L154 186 Q142 180 130 186 Q118 180 106 186 Q100 182 94 186 Q82 180 70 186 Q58 180 46 186Z" fill="${fur}" stroke="${edge||'none'}" stroke-width="1.5"/>
+    <path d="M78 150 Q100 140 122 150 L126 184 Q100 178 74 184Z" fill="${light}" opacity=".7"/>`;
+  else if(L.coat==='curly' || L.coat==='cotton') body = puff(100,148,38,30,12,11,fur,edge||dark);
+  else body = `<ellipse cx="62" cy="172" rx="20" ry="12" fill="${dark}"/><ellipse cx="138" cy="172" rx="20" ry="12" fill="${dark}"/>
+    <ellipse cx="100" cy="${L.short?152:146}" rx="${L.short?50:46}" ry="${L.short?32:38}" fill="${fur}"/>
+    <ellipse cx="100" cy="${L.short?158:156}" rx="25" ry="${L.short?20:24}" fill="${light}"/>`;
+  // 다리
+  const leg = x => L.coat==='long' ? `<ellipse cx="${x+9}" cy="184" rx="10" ry="5" fill="${fur}" stroke="${edge||'none'}"/>`
+    : L.coat==='curly' ? `<rect x="${x+3}" y="${legY}" width="12" height="${legH}" rx="6" fill="${fur}"/>${puff(x+9,180,4,3,6,5,fur,dark)}`
+    : L.coat==='cotton' ? puff(x+9,174,6,8,6,6,fur,edge)
+    : `<rect x="${x}" y="${legY}" width="18" height="${legH}" rx="9" fill="${fur}"/><ellipse cx="${x+9}" cy="183" rx="11" ry="6" fill="${light}"/>`;
+  // 귀
+  const ear = side => {
+    const t = L.ear==='mixed' ? (side==='L' ? 'floppy' : 'big') : L.ear;
+    const p = {
+      floppy:`<path d="M66 52c-20 2-30 30-24 52 3 10 16 10 20 0 4-12 10-28 14-40z" fill="${dark}"/>`,
+      hair:`<path d="M66 50 C42 54 34 96 40 136 C42 150 52 154 58 146 C54 150 66 156 68 140 C70 110 72 80 78 60Z" fill="${L.mark==='shihtzu'?dark:fur}" stroke="${edge||'none'}" stroke-width="1.5"/>`,
+      puff:puff(58,96,8,22,8,11,fur,dark),
+      big:`<path d="M64 64 L52 10 Q56 4 62 8 L94 46Z" fill="${dark}"/><path d="M66 56 L58 20 L86 46Z" fill="#F5B9A8"/>`,
+      small:`<path d="M68 56 L64 22 Q67 18 71 21 L92 44Z" fill="${dark}"/><path d="M70 50 L68 28 L86 44Z" fill="#F5C2A8"/>`,
+      none:''
+    }[t];
+    return side==='L' ? p : mirror(p);
+  };
+  // 머리
+  let head;
+  if(L.mark==='bichon') head = puff(100,80,44,40,16,14,fur,edge);
+  else if(L.coat==='curly') head = `${puff(100,46,20,12,8,10,fur,dark)}<ellipse cx="100" cy="86" rx="40" ry="38" fill="${fur}"/>`;
+  else head = `<ellipse cx="100" cy="84" rx="46" ry="42" fill="${fur}" stroke="${edge||'none'}" stroke-width="1.5"/>`;
+  const marks = {
+    ribbon:`<path d="M66 54 Q72 40 82 48 Q90 38 100 46 Q110 38 118 48 Q128 40 134 54" fill="${fur}"/><g transform="translate(100 40)"><path d="M0 0 L-14 -8 L-14 8Z M0 0 L14 -8 L14 8Z" fill="#F59AB0"/><circle r="4" fill="#F07C9A"/></g>`,
+    shihtzu:`<ellipse cx="80" cy="80" rx="15" ry="14" fill="${dark}" opacity=".85"/><ellipse cx="120" cy="80" rx="15" ry="14" fill="${dark}" opacity=".85"/><path d="M100 50 C96 62 94 76 94 92 L106 92 C106 76 104 62 100 50Z" fill="#fff"/>
+      <path d="M92 44 Q100 22 108 44Z" fill="${fur}"/><g transform="translate(100 38)"><path d="M0 0 L-11 -6 L-11 6Z M0 0 L11 -6 L11 6Z" fill="#8FD0C8"/><circle r="3.5" fill="#5DB8AC"/></g>`,
+    blaze:`<path d="M100 46 C95 58 90 76 86 96 L114 96 C110 76 105 58 100 46Z" fill="${light}"/>`,
+    urajiro:`<ellipse cx="78" cy="100" rx="17" ry="13" fill="${light}"/><ellipse cx="122" cy="100" rx="17" ry="13" fill="${light}"/><ellipse cx="84" cy="72" rx="4" ry="2.6" fill="${light}"/><ellipse cx="116" cy="72" rx="4" ry="2.6" fill="${light}"/>`,
+    patch:`<ellipse cx="119" cy="81" rx="15" ry="13" fill="${dark}"/>`,
+    topknot:'', bichon:''
+  }[L.mark] || '';
+  const muzzle = L.mark==='shihtzu' ? `<ellipse cx="100" cy="106" rx="26" ry="20" fill="${light}"/>` : `<ellipse cx="100" cy="102" rx="24" ry="17" fill="${light}"/>`;
+  return `<svg class="dog ${cls}" id="${id}" viewBox="0 0 200 200" data-breed="${bid}">
+  <ellipse cx="100" cy="186" rx="58" ry="8" fill="#0000001a"/>
+  <g class="bowl"><path d="M126 172h52a26 10 0 0 1-52 0z" fill="var(--p)"/><ellipse cx="152" cy="172" rx="26" ry="5" fill="#8B5E3C"/><circle cx="145" cy="170" r="3" fill="#B07A4C"/><circle cx="156" cy="169" r="3" fill="#B07A4C"/></g>
+  <g class="ball"><circle cx="40" cy="160" r="11" fill="var(--s)"/><path d="M30 156c6 3 14 3 20 0" stroke="#fff" stroke-width="2" fill="none"/></g>
+  <g class="tail">${tail}</g>
+  ${L.coat==='long' ? `<g class="legL">${leg(76)}</g><g class="legR">${leg(106)}</g>${body}` : `${body}<g class="legL">${leg(76)}</g><g class="legR">${leg(106)}</g>`}
+  <path class="leash" d="M100 120 C 120 100, 150 70, 190 40" stroke="var(--s)" stroke-width="3" fill="none"/>
+  <g class="head">
+    <rect x="80" y="118" width="40" height="8" rx="4" fill="var(--s)"/><circle cx="100" cy="128" r="5" fill="var(--a)"/>
+    ${L.ear==='big'||L.ear==='small'||(L.ear==='mixed') ? '' : `<g class="earL">${ear('L')}</g><g class="earR">${ear('R')}</g>`}
+    ${head}
+    ${L.ear==='big'||L.ear==='small'||L.ear==='mixed' ? `<g class="earL">${ear('L')}</g><g class="earR">${ear('R')}</g>` : ''}
+    ${marks}
+    <ellipse class="grey" cx="100" cy="103" rx="27" ry="19" fill="#E8E4DE"/>
+    ${muzzle}
+    <ellipse cx="72" cy="100" rx="8" ry="5" fill="#F7A9A0" opacity=".55"/>
+    <ellipse cx="128" cy="100" rx="8" ry="5" fill="#F7A9A0" opacity=".55"/>
+    <g class="eyes"><ellipse cx="82" cy="84" rx="${L.ear==='small'?5:5.5}" ry="${L.ear==='small'?5:6.5}" fill="#2E2A28"/><ellipse cx="118" cy="84" rx="${L.ear==='small'?5:5.5}" ry="${L.ear==='small'?5:6.5}" fill="#2E2A28"/><circle cx="84" cy="81.5" r="2" fill="#fff"/><circle cx="120" cy="81.5" r="2" fill="#fff"/></g>
+    <g class="closed" stroke="#2E2A28" stroke-width="3" stroke-linecap="round" fill="none"><path d="M76 86q6 4 12 0"/><path d="M112 86q6 4 12 0"/></g>
+    <ellipse cx="100" cy="95" rx="7.5" ry="5.5" fill="#2E2A28"/>
+    <path d="M100 100v4M92 106q8 6 16 0" stroke="#2E2A28" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    <path class="tongue" d="M95 108q5 12 10 0z" fill="#F07C82"/>
+    <g class="brow" stroke="#5A4636" stroke-width="2.6" stroke-linecap="round"><path d="M74 75l12-5"/><path d="M126 75l-12-5"/></g>
+    <path class="tear" d="M80 93q-3 6 0 8q3-2 0-8z" fill="#8CC8FF"/>
+  </g>
+</svg>`;
+}
+const logoSVG = (s=44) => `<svg viewBox="0 0 64 64" width="${s}" height="${s}"><path d="M32 6c-12 0-20 9-20 19 0 9 7 15 13 24 2 3 4 5 7 5s5-2 7-5c6-9 13-15 13-24 0-10-8-19-20-19z" fill="var(--p)"/><circle cx="32" cy="27" r="13" fill="#fff"/><ellipse cx="22" cy="21" rx="5" ry="8" fill="var(--a)" transform="rotate(20 22 21)"/><circle cx="28" cy="27" r="1.8" fill="#333"/><circle cx="36" cy="27" r="1.8" fill="#333"/><ellipse cx="32" cy="31" rx="2.2" ry="1.6" fill="#333"/><circle cx="32" cy="58" r="5" fill="var(--s)"/></svg>`;
+
+/* =========================================================
+   데이터: 견종, 튜토리얼, 퀴즈
+   ========================================================= */
+const BREEDS = [
+  {id:'maltese', nm:'말티즈', size:1, energy:1, alone:1, shed:1, fur:'#FFFFFF', light:'#FFFFFF', dark:'#F1ECE6', kg:3, note:'작고 실내 생활에 잘 맞음. 혼자 있는 시간에 약한 편'},
+  {id:'poodle', nm:'토이 푸들', size:1, energy:2, alone:2, shed:0, fur:'#C99B6D', light:'#E8C9A5', dark:'#A97A4E', kg:3.5, note:'털 빠짐이 적고 영리함. 정기 미용 필요'},
+  {id:'shihtzu', nm:'시츄', size:1, energy:1, alone:2, shed:1, fur:'#F4E7D7', light:'#FFFFFF', dark:'#B58A62', kg:6, note:'온순하고 활동량이 적음. 눈 관리 필요'},
+  {id:'bichon', nm:'비숑 프리제', size:1, energy:2, alone:1, shed:0, fur:'#FFFFFF', light:'#FFFFFF', dark:'#EEE8E0', kg:5, note:'사교적이고 밝음. 꾸준한 빗질 필요'},
+  {id:'corgi', nm:'웰시코기', size:2, energy:3, alone:2, shed:3, fur:'#F0A35E', light:'#FFF4E6', dark:'#D9853C', kg:12, note:'활동량 많고 털이 많이 빠짐. 허리 관리 필요'},
+  {id:'shiba', nm:'시바견', size:2, energy:2, alone:3, shed:3, fur:'#E7A25C', light:'#FFF4E6', dark:'#C9823E', kg:9, note:'독립적인 성격. 사회화 훈련이 중요'},
+  {id:'retriever', nm:'골든 리트리버', size:3, energy:3, alone:2, shed:3, fur:'#F6D9A8', light:'#FFF1D6', dark:'#E2B97A', kg:30, note:'친화력 최고. 넓은 공간과 긴 산책 필요'},
+  {id:'mix', nm:'믹스견 (보호소)', size:2, energy:2, alone:2, shed:2, fur:'#D8B58C', light:'#F6E7D3', dark:'#B48D62', kg:10, note:'성격·크기가 다양함. 보호소에서 미리 만나 보고 결정'}
+];
+
+const STAGES = [
+  {id:'pre', nm:'입양 전', steps:[
+    {id:'env', t:'환경 준비하기', body:`<p>강아지가 지낼 공간을 먼저 정함.</p><ul><li>바닥 미끄럼 방지 매트 (관절 보호)</li><li>전선, 약, 작은 물건 치우기</li><li>울타리나 켄넬로 쉴 곳 따로 만들기</li><li>배변 패드 자리는 잠자리와 떨어뜨리기</li></ul>`},
+    {id:'goods', t:'필수 용품 갖추기', body:`<p>처음 사야 하는 것 (예시 금액은 펫토리얼 지갑에 반영됨)</p><ul><li>사료, 밥·물그릇</li><li>배변 패드, 탈취제</li><li>하네스·리드줄, 인식표</li><li>켄넬(이동장), 방석</li><li>장난감 2~3개, 빗</li></ul>`},
+    {id:'budget', t:'예산과 시간 계획하기', body:`<p>체험 중인 강아지의 지갑 기록으로 1년 예상 비용을 확인해 봄.</p><p style="margin-top:8px">하루 돌봄 시간도 계산해 봄: 산책 2회(각 30분 이상), 밥 2~3회, 놀이·훈련 20분, 배변 정리.</p>`, go:'wallet'},
+    {id:'family', t:'가족과 역할 정하기', body:`<p>누가 아침 산책을 하고, 누가 밥을 줄지 미리 정함. 마이 탭의 <b>가족 공동 육아</b>에서 가족을 추가하면 퀘스트를 나눠 맡을 수 있음.</p>`, go:'family'}
+  ]},
+  {id:'early', nm:'입양 직후', steps:[
+    {id:'d3', t:'첫 3일 적응', body:`<p>새 환경이 낯설어 숨거나 밥을 덜 먹을 수 있음. 억지로 안지 말고 스스로 다가올 때까지 기다림.</p><ul><li>손님 초대, 장거리 외출은 미루기</li><li>잠자리와 밥 시간은 처음부터 일정하게</li></ul>`},
+    {id:'vet', t:'첫 병원 방문 · 동물등록', body:`<p>입양 후 가까운 동물병원에서 기본 건강검진을 받음. 2개월령 이상 반려견은 동물등록이 의무임.</p>`, src:'동물보호법 (농림축산식품부, 국가동물보호정보시스템)'},
+    {id:'potty', t:'배변 훈련', body:`<p>자고 일어난 직후, 밥 먹은 뒤, 놀고 난 뒤 패드로 데려감. 성공하면 바로 칭찬과 간식. 실수했을 때 혼내면 숨어서 싸는 습관이 생길 수 있음.</p>`},
+    {id:'quiz', t:'바디랭귀지 퀴즈', mg:'미니게임', game:'quiz'}
+  ]},
+  {id:'grow', nm:'성장기', steps:[
+    {id:'vac', t:'예방접종 일정 확인', body:`<p>보통 생후 6~8주부터 종합백신을 2~4주 간격으로 여러 차례 맞고, 이후 광견병 접종을 함. 정확한 일정은 병원과 상의함.</p>`, src:'일반적인 예시 일정. 진단·처방이 아니므로 동물병원에 문의할 것'},
+    {id:'neuter', t:'중성화 상담', body:`<p>시기와 장단점은 견종과 크기에 따라 다름. 수의사와 상담해 결정함.</p>`},
+    {id:'leash', t:'산책 매너 익히기', body:`<ul><li>리드줄은 2m 이내로 잡기</li><li>배변 봉투 챙기기</li><li>다른 개와 인사는 보호자끼리 먼저 확인</li></ul>`},
+    {id:'emg', t:'응급 상황 시뮬레이션', mg:'미니게임', game:'emergency'}
+  ]},
+  {id:'old', nm:'함께 오래', steps:[
+    {id:'senior', t:'노령견 신호 알아보기', body:`<p>보통 소형견은 10살, 대형견은 7살 전후부터 노령기로 봄.</p><ul><li>잠이 늘고 산책을 힘들어함</li><li>물을 많이 마시거나 소변이 잦아짐</li><li>계단, 점프를 피함</li></ul>`},
+    {id:'check', t:'정기 검진 늘리기', body:`<p>노령기에는 검진 간격을 줄이는 것이 좋음. 혈액검사, 치아, 관절 상태를 함께 확인함.</p>`},
+    {id:'bye', t:'끝까지 함께하기', body:`<p>입양은 15년 가까운 약속임. 노령견 돌봄과 이별까지 미리 생각해 보는 것이 이 단계의 목적임.</p>`}
+  ]}
+];
+
+const QUIZ = [
+  {img:'yawn', q:'낯선 사람이 다가오자 강아지가 하품을 하고 입술을 핥음. 지금 기분은?', a:['졸려서 자고 싶음','긴장해서 스스로 진정하려 함','배가 고픔'], c:1, ex:'하품, 입술 핥기, 고개 돌리기는 대표적인 카밍 시그널로 긴장하거나 불편할 때 자주 보임.'},
+  {img:'bow', q:'앞다리를 쭉 뻗고 엉덩이를 든 자세(플레이 바우)를 함. 의미는?', a:['같이 놀자는 신호','공격하려는 신호','아파서 스트레칭'], c:0, ex:'플레이 바우는 놀이 초대 신호임.'},
+  {img:'tuck', q:'꼬리를 다리 사이로 말고 몸을 낮춤. 기분은?', a:['신남','두려움·불안','졸림'], c:1, ex:'꼬리를 말아 넣고 몸을 낮추는 것은 두려움의 신호임. 억지로 다가가지 말고 거리를 줌.'},
+  {img:'whale', q:'고개는 돌렸는데 눈 흰자가 크게 보임(고래 눈). 어떻게 해야 할까?', a:['더 가까이 가서 쓰다듬기','하던 행동을 멈추고 공간 주기','간식으로 유인해 안기'], c:1, ex:'고래 눈은 불편하다는 경고 신호임. 무시하면 으르렁거림이나 입질로 이어질 수 있음.'}
+];
+
+const EMERG = [
+  {q:'강아지가 식탁 위 다크 초콜릿을 먹은 걸 발견함. 가장 먼저 할 일은?', a:['소금물을 먹여 토하게 함','먹은 양과 시간을 확인하고 바로 동물병원에 연락','지켜보다가 이상하면 병원에 감'], c:1, ex:'초콜릿의 테오브로민은 개에게 독성이 있음. 집에서 억지로 토하게 하는 것은 위험할 수 있으니 먹은 양과 시간을 알고 바로 병원에 연락함.'},
+  {q:'한여름 산책 후 강아지가 헐떡이며 비틀거림. 먼저 할 일은?', a:['그늘로 옮기고 미지근한 물로 몸을 적신 뒤 병원 연락','얼음물에 담금','물을 억지로 많이 먹임'], c:0, ex:'열사병이 의심됨. 얼음물은 혈관을 수축시켜 오히려 위험할 수 있음. 서늘한 곳에서 미지근한 물로 식히며 바로 병원에 감.'},
+  {q:'산책 중 다른 개와 싸움이 나서 물림 상처가 생김. 적절한 대처는?', a:['상처가 작으면 그냥 둠','깨끗한 천으로 압박해 지혈하고 병원에서 소독·진료','사람 연고를 바름'], c:1, ex:'겉으로 작아 보여도 속이 깊을 수 있음. 지혈 후 병원 진료를 받음.'}
+];
+
+/* =========================================================
+   상태
+   ========================================================= */
+const KEY = 'petorial-demo-v1';
+const HOUR = 3600e3, DAY = 24*HOUR;
+const FRESH = () => ({
+  onboarded:false, onbStep:0, theme:'green',
+  user:'', petName:'', breed:'retriever', survey:{home:null, work:null, act:null},
+  mode:'trial', speed:60, simTime: Date.now(), ageDays:90,
+  st:{full:80, happy:80, energy:70, potty:75},
+  poop:false, issues:[], lastWalk:null, lastPlay:null, lowHappyH:0,
+  wallet:[], lastCostDay:null,
+  quests:{day:null, done:{}},
+  tut:{}, quiz:{best:0}, emg:{best:0},
+  family:[{nm:'나', c:'#83A996', n:0}], who:0,
+  weights:[], vaccines:[], pending:null, firedEvents:{}, notifyOn:false, previewStage:null
+});
+let S = load();
+function load(){ try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s) return Object.assign(FRESH(), s); }catch(e){} return FRESH(); }
+function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+let tab = 'home', tutTab = 0;
+
+const breed = () => BREEDS.find(b=>b.id===S.breed) || BREEDS[6];
+const simDate = () => new Date(S.simTime);
+const dayKey = d => `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+const won = n => n.toLocaleString('ko-KR') + '원';
+const clamp = v => Math.max(0, Math.min(100, v));
+const stageOf = days => days < 365 ? 'puppy' : days < (breed().size===3 ? 7 : 10)*365 ? 'adult' : 'senior';
+const stageNm = {puppy:'퍼피', adult:'성견', senior:'노령견'};
+const ageText = d => d < 365 ? `${Math.floor(d/30)}개월` : `${Math.floor(d/365)}살 ${Math.floor((d%365)/30)}개월`;
+
+/* =========================================================
+   비용 (예시 금액)
+   ========================================================= */
+const COST = { init:[['사료·그릇·패드 등 초기 용품', 180000],['하네스·리드줄·켄넬', 120000],['첫 건강검진·동물등록', 60000]],
+  dailyFood: s => [0, 1200, 2000, 3500][s], monthly:[['간식·배변 패드', 40000]], groom:[0,60000,50000,70000],
+  random:[['장염으로 병원 진료', 90000],['슬개골 검사', 150000],['귀 염증 치료', 60000],['이물질 섭취로 응급 진료', 350000]] };
+function spend(label, amt){ S.wallet.push({t:S.simTime, label, amt}); }
+const totalSpent = () => S.wallet.reduce((a,b)=>a+b.amt,0);
+function yearForecast(){
+  const b = breed(); return COST.dailyFood(b.size)*365 + 40000*12 + COST.groom[b.size]*6 + 200000 + 250000;
+}
+
+/* =========================================================
+   시간 흐름 & 실제 시간 알림
+   ========================================================= */
+const EVENTS = [
+  {h:3,  key:'night', t:'새벽 3시, 낑낑거려요', d:'잠이 깨서 불안해해요. 달래 주세요.', act:'달래기', fx:()=>{S.st.happy=clamp(S.st.happy+10)}, miss:()=>{S.st.happy=clamp(S.st.happy-15)}, puppyOnly:true},
+  {h:7,  key:'morning', t:'출근 전 배변 산책 필요해요', d:'밤새 참았어요. 짧게라도 나가 주세요.', act:'산책 가기', fx:()=>doAction('walk'), miss:()=>{S.st.potty=0}},
+  {h:8,  key:'bf', t:'아침 밥 시간이에요', d:'정해진 시간에 밥을 주면 배변 시간도 일정해져요.', act:'밥 주기', fx:()=>doAction('feed'), miss:()=>{S.st.full=clamp(S.st.full-15)}},
+  {h:13, key:'alone', t:'혼자 있는 시간이 길어지고 있어요', d:'점심에 잠깐 들르거나 펫캠으로 말을 걸어 주세요.', act:'놀아주기', fx:()=>doAction('play'), miss:()=>{S.st.happy=clamp(S.st.happy-15)}},
+  {h:18, key:'dinner', t:'저녁 밥 시간이에요', d:'퇴근하자마자 반겨 줄 거예요.', act:'밥 주기', fx:()=>doAction('feed'), miss:()=>{S.st.full=clamp(S.st.full-15)}},
+  {h:20, key:'eve', t:'저녁 산책 갈 시간이에요', d:'지금 산책 점수를 확인하고 나가요.', act:'산책 가기', fx:()=>doAction('walk'), miss:()=>{S.st.happy=clamp(S.st.happy-10)}}
+];
+let lastReal = Date.now();
+function tick(){
+  const now = Date.now(); const dtReal = now - lastReal; lastReal = now;
+  const speed = S.mode==='real' ? 1 : S.speed;
+  advance(dtReal * speed);
+}
+function advance(ms){
+  if(!S.onboarded) { S.simTime += ms; return; }
+  const before = simDate();
+  S.simTime += ms;
+  const h = ms / HOUR, d = simDate(), night = d.getHours() >= 23 || d.getHours() < 6;
+  S.ageDays += ms / DAY;
+  S.st.full = clamp(S.st.full - h*5);
+  S.st.potty = clamp(S.st.potty - h*(stageOf(S.ageDays)==='puppy'?9:6));
+  S.st.happy = clamp(S.st.happy - h*(night?0.8:3));
+  S.st.energy = clamp(S.st.energy + h*(night?6:-1.2));
+  if(S.st.potty <= 0 && !S.poop){ S.poop = true; S.st.potty = 60; toast('배변 실수가 생겼어요','패드까지 못 갔어요. 치우고 배변 시간을 다시 맞춰 봐요.'); }
+  if(S.st.full < 20) S.st.happy = clamp(S.st.happy - h*3);
+
+  // 방치 → 문제행동 (벌칙이 아니라 이유를 배우는 카드)
+  S.lowHappyH = S.st.happy < 30 ? S.lowHappyH + h : Math.max(0, S.lowHappyH - h);
+  if(S.lowHappyH > 10) addIssue('anx');
+  if(S.lastWalk && S.simTime - S.lastWalk > 30*HOUR && S.st.energy > 60) addIssue('chew');
+  if(S.lastPlay && S.simTime - S.lastPlay > 36*HOUR) addIssue('bark');
+
+  // 날짜가 바뀌면 비용 반영
+  const dk = dayKey(d);
+  if(S.lastCostDay !== dk){
+    if(S.lastCostDay){
+      const b = breed(); spend('사료 (하루치)', COST.dailyFood(b.size));
+      if(d.getDate()===1) COST.monthly.forEach(([l,a])=>spend(l,a));
+      if(d.getDate()%60===1 && COST.groom[b.size]) spend('미용', COST.groom[b.size]);
+      if(Math.random() < 0.04){ const [l,a] = COST.random[Math.floor(Math.random()*COST.random.length)]; spend(l,a); toast('갑작스러운 병원비', `${l}: ${won(a)} 지출`); }
+    }
+    S.lastCostDay = dk;
+  }
+  // 퀘스트 날짜 리셋
+  if(S.quests.day !== dk){ S.quests = {day:dk, done:{}}; S.firedEvents = {}; }
+
+  // 실제 시각 기준 이벤트
+  EVENTS.forEach(ev=>{
+    const crossed = crossedHour(before, d, ev.h);
+    if(crossed && !S.firedEvents[ev.key] && !(ev.puppyOnly && stageOf(S.ageDays)!=='puppy')){
+      S.firedEvents[ev.key] = true;
+      if(S.pending){ const p = EVENTS.find(e=>e.key===S.pending.key); p && p.miss(); }
+      S.pending = {key:ev.key, at:S.simTime};
+      toast(ev.t, ev.d, true);
+    }
+  });
+  if(S.pending && S.simTime - S.pending.at > 2*HOUR){ const p = EVENTS.find(e=>e.key===S.pending.key); p && p.miss(); S.pending = null; }
+  save(); liveUpdate();
+}
+function crossedHour(a, b, h){
+  if(b - a > DAY) return true;
+  const t = new Date(a); t.setHours(h,0,0,0); if(t <= a) t.setDate(t.getDate()+1);
+  return t <= b;
+}
+const ISSUES = {
+  anx:{nm:'분리불안', why:'오랫동안 혼자 두고 교감이 부족했어요.', fix:'외출 전후로 과하게 인사하지 않기, 짧은 외출부터 연습, 노즈워크 장난감 주기.'},
+  chew:{nm:'물건 파손', why:'에너지를 쓸 산책이 하루 넘게 없었어요.', fix:'하루 2번 산책, 씹어도 되는 장난감 따로 주기.', cost:['물건 파손 (쿠션)', 30000]},
+  bark:{nm:'짖음', why:'놀이와 자극이 부족해 지루함이 쌓였어요.', fix:'매일 정해진 놀이 시간, 터그·공놀이로 에너지 풀기.'}
+};
+function addIssue(k){
+  if(S.issues.includes(k)) return;
+  S.issues.push(k); const it = ISSUES[k];
+  if(it.cost) spend(...it.cost);
+  toast(`문제행동이 생겼어요: ${it.nm}`, it.why);
+}
+
+/* =========================================================
+   행동
+   ========================================================= */
+let busy = false;
+function doAction(k){
+  if(busy) return;
+  const fam = S.family[S.who] || S.family[0];
+  const qmark = q => { if(!S.quests.done[q]) { S.quests.done[q] = S.who; fam.n++; } };
+  const h = simDate().getHours();
+  if(S.pending){ const p = EVENTS.find(e=>e.key===S.pending.key); if(p && p.act && actOf(p.act)===k) S.pending = null; }
+  if(k==='feed'){
+    if(S.st.full > 90){ say('배불러요!'); return; }
+    S.st.full = clamp(S.st.full+45); S.st.happy = clamp(S.st.happy+5);
+    qmark(h < 14 ? 'feedAM' : 'feedPM');
+    anim('eat', 2600, '냠냠!');
+  }
+  if(k==='walk'){
+    const w = WX.score;
+    if(w !== null && w < 30 && !confirmWalk){ confirmWalk = true; say('지금은 산책하기 위험해요'); toast('산책 점수가 낮아요', WX.reason + ' 한 번 더 누르면 그래도 나가요.'); return; }
+    confirmWalk = false;
+    S.st.potty = 100; S.st.energy = clamp(S.st.energy-25); S.st.happy = clamp(S.st.happy+25); S.st.full = clamp(S.st.full-8);
+    S.lastWalk = S.simTime; S.issues = S.issues.filter(i=>i!=='chew');
+    qmark(S.quests.done.walk1 !== undefined ? 'walk2' : 'walk1');
+    scene('park'); anim('walk', 4000, '신나요!', ()=>scene(''));
+  }
+  if(k==='play'){
+    S.st.happy = clamp(S.st.happy+20); S.st.energy = clamp(S.st.energy-10); S.lastPlay = S.simTime;
+    S.issues = S.issues.filter(i=>i!=='bark'); if(S.st.happy>60) S.lowHappyH = 0, S.issues = S.issues.filter(i=>i!=='anx');
+    qmark('play'); anim('play', 3000, '공 던져 주세요!');
+  }
+  if(k==='clean'){
+    if(!S.poop){ say('깨끗해요'); return; }
+    S.poop = false; qmark('clean'); anim('happy', 1500, '고마워요!');
+  }
+  if(k==='pet'){ S.st.happy = clamp(S.st.happy+4); anim('happy', 1500, pick(['좋아요!','더 해 주세요','헤헤'])); hearts(); }
+  if(k==='soothe'){ S.st.happy = clamp(S.st.happy+10); anim('happy',1500,'이제 안심돼요'); }
+  save(); render();
+}
+let confirmWalk = false;
+const actOf = a => ({'산책 가기':'walk','밥 주기':'feed','놀아주기':'play','달래기':'soothe'})[a];
+const pick = a => a[Math.floor(Math.random()*a.length)];
+function anim(cls, ms, line, after){
+  busy = true; curAnim = cls; setDog(cls); say(line); if(cls==='happy'||cls==='play') hearts();
+  setTimeout(()=>{ busy=false; curAnim=''; after && after(); setDog(); }, ms);
+}
+let sceneMode = '', curAnim = '';
+function scene(m){ sceneMode = m; const sc = document.getElementById('scene'); if(sc){ sc.classList.toggle('park', m==='park'); sc.classList.toggle('walking', m==='park'); } }
+function moodClass(){
+  const h = simDate().getHours();
+  if(S.pending && S.pending.key==='night') return 'sad';
+  if(h >= 23 || h < 6) return 'sleep';
+  if(S.st.happy < 30 || S.st.full < 20 || S.issues.length) return 'sad';
+  return '';
+}
+function setDog(force){
+  const d = document.getElementById('dog'); if(!d) return;
+  const st = S.previewStage || stageOf(S.ageDays);
+  const m = force || (busy ? curAnim : moodClass());
+  d.setAttribute('class', `dog ${m} ${st==='senior'?'senior':''}`);
+  document.getElementById('scene')?.classList.toggle('sleeping', m==='sleep');
+}
+function say(t){ const b = document.getElementById('bubble'); if(!b) return; b.textContent = t; b.classList.add('show'); clearTimeout(say.t); say.t = setTimeout(()=>b.classList.remove('show'), 1800); }
+function hearts(){
+  const h = document.getElementById('hearts'); if(!h) return;
+  for(let i=0;i<5;i++){ const s = document.createElement('span'); s.textContent = pick(['💗','💛','🧡']); s.style.left = (35+Math.random()*30)+'%'; s.style.top = (30+Math.random()*25)+'%'; s.style.animationDelay = (i*.12)+'s'; h.appendChild(s); setTimeout(()=>s.remove(), 1800); }
+}
+
+/* =========================================================
+   토스트 & 실제 알림
+   ========================================================= */
+function toast(t, d, push){
+  const ph = document.getElementById('phone');
+  document.querySelectorAll('.toast').forEach(x=>x.remove());
+  const el = document.createElement('div'); el.className = 'toast';
+  el.innerHTML = `<div class="ap">${logoSVG(28)}</div><div><b>${t}</b><p>${d}</p></div>`;
+  el.onclick = () => { el.remove(); go('home'); };
+  ph.appendChild(el); setTimeout(()=>el.remove(), 4200);
+  if(push && S.notifyOn && 'Notification' in window && Notification.permission==='granted'){ try{ new Notification('펫토리얼 · '+t, {body:d}); }catch(e){} }
+}
+
+/* =========================================================
+   날씨 (Open-Meteo, 키 없이 사용)
+   ========================================================= */
+const WX = {loaded:false, score:null, reason:'', data:null, place:'인천', err:null};
+async function loadWeather(force){
+  if(WX.loading || (WX.loaded && !force)) return; WX.loading = true;
+  let lat = 37.4563, lon = 126.7052;
+  try{
+    const pos = await new Promise((res,rej)=>{ if(!navigator.geolocation) return rej(); navigator.geolocation.getCurrentPosition(res, rej, {timeout:4000, maximumAge:6e5}); });
+    lat = pos.coords.latitude; lon = pos.coords.longitude; WX.place = '현재 위치';
+  }catch(e){}
+  try{
+    const [w, a] = await Promise.all([
+      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,cloud_cover,is_day,precipitation,weather_code,wind_speed_10m,shortwave_radiation&hourly=temperature_2m&forecast_days=1&timezone=auto`).then(r=>r.json()),
+      fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=pm10,pm2_5&timezone=auto`).then(r=>r.json())
+    ]);
+    const c = w.current;
+    WX.data = {temp:c.temperature_2m, feel:c.apparent_temperature, cloud:c.cloud_cover, day:c.is_day, rain:c.precipitation, code:c.weather_code, wind:c.wind_speed_10m, rad:c.shortwave_radiation||0, pm10:a.current.pm10, pm25:a.current.pm2_5, hourly:w.hourly};
+    calcScore(); WX.loaded = true; WX.err = null;
+  }catch(e){ WX.err = '날씨를 불러오지 못했어요'; }
+  WX.loading = false; if(tab==='home'||tab==='plan') render();
+}
+function calcScore(){
+  const d = WX.data;
+  // 아스팔트 온도 추정: 햇빛(일사량)이 강할수록 기온보다 크게 오름 (대략적 추정치)
+  d.asphalt = Math.round(d.temp + (d.day ? Math.min(d.rad, 900)/900*25 : 0));
+  let s = 100, why = [];
+  if(d.temp > 25){ s -= (d.temp-25)*6; why.push('더워요'); }
+  if(d.temp < 0){ s -= (0-d.temp)*4; why.push('추워요'); }
+  if(d.asphalt >= 50){ s -= 30; why.push(`아스팔트 약 ${d.asphalt}°C로 발바닥 화상 위험`); }
+  else if(d.asphalt >= 40){ s -= 12; why.push('바닥이 뜨거워요'); }
+  if(d.pm25 > 75){ s -= 45; why.push('초미세먼지 매우 나쁨'); }
+  else if(d.pm25 > 35){ s -= 25; why.push('초미세먼지 나쁨'); }
+  else if(d.pm25 > 15){ s -= 8; }
+  if(d.rain > 0.2){ s -= 25; why.push('비가 와요'); }
+  if(d.wind > 30){ s -= 10; why.push('바람이 강해요'); }
+  WX.score = Math.max(0, Math.min(100, Math.round(s)));
+  WX.reason = why.length ? why.join(', ') + '.' : '산책하기 좋은 날씨예요.';
+}
+const wxIcon = c => c===0?'☀️':c<=3?'⛅':c<=48?'🌫️':c<=67?'🌧️':c<=77?'🌨️':c<=82?'🌦️':'⛈️';
+const pmGrade = v => v<=15?'좋음':v<=35?'보통':v<=75?'나쁨':'매우 나쁨';
+
+/* =========================================================
+   렌더링
+   ========================================================= */
+const $s = () => document.getElementById('screen');
+function go(t){ tab = t; S.previewStage = null; render(); $s().scrollTop = 0; }
+function render(){
+  document.body.dataset.theme = S.theme;
+  document.querySelectorAll('.sw').forEach(b=>b.classList.toggle('on', b.dataset.th===S.theme));
+  document.getElementById('sideLogo').innerHTML = logoSVG(46);
+  renderSpeed();
+  document.getElementById('modeBadge').textContent = S.mode==='real' ? '실전 기록장' : '입양 전 체험';
+  const nav = document.getElementById('nav');
+  if(!S.onboarded){ nav.style.display='none'; $s().innerHTML = onboarding(); bindOnb(); return; }
+  nav.style.display='flex';
+  const tabs = [['home','홈','home'],['tut','튜토리얼','book'],['pet','내 펫','paw'],['plan','일정','cal'],['my','마이','user']];
+  nav.innerHTML = tabs.map(([k,l,i])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${ic(i)}<span>${l}</span></button>`).join('');
+  const v = {home, tut, pet, plan, my}[tab]();
+  $s().innerHTML = `<div class="fade">${v}</div>`;
+  if(tab==='home'){ setDog(); scene(sceneMode); }
+  if(tab==='home'||tab==='plan') loadWeather();
+  liveUpdate();
+}
+function liveUpdate(){
+  const d = simDate();
+  document.getElementById('clock').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+  if(tab!=='home' || !S.onboarded) return;
+  const sc = document.getElementById('scene'); if(!sc) return;
+  const night = d.getHours() >= 19 || d.getHours() < 6;
+  sc.classList.toggle('night', night);
+  const cc = document.getElementById('clockChip'); if(cc) cc.textContent = `${['일','월','화','수','목','금','토'][d.getDay()]} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')} · ${S.mode==='real'?'실시간':S.speed===1?'실시간':'x'+S.speed}`;
+  [['full','포만감'],['happy','행복'],['energy','에너지'],['potty','배변 여유']].forEach(([k])=>{
+    const el = document.getElementById('st-'+k); if(!el) return;
+    el.querySelector('i').style.width = S.st[k]+'%';
+    el.parentElement.classList.toggle('low', S.st[k] < 30);
+    el.parentElement.querySelector('.v').textContent = Math.round(S.st[k]);
+  });
+  const p = document.getElementById('poop'); if(p) p.style.display = S.poop ? 'block':'none';
+  if(!busy) setDog();
+  if(!!S.pending !== !!document.getElementById('callout') || (S.pending && document.getElementById('callout')?.dataset.k !== S.pending.key)) render();
+}
+
+/* ---------- 온보딩 ---------- */
+function onboarding(){
+  const st = S.onbStep;
+  if(st===0) return `<div class="onb fade">
+    <div class="art"><div class="hero"><span class="hero-rug"></span><img class="gx h-kennel" src="assets/kennel.png" alt=""><img class="gx h-ball" src="assets/ball.png" alt=""><img class="gx h-treats" src="assets/treats.png" alt=""><div style="width:200px;position:relative">${dogSVG('retriever','happy','dog0')}</div></div></div>
+    <h2>처음 반려견과<br>함께하시나요?</h2>
+    <p>입양 전에 미리 키워 보고,<br>입양 후에는 단계별 가이드로 도와드릴게요.</p>
+    <button class="btn" data-next>시작하기</button>
+    <div class="dots"><i class="on"></i><i></i><i></i></div></div>`;
+  if(st===1){
+    const q = (key, label, opts) => `<div class="q"><label>${label}</label><div class="opts">${opts.map((o,i)=>`<button class="opt ${S.survey[key]===i?'on':''}" data-sv="${key}" data-i="${i}">${o}</button>`).join('')}</div></div>`;
+    const ok = S.user.trim() && S.survey.home!==null && S.survey.work!==null && S.survey.act!==null;
+    return `<div class="fade"><h2 class="t">나에게 맞는 강아지 찾기</h2>
+      <div class="q"><label>이름 (닉네임)</label><input class="inp" id="uname" maxlength="10" placeholder="예) 주영" value="${esc(S.user)}"></div>
+      ${q('home','사는 곳',['원룸·오피스텔','아파트','마당 있는 집'])}
+      ${q('work','하루 집을 비우는 시간',['4시간 이하','4~8시간','9시간 이상'])}
+      ${q('act','나의 활동량',['집이 좋아요','주말엔 나가요','매일 운동해요'])}
+      <button class="btn" data-next ${ok?'':'disabled style="opacity:.5"'}>추천 받기</button>
+      <div class="dots"><i></i><i class="on"></i><i></i></div></div>`;
+  }
+  const ranked = rankBreeds();
+  return `<div class="fade"><h2 class="t">${esc(S.user)}님께 맞는 견종</h2>
+    <p class="sm mut" style="text-align:center;margin:-8px 0 14px">집 크기 · 비우는 시간 · 활동량 기준 추천</p>
+    ${ranked.slice(0,4).map(({b,m})=>`<button class="breed ${S.breed===b.id?'on':''}" data-br="${b.id}"><div class="av">${dogSVG(b.id,'','x'+b.id)}</div><div><b>${b.nm}</b><div class="sm mut">${b.note}</div></div><span class="match">${m}%</span></button>`).join('')}
+    <div class="q" style="margin-top:14px"><label>이름을 지어 주세요</label><input class="inp" id="pname" maxlength="8" placeholder="예) 보리" value="${esc(S.petName)}"></div>
+    <button class="btn" data-done>미리 키워 보기 시작</button>
+    <div class="note">믹스견을 고르면 보호소 입양 정보로 이어져요. 실제 입양은 <b>국가동물보호정보시스템(animal.go.kr)</b>에서 보호 중인 아이들을 볼 수 있어요.</div>
+    <div class="dots"><i></i><i></i><i class="on"></i></div></div>`;
+}
+function rankBreeds(){
+  const {home:h, work:w, act:a} = S.survey;
+  return BREEDS.map(b=>{
+    let m = 100;
+    m -= Math.max(0, b.size - (h+1)) * 22;     // 공간보다 큰 견종
+    m -= Math.abs(b.energy - (a+1)) * 14;      // 활동량 차이
+    m -= Math.max(0, w - b.alone + 1) * 12;    // 혼자 있는 시간
+    if(b.id==='mix') m -= 4;
+    return {b, m:Math.max(35, Math.min(98, m))};
+  }).sort((x,y)=>y.m-x.m);
+}
+const esc = s => String(s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+function bindOnb(){
+  const s = $s();
+  s.querySelectorAll('[data-next]').forEach(b=>b.onclick=()=>{
+    if(S.onbStep===1){ const r = rankBreeds(); S.breed = r[0].b.id; }
+    S.onbStep++; save(); render();
+  });
+  s.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{ S.survey[b.dataset.sv] = +b.dataset.i; save(); render(); });
+  const u = s.querySelector('#uname'); if(u){ u.oninput = ()=>{ S.user = u.value; save(); const btn = s.querySelector('[data-next]'); const ok = S.user.trim() && S.survey.home!==null && S.survey.work!==null && S.survey.act!==null; btn.disabled = !ok; btn.style.opacity = ok?1:.5; }; }
+  s.querySelectorAll('[data-br]').forEach(b=>b.onclick=()=>{ S.breed = b.dataset.br; S.petName = s.querySelector('#pname').value; save(); render(); });
+  const p = s.querySelector('#pname'); if(p) p.oninput = ()=>{ S.petName = p.value; save(); };
+  const d = s.querySelector('[data-done]'); if(d) d.onclick = ()=>{
+    S.petName = (S.petName||'').trim() || '보리';
+    S.onboarded = true; S.simTime = Date.now(); S.lastCostDay = dayKey(simDate()); S.lastWalk = S.simTime; S.lastPlay = S.simTime;
+    S.family[0].nm = S.user.trim() || '나';
+    COST.init.forEach(([l,a])=>spend(l,a));
+    S.weights = [{t:S.simTime, kg: +(breed().kg*0.3).toFixed(1)}];
+    save(); tab='home'; render();
+    setTimeout(()=>toast(`${S.petName}가 집에 왔어요!`, '실제 시간에 맞춰 돌봄 알림이 와요. 퀘스트를 하나씩 해 봐요.'), 400);
+  };
+}
+
+/* ---------- 홈 ---------- */
+function home(){
+  const b = breed(), st = S.previewStage || stageOf(S.ageDays);
+  const ev = S.pending && EVENTS.find(e=>e.key===S.pending.key);
+  const Q = [['feedAM','아침 밥 주기','bowl'],['feedPM','저녁 밥 주기','bowl'],['walk1','산책 1회','walk'],['walk2','산책 2회','walk'],['play','놀아주기 15분','ball'],['clean','배변 정리','clean']];
+  const qDone = Q.filter(q=>S.quests.done[q[0]]!==undefined).length;
+  return `
+  <div class="hello">${esc(S.user)}님,<br>${esc(S.petName)}와 오늘도 함께해요 🐾</div>
+  <div class="scene" id="scene">
+    <div class="sun"></div><div class="moon"></div><div class="win"></div>
+    <svg class="trees" viewBox="0 0 800 80" preserveAspectRatio="none">${Array.from({length:10},(_,i)=>`<g transform="translate(${i*80+20},0)"><rect x="17" y="45" width="6" height="35" fill="#9C7A55"/><circle cx="20" cy="35" r="22" fill="#8CCB7E"/></g>`).join('')}</svg>
+    <div class="floor"></div>
+    <div class="path"></div>
+    <div class="rug"></div>
+    <img class="prop room plant" src="assets/plant.png" alt="">
+    <img class="prop room water" src="assets/water.png" alt="">
+    <img class="prop room bed" src="assets/bed.png" alt="">
+    <img class="prop room rope" src="assets/rope.png" alt="">
+    <div class="bubble" id="bubble"></div>
+    <div class="dogwrap ${st}" onclick="doAction('pet')">${dogSVG(b.id)}</div>
+    <div class="zz">Z z</div>
+    <svg class="poop" id="poop" viewBox="0 0 40 34" onclick="doAction('clean')" style="display:${S.poop?'block':'none'}"><path d="M8 30c-6 0-7-7-1-8-2-5 3-8 7-6 0-5 6-8 10-4 5 0 7 5 4 8 6 1 7 9 0 10z" fill="#9A6B45"/><circle cx="16" cy="24" r="1.5" fill="#fff"/><circle cx="24" cy="24" r="1.5" fill="#fff"/></svg>
+    <div class="hearts" id="hearts"></div>
+    <div class="clock-chip" id="clockChip"></div>
+    ${S.issues.length ? `<div class="issue-chip">⚠ ${S.issues.map(i=>ISSUES[i].nm).join(' · ')}</div>` : ''}
+  </div>
+  ${ev ? `<div class="callout" id="callout" data-k="${ev.key}">${ic('bell',26,2)}<div class="sp"><b>${ev.t}</b><div class="sm">${ev.d}</div></div><button onclick="answerEvent()">${ev.act}</button></div>` : ''}
+  <div class="stats">
+    ${[['full','포만감'],['happy','행복'],['energy','에너지'],['potty','배변 여유']].map(([k,l])=>`<div class="stat"><div class="row"><span>${l}</span><span class="v">${Math.round(S.st[k])}</span></div><div class="bar" id="st-${k}"><i style="width:${S.st[k]}%"></i></div></div>`).join('')}
+  </div>
+  <div class="actions">
+    ${[['feed','밥','bowl'],['walk','산책','leash'],['play','놀이','ball'],['clean','배변','clean'],['pet','쓰다듬기','heart']].map(([k,l,i])=>`<button class="act" onclick="doAction('${k}')"><span class="em">${art(i,34)}</span>${l}</button>`).join('')}
+  </div>
+  ${WX.score!==null ? `<button class="card row" style="margin-top:12px;width:100%;text-align:left" onclick="go('plan')"><span style="font-size:26px">${wxIcon(WX.data.code)}</span><div class="sp"><b style="font-size:14px">지금 산책 점수 ${WX.score}점</b><div class="sm mut">${WX.reason}</div></div>${ic('chev',18)}</button>` : ''}
+  ${S.issues.length ? S.issues.map(k=>`<div class="card" style="margin-top:12px;border:1.5px solid #FFD5C8"><div class="row"><span class="tag warn">문제행동</span><b>${ISSUES[k].nm}</b></div><p class="sm" style="margin-top:8px;line-height:1.6"><b>왜 생겼을까?</b> ${ISSUES[k].why}<br><b>이렇게 해 봐요</b> ${ISSUES[k].fix}</p></div>`).join('') : ''}
+  <div class="sec">오늘의 돌봄 퀘스트 <span class="tag" style="margin-left:auto">${qDone}/${Q.length}</span></div>
+  <div class="card" style="padding:6px 14px">
+    ${Q.map(([k,l])=>{ const w = S.quests.done[k]; const done = w!==undefined; return `<div class="quest ${done?'done':''}"><span class="ck">${done?`<span style="color:#fff">${ic('check',16,3)}</span>`:''}</span><div class="sp"><div class="nm">${l}</div>${done && S.family.length>1?`<div class="who">${esc(S.family[w]?.nm||'')} 완료</div>`:''}</div></div>`; }).join('')}
+  </div>
+  <div class="sec">바로가기</div>
+  <div class="grid2">
+    <button class="tile" onclick="go('tut')"><span class="ib">${art('book',40)}</span>입양 가이드</button>
+    <button class="tile" onclick="openSheet(walletSheet())"><span class="ib">${art('foodbag',38)}</span>가상 지갑</button>
+    <button class="tile" onclick="startGame('quiz')"><span class="ib">${art('bone',40)}</span>바디랭귀지 퀴즈</button>
+    <button class="tile" onclick="startGame('emergency')"><span class="ib">${ic('bolt')}</span>응급 상황 연습</button>
+  </div>`;
+}
+function answerEvent(){
+  const ev = EVENTS.find(e=>e.key===S.pending.key); S.pending = null;
+  if(actOf(ev.act)==='soothe') doAction('soothe'); else ev.fx();
+  save(); render();
+}
+
+/* ---------- 튜토리얼 ---------- */
+function stepState(si, i){
+  const stage = STAGES[si], done = !!S.tut[stage.steps[i].id];
+  if(done) return 'done';
+  const prevDone = i===0 || !!S.tut[stage.steps[i-1].id];
+  return prevDone ? 'cur' : 'lock';
+}
+function tut(){
+  const stage = STAGES[tutTab], n = stage.steps.filter(s=>S.tut[s.id]).length;
+  return `<h2 class="t">튜토리얼</h2>
+  <div class="tabs">${STAGES.map((s,i)=>`<button class="${i===tutTab?'on':''}" onclick="tutTab=${i};render()">${s.nm}</button>`).join('')}</div>
+  ${stage.steps.map((s,i)=>{ const st = stepState(tutTab,i); return `<button class="step ${st}" onclick="openStep(${tutTab},${i})"><span class="n">${st==='done'?ic('check',15,3):i+1}</span><b>${s.t}</b>${s.mg?`<span class="mg">${s.mg}</span>`:''}<span class="sp"></span>${st==='done'?`<span style="color:var(--p)">${ic('check',20,2.5)}</span>`:st==='lock'?`<span class="mut">${ic('lock',18)}</span>`:`<span class="mut">${ic('chev',18)}</span>`}</button>`; }).join('')}
+  <div class="card" style="margin-top:6px"><div class="row"><b style="color:var(--pd)">${stage.nm} ${tutTab===0?'준비':''}</b><span class="sp"></span><b>${n}/${stage.steps.length} 완료</b></div><div class="bar" style="margin-top:10px"><i style="width:${n/stage.steps.length*100}%"></i></div></div>
+  <div style="width:150px;margin:6px auto -24px">${dogSVG(S.breed,'','dt')}</div>
+  <div class="note">건강·응급 정보는 일반적인 안내이며 진단이 아님. 이상이 있으면 반드시 동물병원에 방문할 것.</div>`;
+}
+function openStep(si, i){
+  if(stepState(si,i)==='lock'){ toast('아직 잠겨 있어요','앞 단계를 먼저 끝내 주세요.'); return; }
+  const s = STAGES[si].steps[i];
+  if(s.game){ startGame(s.game, s.id); return; }
+  openSheet(`<h3>${s.t}</h3>${s.body}${s.src?`<p class="src">출처: ${s.src}</p>`:''}
+    ${s.go==='wallet'?`<button class="btn ghost" style="margin-top:14px" onclick="openSheet(walletSheet())">가상 지갑 보기</button>`:''}
+    ${s.go==='family'?`<button class="btn ghost" style="margin-top:14px" onclick="closeSheet();go('my')">가족 추가하러 가기</button>`:''}
+    <button class="btn" style="margin-top:10px" onclick="S.tut['${s.id}']=1;save();closeSheet();render()">${S.tut[s.id]?'확인':'완료했어요'}</button>`);
+}
+
+/* ---------- 시트 ---------- */
+function openSheet(html){
+  closeSheet();
+  const bg = document.createElement('div'); bg.className = 'sheet-bg'; bg.id = 'sheet';
+  bg.innerHTML = `<div class="sheet"><div class="grab"></div>${html}</div>`;
+  bg.onclick = e => { if(e.target===bg) closeSheet(); };
+  document.getElementById('phone').appendChild(bg);
+}
+function closeSheet(){ clearInterval(gameTimer); document.getElementById('sheet')?.remove(); }
+function walletSheet(){
+  const items = [...S.wallet].reverse().slice(0,30);
+  return `<h3>가상 지갑</h3>
+  <div class="grid2"><div class="card"><div class="sm mut">지금까지 쓴 돈</div><b style="font-size:20px">${won(totalSpent())}</b></div>
+  <div class="card"><div class="sm mut">1년 예상 비용</div><b style="font-size:20px;color:var(--pd)">${won(yearForecast())}</b></div></div>
+  <p class="sm mut" style="margin:10px 2px">${breed().nm} 기준 예시 금액 (사료·간식·패드·미용·접종·건강검진). 갑작스러운 병원비는 포함되지 않음.</p>
+  <div class="card" style="padding:4px 14px">${items.map(w=>`<div class="list-row"><span>${w.label}<br><span class="sm mut">${new Date(w.t).toLocaleDateString('ko-KR')}</span></span><b>-${won(w.amt)}</b></div>`).join('') || '<p class="sm mut" style="padding:12px 0">아직 지출이 없어요</p>'}</div>`;
+}
+
+/* ---------- 미니게임 ---------- */
+let gameTimer;
+function startGame(kind, stepId){
+  const set = kind==='quiz' ? QUIZ : EMERG; let i = 0, score = 0;
+  const show = () => {
+    clearInterval(gameTimer);
+    if(i >= set.length){
+      const key = kind==='quiz' ? 'quiz' : 'emg'; S[key].best = Math.max(S[key].best, score);
+      if(stepId && score >= Math.ceil(set.length*0.6)) S.tut[stepId] = 1;
+      save();
+      openSheet(`<h3>${kind==='quiz'?'바디랭귀지 퀴즈':'응급 상황 시뮬레이션'} 결과</h3><div style="text-align:center;margin:10px 0"><b style="font-size:44px;color:var(--pd)">${score}/${set.length}</b></div><p style="text-align:center">${score===set.length?'완벽해요! 실제 상황에서도 침착하게 할 수 있어요.':'틀린 문제의 설명을 다시 읽어 봐요.'}</p>${stepId?`<p class="sm mut" style="text-align:center;margin-top:6px">${Math.ceil(set.length*0.6)}개 이상 맞히면 튜토리얼 단계 완료</p>`:''}<button class="btn" style="margin-top:16px" onclick="closeSheet();render()">확인</button>`);
+      return;
+    }
+    const q = set[i]; let t = kind==='emergency' ? 15 : 0;
+    openSheet(`<div class="row"><span class="tag">${kind==='quiz'?'바디랭귀지':'응급 상황'} ${i+1}/${set.length}</span>${t?`<span class="sp"></span><b id="tl" style="color:#D0583A">${t}초</b>`:''}</div>
+      ${t?`<div class="timer"><i id="tb" style="width:100%"></i></div>`:'<div style="height:12px"></div>'}
+      ${kind==='quiz'?`<div style="width:170px;margin:0 auto 6px">${quizDog(q.img)}</div>`:''}
+      <h3 style="font-size:16.5px;line-height:1.5">${q.q}</h3>
+      <div id="ch">${q.a.map((a,j)=>`<button class="choice" data-j="${j}">${a}</button>`).join('')}</div><div id="ex"></div>`);
+    const answer = j => {
+      clearInterval(gameTimer);
+      document.querySelectorAll('.choice').forEach((b,k)=>{ b.disabled = true; if(k===q.c) b.classList.add('ok'); else if(k===j) b.classList.add('no'); });
+      if(j===q.c) score++;
+      document.getElementById('ex').innerHTML = `<div class="note" style="font-size:13px;color:var(--tx)">${j===-1?'<b>시간 초과!</b> ':''}${q.ex}</div><button class="btn" style="margin-top:12px" id="nx">다음</button>`;
+      document.getElementById('nx').onclick = () => { i++; show(); };
+    };
+    document.querySelectorAll('.choice').forEach(b=>b.onclick=()=>answer(+b.dataset.j));
+    if(t){ gameTimer = setInterval(()=>{ t--; const tl = document.getElementById('tl'); if(!tl) return clearInterval(gameTimer); tl.textContent = t+'초'; document.getElementById('tb').style.width = (t/15*100)+'%'; if(t<=0) answer(-1); }, 1000); }
+  };
+  show();
+}
+function quizDog(kind){
+  const cls = {yawn:'happy', bow:'play', tuck:'sad', whale:'sad'}[kind];
+  return dogSVG(S.breed, cls, 'qd');
+}
+
+/* ---------- 내 펫 ---------- */
+function pet(){
+  const b = breed(), st = S.previewStage || stageOf(S.ageDays);
+  const stages = [['퍼피','puppy'],['성견','adult'],['노령견','senior']];
+  const idx = stages.findIndex(s=>s[1]===stageOf(S.ageDays));
+  const care = {puppy:['배변·사회화 훈련 집중','하루 3~4번 나눠 먹이기','종합백신 접종 진행'], adult:['하루 2번 산책 유지','체중 관리, 치석 관리','연 1회 건강검진'], senior:['짧고 자주 하는 산책','관절·심장 정기 검진','미끄럼 방지, 계단 줄이기']}[st];
+  return `<h2 class="t">내 펫</h2>
+  <div class="profile">
+    <div class="ph"><div style="width:112px;margin-top:6px">${dogSVG(b.id, st==='senior'?'senior':'', 'pp')}</div></div>
+    <h3>${esc(S.petName)} 🐾</h3>
+    <div class="sm mut">${b.nm} · ${ageText(S.ageDays)} · ${stageNm[stageOf(S.ageDays)]}</div>
+  </div>
+  <div class="grid2" style="grid-template-columns:repeat(3,1fr);margin-top:16px">
+    <button class="tile" onclick="addWeight()">${ic('scale')}체중 기록</button>
+    <button class="tile" onclick="openSheet(vacSheet())">${ic('shot')}예방접종</button>
+    <button class="tile" onclick="openSheet(walletSheet())">${ic('won')}지출</button>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <b>${esc(S.petName)}의 생애 주기</b>
+    <div class="tl"><span class="fill" style="width:${idx/2*100 - 4}%"></span>${stages.map((s,i)=>`<div class="${i<=idx?'on':''}" onclick="S.previewStage='${s[1]}';render()" style="cursor:pointer"><i></i>${s[0]}${i===idx?'<br><b style="color:var(--pd)">지금</b>':''}</div>`).join('')}</div>
+    <p class="sm mut" style="margin-top:8px">단계를 누르면 그 시기의 돌봄을 미리 볼 수 있어요.</p>
+    <div class="note" style="color:var(--tx)"><b>${stageNm[st]} 시기에 필요한 돌봄</b><ul style="padding-left:16px;margin-top:4px">${care.map(c=>`<li>${c}</li>`).join('')}</ul></div>
+  </div>
+  <div class="card" style="margin-top:12px"><div class="row"><b>체중 기록</b><span class="sp"></span><span class="sm mut">kg</span></div>${weightChart()}</div>
+  <div class="card" style="margin-top:12px;background:${S.mode==='real'?'var(--sf)':'var(--card)'}">
+    ${S.mode==='real'
+      ? `<b>실전 기록장 사용 중</b><p class="sm mut" style="margin-top:6px;line-height:1.6">체험하던 프로필과 기록을 그대로 이어서 쓰고 있어요. 시간은 실시간으로 흘러요.</p>`
+      : `<b>실제로 입양했나요?</b><p class="sm mut" style="margin:6px 0 12px;line-height:1.6">체험하던 ${esc(S.petName)}의 프로필, 체중, 접종 기록을 실제 반려견 기록장으로 넘길 수 있어요.</p><button class="btn" onclick="toReal()">실전 기록장으로 전환</button>`}
+  </div>`;
+}
+function weightChart(){
+  const w = S.weights; if(w.length < 1) return '<p class="sm mut">기록이 없어요</p>';
+  const W = 320, H = 110, max = Math.max(...w.map(x=>x.kg))*1.15, min = Math.min(...w.map(x=>x.kg))*0.85;
+  const pts = w.map((x,i)=>[w.length===1?W/2:20 + i*(W-40)/(w.length-1), H-20 - (x.kg-min)/(max-min||1)*(H-40)]);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}"><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--p)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="#fff" stroke="var(--p)" stroke-width="2.5"/><text x="${p[0]}" y="${p[1]-10}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tx)">${w[i].kg}</text><text x="${p[0]}" y="${H-3}" text-anchor="middle" font-size="9.5" fill="var(--mut)">${new Date(w[i].t).getMonth()+1}/${new Date(w[i].t).getDate()}</text>`).join('')}</svg>`;
+}
+function addWeight(){
+  const last = S.weights[S.weights.length-1]?.kg || breed().kg*0.3;
+  openSheet(`<h3>체중 기록</h3><input class="inp" id="kg" type="number" step="0.1" value="${(last + (S.mode==='real'?0:Math.max(0.1, breed().kg*0.03))).toFixed(1)}"><p class="sm mut" style="margin:8px 2px">체험 모드에서는 성장에 맞춰 예상 체중이 채워져 있어요.</p><button class="btn" style="margin-top:10px" onclick="S.weights.push({t:S.simTime,kg:+document.getElementById('kg').value});S.weights=S.weights.slice(-8);save();closeSheet();render()">저장</button>`);
+}
+function vacSheet(){
+  const base = S.weights[0]?.t || S.simTime, born = base - 90*DAY;
+  const plan = [['종합백신 1차',42],['종합백신 2차',63],['종합백신 3차',84],['종합백신 4차',105],['종합백신 5차',126],['광견병',120],['심장사상충 예방 (매달)',56]];
+  return `<h3>예방접종 일정 (예시)</h3><div class="card" style="padding:4px 14px">${plan.map(([n,d])=>{ const t = born + d*DAY; const done = S.vaccines.includes(n); return `<div class="list-row"><span>${n}<br><span class="sm mut">${new Date(t).toLocaleDateString('ko-KR')} 무렵</span></span><button class="tag ${done?'':'warn'}" onclick="toggleVac('${n}')">${done?'완료':'예정'}</button></div>`; }).join('')}</div>
+  <p class="src">일반적인 예시 일정임. 진단·처방이 아니므로 실제 일정은 동물병원과 상의할 것.</p>`;
+}
+function toggleVac(n){ S.vaccines = S.vaccines.includes(n) ? S.vaccines.filter(x=>x!==n) : [...S.vaccines, n]; save(); openSheet(vacSheet()); }
+function toReal(){ S.mode = 'real'; S.simTime = Date.now(); S.issues = []; save(); render(); toast('실전 기록장으로 전환했어요', `${S.petName}의 기록을 이어서 써요. 이제 알림은 실제 시간에만 와요.`); }
+
+/* ---------- 일정 ---------- */
+function plan(){
+  const d = simDate(), h = d.getHours() + d.getMinutes()/60;
+  const items = [[7,'출근 전 배변 산책','morning'],[8,'아침 밥','bf'],[13,'점심 놀아주기 · 펫캠 확인','alone'],[18,'저녁 밥','dinner'],[20,'저녁 산책','eve'],[23,'잠자리 정리','']];
+  const W = WX.data;
+  return `<h2 class="t">일정</h2>
+  <div class="card">
+    <div class="row"><b>지금 산책해도 될까?</b><span class="sp"></span><span class="sm mut">${WX.place} · Open-Meteo</span></div>
+    ${W ? `<div class="score" style="margin-top:12px">
+      <div class="ring">${ringSVG(WX.score, 96, 10)}<b>${WX.score}</b></div>
+      <div><div style="font-size:17px;font-weight:800">${WX.score>=70?'산책하기 좋아요':WX.score>=40?'짧게 다녀와요':'오늘은 실내 놀이 추천'}</div><p class="sm mut" style="margin-top:4px;line-height:1.55">${WX.reason}</p></div>
+    </div>
+    <div class="wx"><div>기온<b>${Math.round(W.temp)}°</b></div><div>체감<b>${Math.round(W.feel)}°</b></div><div>바닥 추정<b>${W.asphalt}°</b></div><div>초미세<b>${Math.round(W.pm25)}</b>${pmGrade(W.pm25)}</div></div>
+    ${hourlyBest()}`
+    : `<p class="sm mut" style="margin-top:10px">${WX.err || '날씨를 불러오는 중...'}</p>`}
+    <p class="src">바닥 온도는 기온과 햇빛 세기로 계산한 추정치. 손등을 바닥에 7초 대 봤을 때 뜨거우면 산책을 미룸.</p>
+  </div>
+  <div class="sec">오늘 돌봄 일정 <span class="sm mut" style="margin-left:auto;font-weight:600">실제 시간 기준 알림</span></div>
+  <div class="card" style="padding:8px 14px">
+    ${items.map(([t,l,k],i)=>{ const next = items[i+1]?.[0] ?? 24; const cls = h >= next ? 'past' : h >= t ? 'now' : ''; return `<div class="sched ${cls}"><time>${String(t).padStart(2,'0')}:00</time><div class="d">${l}${cls==='now'?' <span class="tag warn">지금</span>':''}</div></div>`; }).join('')}
+  </div>
+  <div class="sec">가족 분담</div>
+  <div class="card">${S.family.map((f,i)=>`<div class="fam"><span class="av" style="background:${f.c}">${esc(f.nm[0])}</span><b class="sp">${esc(f.nm)}</b><span class="sm mut">퀘스트 ${f.n}회</span></div>`).join('')}
+    <button class="btn ghost" style="margin-top:8px" onclick="go('my')">가족 관리</button></div>
+  <div class="card row" style="margin-top:12px"><span>${ic('bell',22)}</span><div class="sp"><b style="font-size:14px">휴대폰 알림 받기</b><div class="sm mut">브라우저 알림으로 돌봄 시간을 알려 줘요</div></div><button class="btn sm2 ${S.notifyOn?'ghost':''}" onclick="askNotify()">${S.notifyOn?'켜짐':'켜기'}</button></div>`;
+}
+function hourlyBest(){
+  const W = WX.data; if(!W.hourly) return '';
+  const now = new Date().getHours();
+  const cand = W.hourly.temperature_2m.map((t,i)=>({i,t})).filter(x=>x.i>now && x.i<=22);
+  if(!cand.length) return '';
+  const best = cand.reduce((a,b)=> Math.abs(b.t-15) < Math.abs(a.t-15) ? b : a);
+  return `<div class="note" style="color:var(--tx)">오늘 남은 시간 중 기온이 가장 알맞은 때: <b>${best.i}시 (${Math.round(best.t)}°)</b></div>`;
+}
+function ringSVG(v, size, w){
+  const r = (size-w)/2, c = 2*Math.PI*r;
+  return `<svg width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="var(--sf)" stroke-width="${w}" fill="none"/><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="var(--p)" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-v/100)}" style="transition:stroke-dashoffset .8s"/></svg>`;
+}
+async function askNotify(){
+  if(S.notifyOn){ S.notifyOn = false; save(); render(); return; }
+  if(!('Notification' in window)){ toast('알림을 지원하지 않는 브라우저예요',''); return; }
+  const p = await Notification.requestPermission();
+  S.notifyOn = p==='granted'; save(); render();
+  toast(S.notifyOn?'알림을 켰어요':'알림 권한이 없어요', S.notifyOn?'돌봄 시간이 되면 알려 드릴게요.':'브라우저 설정에서 허용해 주세요.');
+}
+
+/* ---------- 마이 (성장 현황) ---------- */
+function my(){
+  const per = STAGES.map(s=>({nm:s.nm, n:s.steps.filter(x=>S.tut[x.id]).length, t:s.steps.length}));
+  const all = per.reduce((a,b)=>a+b.n,0), tot = per.reduce((a,b)=>a+b.t,0), pct = Math.round(all/tot*100);
+  const colors = ['#83A996','#F3A996','#FFB86B','#7766FF','#5BA4D6'];
+  return `<h2 class="t">성장 현황</h2>
+  <div class="big-ring">${ringSVG(pct,170,16)}<b>${pct}%<small>튜토리얼 완료</small></b></div>
+  <div class="card" style="padding:4px 16px;margin-top:10px">
+    ${per.map((p,i)=>{ const locked = i>0 && per[i-1].n < per[i-1].t && p.n===0; return `<button class="list-row" style="width:100%" onclick="tutTab=${i};go('tut')"><b>${p.nm}</b><span class="row" style="gap:6px">${p.n}/${p.t} ${p.n===p.t?`<span style="color:var(--p)">${ic('check',18,2.6)}</span>`:locked?`<span class="mut">${ic('lock',16)}</span>`:`<span class="mut">${ic('chev',16)}</span>`}</span></button>`; }).join('')}
+  </div>
+  <div class="cheer"><div style="width:70px;flex:none">${dogSVG(S.breed,'happy','ch')}</div><div><b>${pct>=100?'모든 단계를 마쳤어요! 💚':'잘하고 있어요! 💚'}</b><div class="sm mut" style="margin-top:4px">${pct>=100?'이제 실전에서도 든든해요.':'조금만 더 하면 다음 단계로 갈 수 있어요.'}</div></div></div>
+  <div class="grid2" style="margin-top:12px">
+    <div class="card"><div class="sm mut">바디랭귀지 퀴즈</div><b style="font-size:18px">${S.quiz.best}/${QUIZ.length}</b></div>
+    <div class="card"><div class="sm mut">응급 상황 연습</div><b style="font-size:18px">${S.emg.best}/${EMERG.length}</b></div>
+  </div>
+  <div class="sec">가족 공동 육아</div>
+  <div class="card">
+    ${S.family.map((f,i)=>`<div class="fam"><span class="av" style="background:${f.c}">${esc(f.nm[0])}</span><b class="sp">${esc(f.nm)}</b><span class="sm mut">${f.n}회</span><button class="tag ${S.who===i?'':'warn'}" style="margin-left:6px" onclick="S.who=${i};save();render()">${S.who===i?'지금 돌보는 중':'선택'}</button></div>`).join('')}
+    <div class="row" style="margin-top:8px"><input class="inp" id="fam" placeholder="가족 이름" maxlength="6" style="padding:11px"><button class="btn sm2" onclick="addFam()">추가</button></div>
+    <p class="sm mut" style="margin-top:8px">‘지금 돌보는 중’인 사람이 퀘스트를 하면 그 사람 기록으로 쌓여요.</p>
+  </div>
+  <div class="sec">설정</div>
+  <div class="card">
+    <div class="row"><b class="sp">테마</b>${['green','purple'].map(t=>`<button class="chip ${S.theme===t?'on':''}" onclick="S.theme='${t}';save();render()">${t==='green'?'포레스트':'라벤더'}</button>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><b class="sp">시간 배속</b><span id="speedChips2" class="chips"></span></div>
+    <button class="btn ghost" style="margin-top:14px" onclick="if(confirmReset())reset()">처음부터 다시 하기</button>
+  </div>`;
+}
+let resetArm = false;
+function confirmReset(){ if(resetArm) return true; resetArm = true; toast('한 번 더 누르면 처음부터 시작해요','모든 기록이 지워져요.'); setTimeout(()=>resetArm=false, 4000); return false; }
+function reset(){ const th = S.theme; S = FRESH(); S.theme = th; save(); tab='home'; sceneMode=''; render(); }
+function addFam(){
+  const v = document.getElementById('fam').value.trim(); if(!v) return;
+  const colors = ['#F3A996','#FFB86B','#7766FF','#5BA4D6','#E77FA8'];
+  S.family.push({nm:v, c:colors[(S.family.length-1)%colors.length], n:0}); save(); render();
+}
+
+/* ---------- 배속 칩 ---------- */
+function renderSpeed(){
+  const opts = [[1,'실시간'],[60,'x60 (1분=1시간)'],[720,'x720 (5초=1시간)']];
+  const html = opts.map(([v,l])=>`<button class="chip ${S.speed===v?'on':''}" onclick="S.speed=${v};save();render()" ${S.mode==='real'?'disabled':''}>${l}</button>`).join('');
+  document.getElementById('speedChips').innerHTML = html;
+  const s2 = document.getElementById('speedChips2'); if(s2) s2.innerHTML = opts.map(([v,l])=>`<button class="chip ${S.speed===v?'on':''}" onclick="S.speed=${v};save();render()">${v===1?'실시간':'x'+v}</button>`).join('');
+}
+
+/* ---------- 시작 ---------- */
+document.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{ S.theme = b.dataset.th; save(); render(); });
+document.getElementById('jump3').onclick = ()=>{ advance(3*HOUR); render(); };
+document.getElementById('night').onclick = ()=>{ const d = simDate(); const t = new Date(d); t.setHours(2,59,0,0); if(t<=d) t.setDate(t.getDate()+1); advance(t-d); setTimeout(()=>advance(2*60e3),50); render(); };
+document.getElementById('resetAll').onclick = ()=>{ if(confirmReset()) reset(); };
+// 마지막으로 연 뒤 실제로 흐른 시간도 반영 (실제 시간 기준)
+if(S.onboarded){ const gap = Date.now() - (S.lastSeen || Date.now()); if(gap > 60e3) advance(Math.min(gap, 3*DAY)); }
+setInterval(()=>{ S.lastSeen = Date.now(); }, 5000);
+render();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
