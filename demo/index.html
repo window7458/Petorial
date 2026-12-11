@@ -560,6 +560,7 @@ const FRESH = () => ({
   family:[{nm:'나', c:'#83A996', n:0}], who:0,
   weights:[], vaccines:[], pending:null, firedEvents:{}, notifyOn:false, previewStage:null
 });
+if(new URLSearchParams(location.search).has('reset')){ localStorage.removeItem(KEY); history.replaceState(null,'',location.pathname); }
 let S = load();
 function load(){ try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s) return Object.assign(FRESH(), s); }catch(e){} return FRESH(); }
 function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
