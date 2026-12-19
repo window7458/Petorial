@@ -275,8 +275,9 @@ function buildRoom() {
     props.bedS = propSprite('bed', 0.75, SPOTS.bed.clone().add(new THREE.Vector3(0, 0, -0.15)), r);
     props.bowlS = propSprite('bowl', 0.32, SPOTS.bowl.clone(), r);
     props.waterS = propSprite('water', 0.3, SPOTS.water.clone(), r);
-    propSprite('plant', 1.0, new THREE.Vector3(-2.3, 0, -2.5), r);
-    propSprite('kennel', 1.05, new THREE.Vector3(-1.9, 0, -1.7), r);
+    const dp = propSprite('plant', 1.0, new THREE.Vector3(-2.3, 0, -2.5), r);
+    const dk = propSprite('kennel', 1.05, new THREE.Vector3(-1.9, 0, -1.7), r);
+    r.userData.defaults = [dp, dk, bench];
     rope.visible = false; propSprite('rope', 0.28, new THREE.Vector3(1.3, 0, -0.6), r);
   }
   shadowAll(r); floor.castShadow = false; back.castShadow = false; left.castShadow = false;
@@ -513,6 +514,49 @@ function setupInput(el) {
 let marker;
 function mark(p) { marker.position.set(p.x, 0.02, p.z); marker.visible = true; marker.userData.life = 0.8; const f = () => { marker.userData.life -= 0.03; marker.scale.setScalar(1 + (0.8 - marker.userData.life)); marker.material.opacity = marker.userData.life; if (marker.userData.life > 0) requestAnimationFrame(f); else marker.visible = false; }; f(); }
 
+
+/* ------------------------------------------------------------------ 우리 집 사진 → 가구 배치 */
+// furniture: [{type, label, x(-1~1, 왼→오), z(-1~1, 벽→카메라), size}]
+let furnGroup = null;
+function furnPiece(type, size) {
+  const g = new THREE.Group(), k = size === 'small' ? 0.7 : size === 'large' ? 1.3 : 1;
+  const box = (w, h, d, c, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y + h / 2, z); g.add(m); return m; };
+  const cyl = (r, h, c, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), mat(c)); m.position.set(x, y + h / 2, z); g.add(m); return m; };
+  if (type === 'sofa') { box(1.7, 0.42, 0.75, 0x9AA3A8); box(1.7, 0.5, 0.18, 0x8E979C, 0, 0.42, -0.28); box(0.18, 0.3, 0.75, 0x8E979C, -0.85, 0.42); box(0.18, 0.3, 0.75, 0x8E979C, 0.85, 0.42); }
+  else if (type === 'table') { box(1.1, 0.06, 0.65, 0xC89A6A, 0, 0.68); [[-.48, -.26], [.48, -.26], [-.48, .26], [.48, .26]].forEach(([x, z]) => box(0.06, 0.68, 0.06, 0xA8794C, x, 0, z)); }
+  else if (type === 'chair') { box(0.45, 0.05, 0.45, 0xC89A6A, 0, 0.45); box(0.45, 0.45, 0.05, 0xC89A6A, 0, 0.5, -0.2); [[-.19, -.19], [.19, -.19], [-.19, .19], [.19, .19]].forEach(([x, z]) => box(0.04, 0.45, 0.04, 0xA8794C, x, 0, z)); }
+  else if (type === 'bed') { box(1.5, 0.45, 2.0, 0xF3EEE6); box(1.5, 0.7, 0.1, 0xC8A27A, 0, 0, -1.0); box(0.6, 0.12, 0.35, 0xFFFFFF, -0.35, 0.45, -0.7); box(0.6, 0.12, 0.35, 0xFFFFFF, 0.35, 0.45, -0.7); }
+  else if (type === 'cat_tower') { cyl(0.07, 1.5, 0xD9C3A0, -0.2); cyl(0.07, 1.0, 0xD9C3A0, 0.25); box(0.8, 0.06, 0.55, 0xB98A5E, 0, 0); box(0.55, 0.05, 0.45, 0xE8D8C3, 0.25, 1.0); box(0.55, 0.05, 0.45, 0xE8D8C3, -0.2, 1.5); box(0.4, 0.3, 0.4, 0xE8D8C3, -0.2, 0.55); }
+  else if (type === 'stairs') { [0, 1, 2].forEach(i => box(0.5, 0.15 * (i + 1), 0.25, 0xE6D3BC, 0, 0, 0.25 - i * 0.25)); }
+  else if (type === 'shelf') { box(0.9, 1.6, 0.35, 0xD8B892); [0.4, 0.8, 1.2].forEach(y => box(0.84, 0.03, 0.3, 0xF2E6D6, 0, y, 0.03)); }
+  else if (type === 'tv_stand') { box(1.4, 0.45, 0.4, 0xC89A6A); box(1.1, 0.62, 0.04, 0x1F1F24, 0, 0.5, 0); }
+  else if (type === 'trash_can') { cyl(0.18, 0.45, 0xB9C2C8); }
+  else if (type === 'toy_box') { box(0.6, 0.35, 0.4, 0x8FC1E3); }
+  else if (type === 'crate') { box(0.8, 0.6, 0.55, 0x7D7368); box(0.7, 0.5, 0.02, 0xEDE6DC, 0, 0.05, 0.28); }
+  else if (type === 'rug') { const m = new THREE.Mesh(new THREE.CircleGeometry(0.9, 40), mat(0xE7D2C0)); m.rotation.x = -Math.PI / 2; m.position.y = 0.007; g.add(m); }
+  else if (type === 'cable') { const m = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.015, 6, 40, Math.PI * 1.4), mat(0x222222)); m.rotation.x = -Math.PI / 2; m.position.y = 0.02; g.add(m); }
+  else if (type === 'plant') { cyl(0.2, 0.4, 0xE7A27C); const lm = mat(0x5E9F5B); for (let i = 0; i < 7; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), lm); lf.scale.set(0.5, 1.2, 0.2); const a = i / 7 * 6.28; lf.position.set(Math.cos(a) * 0.15, 0.65 + Math.random() * 0.25, Math.sin(a) * 0.15); lf.rotation.set(Math.sin(a) * .6, a, Math.cos(a) * .6); g.add(lf); } }
+  else return null;
+  g.scale.setScalar(k); shadowAll(g); return g;
+}
+function setFurniture(list) {
+  if (!room) return;
+  if (furnGroup) room.remove(furnGroup);
+  furnGroup = new THREE.Group(); room.add(furnGroup);
+  // 사진으로 가구를 넣으면 기본 소품(벤치·화분·개집)은 숨긴다
+  room.userData.defaults?.forEach(o => o.visible = !(list && list.length));
+  const keep = [SPOTS.bowl, SPOTS.water, SPOTS.bed, SPOTS.pad];
+  (list || []).slice(0, 14).forEach(f => {
+    const piece = furnPiece(f.type, f.size); if (!piece) return;
+    let x = THREE.MathUtils.clamp(+f.x || 0, -1, 1) * 2.7, z = THREE.MathUtils.clamp(+f.z || 0, -1, 1) * 2.3;
+    for (const sp of keep) if (Math.hypot(sp.x - x, sp.z - z) < 0.9) { x += x < sp.x ? -0.9 : 0.9; }
+    x = THREE.MathUtils.clamp(x, -2.9, 2.9);
+    piece.position.set(x, 0, z);
+    if (z < -1.6 && f.type !== 'rug' && f.type !== 'cable') piece.rotation.y = 0; else piece.rotation.y = x < -1.5 ? Math.PI / 2 : x > 1.5 ? -Math.PI / 2 : 0;
+    furnGroup.add(piece);
+  });
+}
+
 /* ------------------------------------------------------------------ 바깥에서 쓰는 함수 */
 function init() {
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
@@ -561,6 +605,7 @@ const Sim3D = {
   setMood(m) { st.mood = m === 'sleep' ? '' : (m || ''); if (m === 'sleep' && !night) {} },
   setNight(n) { if (n === night) return; night = n; applyLight(); if (n && !st.task) st.idleT = 0; if (!n && st.task && st.task.pose === 'sleep') { st.task = null; st.queue = []; } },
   setPoop(on) { if (!poopMesh) return; if (on && !poopMesh.userData.on && mode === 'room') { interrupt(walkTo(SPOTS.pad.clone().add(new THREE.Vector3(0.25, 0, 0))), doFor('poop', 2.2, { end: () => { poopMesh.visible = true; } })); } if (!on) poopMesh.visible = false; poopMesh.userData.on = on; },
+  setFurniture(list) { setFurniture(list); },
   ready: true,
   debug: () => ({ mode, task: st.task && (st.task.type + ':' + (st.task.pose || '')), pose: st.pose, fps: Math.round(1 / Math.max(1e-3, st.dtAvg || 0)) }),
 };

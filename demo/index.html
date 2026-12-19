@@ -523,6 +523,14 @@ body{background:radial-gradient(1000px 600px at 15% 0%,#FFE3C8 0%,transparent 60
 .sim-hint{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);z-index:4;font-size:10.5px;font-weight:600;color:#fff;background:rgba(40,25,15,.35);padding:4px 10px;border-radius:99px;white-space:nowrap;pointer-events:none;animation:hintfade 6s forwards}
 @keyframes hintfade{0%,70%{opacity:1}100%{opacity:0}}
 .scene.three::after{pointer-events:none}
+
+/* ---- 우리집 케어 ---- */
+.care-row{display:flex;gap:8px;align-items:flex-start;margin-top:10px}
+.care-row .tag{flex:none}
+.care-item{border-top:1px solid var(--line,#F1E8DD);padding:12px 0 4px;margin-top:10px}
+.care-item:first-of-type{border-top:0}
+.care-pref .bar{height:8px;border-radius:4px;background:#F1E8DD;overflow:hidden}
+.care-pref .bar i{display:block;height:100%;background:var(--p)}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="sim3d.js"></script>
@@ -779,7 +787,7 @@ const EMERG = [
    ========================================================= */
 const KEY = 'petorial-demo-v3';
 const HOUR = 3600e3, DAY = 24*HOUR;
-const FRESH = () => ({
+const FRESH = () => ({ meals:[], items:[], room:null, recipe:null,
   onboarded:false, onbStep:0, theme:'honey',
   user:'', petName:'', breed:'retriever', survey:{home:null, work:null, act:null},
   mode:'trial', speed:60, simTime: Date.now(), ageDays:90,
@@ -935,6 +943,7 @@ function doAction(k){
   if(k==='pet'){ S.st.happy = clamp(S.st.happy+4); anim('happy', 1500, pick(['좋아요!','더 해 주세요','헤헤'])); hearts(); }
   if(k==='soothe'){ S.st.happy = clamp(S.st.happy+10); anim('happy',1500,'이제 안심돼요'); }
   if(window.Sim3D) Sim3D.act(k);
+  if(k==='feed') setTimeout(askMeal, 4200);
   save(); render();
 }
 let confirmWalk = false;
@@ -947,7 +956,7 @@ function anim(cls, ms, line, after){
 let sceneMode = '', curAnim = '';
 function mountSim(){
   const el = document.getElementById('sim3d'); if(!el) return;
-  const go = () => { Sim3D.mount(el, {breed:S.breed, onPet:()=>doAction('pet'), onClean:()=>doAction('clean')}); const d = simDate(); Sim3D.setNight(d.getHours()>=21 || d.getHours()<6); Sim3D.setPoop(!!S.poop); };
+  const go = () => { Sim3D.mount(el, {breed:S.breed, onPet:()=>doAction('pet'), onClean:()=>doAction('clean')}); const d = simDate(); Sim3D.setNight(d.getHours()>=21 || d.getHours()<6); Sim3D.setPoop(!!S.poop); if(S.room) Sim3D.setFurniture(S.room.furniture); };
   if(window.Sim3D) go(); else window.addEventListener('sim3d-ready', go, {once:true});
 }
 function scene(m){ sceneMode = m; const sc = document.getElementById('scene'); if(sc){ sc.classList.toggle('park', m==='park'); sc.classList.toggle('walking', m==='park'); } }
@@ -1042,9 +1051,9 @@ function render(){
   if(!S.onboarded){ document.getElementById('phone').classList.toggle('immersive', S.onbStep<=1); nav.style.display='none'; $s().innerHTML = onboarding(); bindOnb(); return; }
   nav.style.display='flex';
   const tabs = S.mode==='real' ? [['rhome','홈','home'],['road','로드맵','list'],['tut','가이드','book'],['my','마이','user']] : [['home','우리집','home'],['exp','체험','paw'],['prep','준비','cal'],['my','마이','user']];
-  if(!tabs.some(t=>t[0]===tab) && !['pet','plan','alarm'].includes(tab)) tab = tabs[0][0];
+  if(!tabs.some(t=>t[0]===tab) && !['pet','plan','alarm','care'].includes(tab)) tab = tabs[0][0];
   nav.innerHTML = tabs.map(([k,l,i])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${ic(i)}<span>${l}</span></button>`).join('');
-  const v = {home, exp, prep, rhome, road, tut, pet, plan, my, alarm}[tab]();
+  const v = {home, exp, prep, rhome, road, tut, pet, plan, my, alarm, care}[tab]();
   $s().innerHTML = `<div class="fade">${v}</div>`;
   document.getElementById('phone').classList.toggle('immersive', tab==='home' || tab==='road');
   if(tab==='home'){ mountSim(); setDog(); scene(sceneMode); }
@@ -1181,6 +1190,7 @@ function home(){
   ${ev ? evFull(ev) : ''}
   ${WX.score!==null ? `<button class="card row" style="margin-top:12px;width:100%;text-align:left" onclick="go('plan')"><span style="font-size:26px">${wxIcon(WX.data.code)}</span><div class="sp"><b style="font-size:14px">지금 산책 점수 ${WX.score}점</b><div class="sm mut">${WX.reason}</div></div>${ic('chev',18)}</button>` : ''}
   ${S.issues.length ? S.issues.map(k=>`<div class="card" style="margin-top:12px;border:1.5px solid #FFD5C8"><div class="row"><span class="tag warn">문제행동</span><b>${ISSUES[k].nm}</b></div><p class="sm" style="margin-top:8px;line-height:1.6"><b>왜 생겼을까?</b> ${ISSUES[k].why}<br><b>이렇게 해 봐요</b> ${ISSUES[k].fix}</p></div>`).join('') : ''}
+  <button class="card row care-cta" style="margin-top:12px;width:100%;text-align:left" onclick="go('care')"><span class="ib2">${ic('home',20)}</span><div class="sp"><b style="font-size:14px">우리집 케어</b><div class="sm mut">집·용품 사진 점검, 입맛 분석, 맞춤 간식 레시피</div></div>${ic('chev',18)}</button>
   <div class="sec">오늘의 돌봄 퀘스트 <span class="tag" style="margin-left:auto">${qDone}/${Q.length}</span></div>
   <div class="card" style="padding:6px 14px">
     ${Q.map(([k,l])=>{ const w = S.quests.done[k]; const done = w!==undefined; return `<div class="quest ${done?'done':''}"><span class="ck">${done?`<span style="color:#fff">${ic('check',16,3)}</span>`:''}</span><div class="sp"><div class="nm">${l}</div>${done && S.family.length>1?`<div class="who">${esc(S.family[w]?.nm||'')} 완료</div>`:''}</div></div>`; }).join('')}
@@ -1304,6 +1314,103 @@ function alarm(){
   <div class="card row"><span>${ic('bell',22)}</span><div class="sp"><b style="font-size:14px">휴대폰 알림 받기</b></div><button class="btn sm2 ${S.notifyOn?'ghost':''}" onclick="askNotify()">${S.notifyOn?'켜짐':'켜기'}</button></div>`;
 }
 
+
+/* ---------- 우리집 케어: 집·용품 사진 점검, 입맛 분석, 맞춤 레시피 ---------- */
+const FOODS = ['사료','닭고기','소고기','오리고기','연어','북어','고구마','단호박','당근','사과','블루베리','달걀노른자'];
+const TEXTURES = ['딱딱한','말랑한','촉촉한'];
+const RESULT = {all:['다 먹었어요',1], left:['조금 남겼어요',0.5], sniff:['냄새만 맡았어요',0]};
+function petInfo(){ const b = breed(); return {name:S.petName, breed:b.n, age_days:S.ageDays, weight_kg:(S.weights?.slice(-1)[0]||{}).kg}; }
+function askMeal(){
+  if(document.getElementById('sheet')) return;
+  window._meal = {food:'사료', texture:'딱딱한'};
+  openSheet(`<h3 style="margin:0 0 4px">${esc(S.petName)}, 밥 어땠어요?</h3><p class="sm mut" style="margin:0 0 12px">한 번만 눌러 두면 입맛을 분석해 드려요</p>
+  <div class="sm mut">먹은 것</div><div class="chips" id="mf">${FOODS.map(f=>`<button class="chip ${f==='사료'?'on':''}" onclick="pickMeal('food','${f}',this)">${f}</button>`).join('')}</div>
+  <div class="sm mut" style="margin-top:10px">식감</div><div class="chips">${TEXTURES.map(t=>`<button class="chip ${t==='딱딱한'?'on':''}" onclick="pickMeal('texture','${t}',this)">${t}</button>`).join('')}</div>
+  <div class="grid2" style="grid-template-columns:repeat(3,1fr);margin-top:14px">${Object.entries(RESULT).map(([k,[l]])=>`<button class="btn ${k==='all'?'':'ghost'}" style="padding:12px 4px;font-size:13px" onclick="logMeal('${k}')">${l}</button>`).join('')}</div>`);
+}
+function pickMeal(key, v, el){ window._meal[key] = v; el.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on', c===el)); }
+function logMeal(r){ S.meals.push({t:simDate().getTime(), ...window._meal, r}); S.meals = S.meals.slice(-200); save(); closeSheet(); toast('입맛 기록 완료', `${window._meal.food} · ${RESULT[r][0]}`); if(tab==='care') render(); }
+function prefs(){
+  const by = {}, tx = {};
+  S.meals.forEach(m=>{ (by[m.food] ||= []).push(RESULT[m.r][1]); (tx[m.texture] ||= []).push(RESULT[m.r][1]); });
+  const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
+  const rows = Object.entries(by).map(([f,a])=>({f, n:a.length, s:avg(a)})).sort((a,b)=>b.s-a.s);
+  const likes = rows.filter(r=>r.n>=2 && r.s>=0.75).map(r=>r.f), dislikes = rows.filter(r=>r.n>=2 && r.s<=0.35).map(r=>r.f);
+  const tex = Object.entries(tx).filter(([,a])=>a.length>=2).sort((a,b)=>avg(b[1])-avg(a[1]))[0];
+  return {rows, likes, dislikes, texture: tex ? tex[0] : null};
+}
+function shrink(file, max=1280){ return new Promise((ok, no)=>{ const img = new Image(); img.onload = ()=>{ const k = Math.min(1, max/Math.max(img.width,img.height)); const c = document.createElement('canvas'); c.width = img.width*k; c.height = img.height*k; c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(img.src); ok(c.toDataURL('image/jpeg',0.85)); }; img.onerror = no; img.src = URL.createObjectURL(file); }); }
+async function api(kind, body){
+  const r = await fetch('/api/'+kind, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const j = await r.json().catch(()=>({error:'서버 응답을 읽지 못했어요'}));
+  if(!r.ok) throw new Error(j.error || ('HTTP '+r.status)); return j;
+}
+window._busy = {};
+async function careUpload(kind, input){
+  const f = input.files && input.files[0]; if(!f) return;
+  _busy[kind] = true; render();
+  try{
+    const image = await shrink(f), out = await api(kind, {image, pet:petInfo()});
+    if(kind==='room'){ S.room = out; if(window.Sim3D) Sim3D.setFurniture(out.furniture); }
+    else { S.items.unshift({...out, t:Date.now()}); S.items = S.items.slice(0,12); }
+    save(); toast(kind==='room'?'우리 집 분석 완료':'용품 점검 완료', out.summary||'');
+  }catch(e){ toast('분석하지 못했어요', e.message.includes('Failed to fetch') ? 'demo/server.py로 데모를 열어 주세요' : e.message); }
+  _busy[kind] = false; render();
+}
+async function makeRecipe(){
+  const p = prefs(); _busy.recipe = true; render();
+  try{ S.recipe = await api('recipe', {pet:petInfo(), likes:p.likes, dislikes:p.dislikes, texture:p.texture||'모름'}); save(); }
+  catch(e){ toast('레시피를 만들지 못했어요', e.message.includes('Failed to fetch') ? 'demo/server.py로 데모를 열어 주세요' : e.message); }
+  _busy.recipe = false; render();
+}
+const FLAG = {danger:['위험','#B4410E'], caution:['주의','#8A5A00'], info:['참고','#3F6B52']};
+function care(){
+  const p = prefs(), R = S.room, it = S.items, rc = S.recipe;
+  const up = (kind, label) => `<label class="btn ${_busy[kind]?'ghost':''}" style="display:block;text-align:center;margin-top:10px;cursor:pointer">${_busy[kind]?'분석 중…':label}<input type="file" accept="image/*" capture="environment" style="display:none" onchange="careUpload('${kind}',this)" ${_busy[kind]?'disabled':''}></label>`;
+  return `<div class="row" style="margin:8px 0 14px"><button aria-label="뒤로" onclick="go(S.mode==='real'?'my':'home')" style="transform:rotate(180deg)">${ic('chev',22)}</button><h2 class="t" style="margin:0 auto">우리집 케어</h2><span style="width:22px"></span></div>
+
+  <div class="sec" style="margin-top:0">우리 집 찍기</div>
+  <div class="card">
+    <p class="sm mut" style="margin:0">거실이나 ${esc(S.petName)}가 지낼 방을 찍으면 가구를 3D 우리집에 배치하고 안전 점검을 해 드려요.</p>
+    ${R ? `<div style="margin-top:10px"><b style="font-size:14px">${esc(R.summary||'')}</b>
+      <div class="chips" style="margin-top:8px">${(R.furniture||[]).map(f=>`<span class="chip on" style="cursor:default">${esc(f.label||f.type)}</span>`).join('')}</div>
+      ${(R.hazards||[]).map(h=>`<div class="care-row"><span class="tag warn">주의</span><div><b>${esc(h.what)}</b><div class="sm mut">${esc(h.why)}</div><div class="sm">→ ${esc(h.fix)}</div></div></div>`).join('')}
+      ${(R.good||[]).map(g=>`<div class="care-row"><span class="tag">좋아요</span><div class="sm">${esc(g)}</div></div>`).join('')}
+      <button class="btn ghost" style="width:100%;margin-top:10px" onclick="go('home')">3D 우리집에서 보기</button></div>` : ''}
+    ${up('room', R ? '다시 찍기' : '사진 찍기 / 고르기')}
+  </div>
+
+  <div class="sec">사료 · 간식 · 영양제 · 장난감 점검</div>
+  <div class="card">
+    <p class="sm mut" style="margin:0">포장지나 장난감을 찍으면 성분과 크기를 보고 ${esc(S.petName)}에게 맞는지, 대체할 것과 노는 법을 알려 드려요.</p>
+    ${it.map(x=>`<div class="care-item"><div class="row"><b class="sp" style="font-size:14px">${esc(x.name||'')}</b><span class="tag ${x.fit==='잘 맞아요'?'':'warn'}">${esc(x.fit||'')}</span></div>
+      <div class="sm" style="margin-top:4px">${esc(x.fit_reason||'')}</div>
+      ${(x.flags||[]).map(f=>`<div class="sm" style="margin-top:4px"><b style="color:${(FLAG[f.level]||FLAG.info)[1]}">${(FLAG[f.level]||FLAG.info)[0]}</b> ${esc(f.text)}</div>`).join('')}
+      ${(x.how_to_play||[]).length?`<div class="sm" style="margin-top:6px"><b>이렇게 놀아 주세요</b><ul style="margin:4px 0 0;padding-left:18px">${x.how_to_play.map(h=>`<li>${esc(h)}</li>`).join('')}</ul></div>`:''}
+      ${(x.alternatives||[]).length?`<div class="sm mut" style="margin-top:4px">대안: ${x.alternatives.map(esc).join(', ')}</div>`:''}</div>`).join('')}
+    ${up('item', '용품 사진 찍기 / 고르기')}
+  </div>
+
+  <div class="sec">${esc(S.petName)}의 입맛</div>
+  <div class="card">
+    ${p.rows.length ? `<div class="care-pref">${p.rows.map(r=>`<div class="row" style="gap:8px;margin:4px 0"><span style="width:64px" class="sm">${esc(r.f)}</span><div class="sp bar"><i style="width:${Math.round(r.s*100)}%"></i></div><span class="sm mut" style="width:36px;text-align:right">${r.n}회</span></div>`).join('')}</div>
+      <p class="sm" style="margin:10px 0 0">${p.likes.length?`<b>좋아해요</b> ${p.likes.map(esc).join(', ')}. `:''}${p.dislikes.length?`<b>잘 안 먹어요</b> ${p.dislikes.map(esc).join(', ')}. `:''}${p.texture?`<b>${esc(p.texture)}</b> 식감을 더 잘 먹어요.`:''}${!p.likes.length&&!p.dislikes.length?'두 번 이상 기록된 재료부터 분석해요.':''}</p>`
+      : `<p class="sm mut" style="margin:0">밥을 줄 때마다 "다 먹었어요 / 남겼어요 / 냄새만"을 눌러 주세요. 쌓이면 좋아하는 재료와 식감을 알려 드려요.</p>`}
+    <button class="btn ghost" style="width:100%;margin-top:10px" onclick="askMeal()">입맛 기록하기</button>
+  </div>
+
+  <div class="sec">맞춤 수제 간식</div>
+  <div class="card">
+    ${rc ? `<b style="font-size:16px">${esc(rc.title)}</b><div class="sm mut" style="margin-top:2px">${esc(rc.why||'')}</div>
+      <div class="sm" style="margin-top:8px"><b>재료</b> ${(rc.ingredients||[]).map(i=>esc(i.name+' '+(i.amount||''))).join(' · ')}</div>
+      <ol class="sm" style="margin:8px 0 0;padding-left:18px">${(rc.steps||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+      <div class="sm" style="margin-top:8px"><b>양</b> ${esc(rc.serving||'')} · <b>보관</b> ${esc(rc.storage||'')}</div>
+      ${(rc.cautions||[]).map(c=>`<div class="sm" style="margin-top:4px;color:#8A5A00">· ${esc(c)}</div>`).join('')}` : `<p class="sm mut" style="margin:0">입맛 기록을 바탕으로 ${esc(S.petName)}가 좋아할 간식을 만들어 드려요.</p>`}
+    <p class="sm mut" style="margin:10px 0 0">소금·양념·설탕과 개에게 위험한 재료는 넣지 않아요. 간식은 하루 칼로리의 10% 이내로 주세요.</p>
+    <button class="btn" style="width:100%;margin-top:10px" onclick="makeRecipe()" ${_busy.recipe?'disabled':''}>${_busy.recipe?'만드는 중…':(rc?'다른 레시피':'레시피 만들기')}</button>
+  </div>
+  <p class="sm mut" style="margin:14px 4px 0">사진 분석은 AI가 해요. 진단이 아니며, 건강 문제는 수의사와 상담하세요.</p>`;
+}
 
 /* ---------- 튜토리얼 ---------- */
 function stepState(si, i){
@@ -1487,7 +1594,7 @@ function my(){
   const colors = ['#83A996','#F3A996','#FFB86B','#7766FF','#5BA4D6'];
   return `<h2 class="t">마이</h2>
   <button class="card row myprof" style="width:100%;text-align:left" onclick="go('pet')"><span class="mp-pic"><img src="assets/dogs/sit_${S.breed}.png" alt=""></span><div class="sp"><b style="font-size:16px">${esc(S.petName)}</b><div class="sm mut">${breed().nm} · ${ageText(S.ageDays)} · 반려견 프로필</div></div>${ic('chev',18)}</button>
-  <div class="grid2" style="grid-template-columns:repeat(3,1fr);margin:12px 0 4px"><button class="tile" onclick="go('plan')">${ic('cal')}일정</button><button class="tile" onclick="go('alarm')">${ic('bell')}알림</button><button class="tile" onclick="S.mode=S.mode==='real'?'sim':'real';save();render()">${ic('people')}${S.mode==='real'?'입양 전 모드':'입양 후 모드'}</button></div>
+  <div class="grid2" style="grid-template-columns:repeat(3,1fr);margin:12px 0 4px"><button class="tile" onclick="go('care')">${ic('home')}우리집 케어</button><button class="tile" onclick="go('plan')">${ic('cal')}일정</button><button class="tile" onclick="go('alarm')">${ic('bell')}알림</button><button class="tile" onclick="S.mode=S.mode==='real'?'sim':'real';save();render()">${ic('people')}${S.mode==='real'?'입양 전 모드':'입양 후 모드'}</button></div>
   <div class="sec">튜토리얼 성장 현황</div>
   <div class="big-ring" style="margin-top:6px">${ringSVG(pct,170,16)}<b>${pct}%<small>튜토리얼 완료</small></b></div>
   <div class="card" style="padding:4px 16px;margin-top:10px">
