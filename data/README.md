@@ -42,7 +42,9 @@
 | 파일 | 데이터 이름 | 내용 | 출처 | 앱에서 쓰는 곳 |
 |---|---|---|---|---|
 | `toxic_foods.json` | 위험한 음식 | 12종: 원인 성분, 증상, 위험도, 한국 음식 속 별칭 | [ASPCA](https://www.aspca.org/pet-care/animal-poison-control/people-foods-avoid-feeding-your-pets) | 챗봇 "이거 먹었어요" 답변, 체험 퀴즈 |
-| `toxic_plants.json` | 위험한 식물 | 개별 페이지로 확인한 4종 + 이름만 확인한 목록 | [ASPCA](https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants) | 챗봇, 입양 준비 체크리스트 |
+| `toxic_plants.json` | 위험한 식물·안전한 식물 | ASPCA 개별 페이지·ASPCA 기사로 확인한 독성 식물 21종(성분, 증상, 위험도), 독성 없는 식물 5종, 아직 확인 못 한 이름 목록 | [ASPCA 식물 목록](https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants), [ASPCA 기사 2025-10-13](https://www.aspca.org/news/these-houseplants-can-cause-trouble-your-pets) | 우리 집 사진 점검(화분), 챗봇, 입양 준비 체크리스트 |
+| `toy_safety.json` | 장난감 안전 기준 | 크기(입보다 큰 공, 숨구멍), 재질(너무 딱딱·무른 것, 테니스공, 삑삑이, 로프, 익힌 뼈), 습관(공 하나씩, 점검, 휴식), 놀이 종류, 바로 병원 갈 증상 | [PDSA](https://www.pdsa.org.uk/what-we-do/blog/how-to-choose-a-safe-ball-for-your-dog), [AKC](https://www.akc.org/expert-advice/advice/are-tennis-balls-safe-for-dogs/), [텍사스A&M 수의대](https://vetmed.tamu.edu/news/pet-talk/pet-toy-dangers/) | 용품 점검(장난감), 노는 법 안내 |
+| `supplement_limits.json` | 영양제 점검 기준 | 완전사료 1000 kcal당 성견·성장기 최소량과 최대량(비타민 A·D·E, 칼슘, 인, Ca:P, 나트륨, 구리, 요오드, 철, 아연, 셀레늄, EPA+DHA), 점검 문구 | [FEDIAF Nutritional Guidelines 2025](https://europeanpetfood.org/self-regulation/nutritional-guidelines/) 표 III-3a·3b, [NASC](https://nasc.cc/) | 용품 점검(영양제 겹침), 수제 간식 염분 안내 |
 | `vaccination.json` | 예방접종 | 필수·비필수 백신, 퍼피 접종 간격, 16주 이후 마지막 접종, 26주 추가 접종 | [WSAVA 2024 가이드라인](https://wsava.org/global-guidelines/vaccination-guidelines/) | 실전 모드 접종 일정·알림 |
 | `socialization.json` | 퍼피 사회화 | 사회화 시기(생후 3개월), 퍼피 교실 시작 조건, 활동 목록 | [AVSAB 입장문](https://avsab.org/resources/position-statements/) | 로드맵 "입양 직후" 단계 |
 | `body_language.json` | 바디랭귀지 | 신호 20개와 의미, 기분 분류(good·caution·stress·danger) | [AKC](https://www.akc.org/expert-advice/training/how-to-read-dog-body-language/) | 체험 탭 "바디랭귀지 퀴즈" |

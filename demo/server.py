@@ -60,24 +60,45 @@ FORBIDDEN = sorted({w.strip() for x in FORBIDDEN for w in re.split(r"[·,/]", x)
 
 ROOM_TYPES = "sofa, table, chair, bed, cat_tower, stairs, shelf, tv_stand, plant, rug, cable, trash_can, toy_box, crate, door, window"
 
+# 공식 출처로 확인한 기준 (data/kb). 프롬프트에 넣어서 AI가 이 기준으로 판단하게 한다.
+def _kb(name):
+    try: return json.loads((ROOT.parent / "data/kb" / name).read_text(encoding="utf-8"))
+    except Exception: return {}
+def plant_rule():
+    d = _kb("toxic_plants.json")
+    bad = ", ".join(f"{i['name']}({i['risk']})" for i in d.get("items", []))
+    ok = ", ".join(i["name"] for i in d.get("safe_for_dogs", []))
+    return (f"ASPCA 기준 개에게 독성 있는 식물: {bad}. 독성 없는 식물: {ok}. "
+            "이 목록에 없는 식물은 독성을 단정하지 말고 '확인 필요'라고 해.")
+def toy_rule():
+    d = _kb("toy_safety.json")
+    rules = [r["rule"] for k in ("size_rules", "material_rules", "habits") for r in d.get(k, [])]
+    return "장난감 기준(PDSA·AKC·텍사스A&M 수의대): " + " / ".join(rules)
+def supp_rule():
+    d = _kb("supplement_limits.json")
+    return ("영양제 기준(FEDIAF 2025): " + d.get("how_to_use", "") + " " + " ".join(d.get("checks", [])))
+
 PROMPTS = {
 "room": f"""이 사진은 반려견을 키울 집 내부야. 보이는 가구와 물건을 찾아서 3D 방에 비슷하게 배치할 수 있게 알려 주고, 강아지 안전 점검을 해 줘.
 강아지 정보: {{pet}}
 - furniture: 보이는 것만. type은 다음 중 하나: {ROOM_TYPES}. x는 사진 왼쪽 -1 ~ 오른쪽 1, z는 안쪽(벽) -1 ~ 앞쪽(카메라) 1. size는 small/medium/large.
 - hazards: 이 강아지에게 위험할 수 있는 것 (높이, 미끄러운 바닥, 전선, 독성 식물, 삼킬 수 있는 작은 물건 등). 없으면 빈 배열.
 - good: 이미 잘 되어 있는 점 1~3개.
+- 식물: {plant_rule()}
 - 추측이면 확신하는 척하지 말 것. 존댓말(~해요).
 JSON만, 코드블록 없이:
 {{"furniture":[{{"type":"sofa","label":"회색 소파","x":0.2,"z":-0.6,"size":"large"}}],"hazards":[{{"what":"","why":"","fix":""}}],"good":[""],"summary":"한 문장"}}""",
-"item": """이 사진은 반려견 용품(사료, 간식, 영양제, 장난감 중 하나)이야. 포장지 글자나 모양을 보고 점검해 줘.
-강아지 정보: {pet}
+"item": f"""이 사진은 반려견 용품(사료, 간식, 영양제, 장난감 중 하나)이야. 포장지 글자나 모양을 보고 점검해 줘.
+강아지 정보: {{pet}}
 - 포장지에서 읽은 내용만 근거로 하고, 읽을 수 없는 건 "확인 불가"라고 해.
 - 사료·간식·영양제: 원재료에서 개에게 위험한 성분(자일리톨, 양파, 마늘, 포도, 초콜릿 등)이 보이면 반드시 flags에 넣기. 나이·크기에 맞는지.
 - 장난감: 이 강아지 크기에 삼킬 위험이 있는지, 어떤 놀이(씹기/노즈워크/터그/던지기/퍼즐)에 해당하는지, 어떻게 놀아 주면 좋은지.
+- {toy_rule()}
+- {supp_rule()}
 - alternatives: 더 맞는 대안이 있으면 '종류'로 제안 (특정 브랜드 광고 금지).
 - 약 용량, 진단은 쓰지 말 것. 존댓말(~해요).
 JSON만, 코드블록 없이:
-{"kind":"food|treat|supplement|toy|other","name":"읽은 제품명 또는 설명","ingredients":["읽은 원재료 일부"],"flags":[{"level":"danger|caution|info","text":""}],"fit":"잘 맞아요|확인 필요|맞지 않아요","fit_reason":"","play_type":"","how_to_play":[""],"alternatives":[""],"summary":"한 문장"}""",
+{{"kind":"food|treat|supplement|toy|other","name":"읽은 제품명 또는 설명","ingredients":["읽은 원재료 일부"],"flags":[{{"level":"danger|caution|info","text":""}}],"fit":"잘 맞아요|확인 필요|맞지 않아요","fit_reason":"","play_type":"","how_to_play":[""],"alternatives":[""],"summary":"한 문장"}}""",
 "recipe": """반려견 수제 간식 레시피를 하나 만들어 줘.
 강아지 정보: {pet}
 좋아하는 재료: {likes}

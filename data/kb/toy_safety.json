@@ -1,0 +1,104 @@
+{
+ "disclaimer": "일반 정보예요. 장난감을 삼켰거나 숨쉬기 힘들어하면 바로 동물병원에 연락하세요.",
+ "topic": "장난감 안전 기준과 놀아 주는 법",
+ "sources": [
+  {
+   "title": "PDSA - How to choose a safe ball for your dog",
+   "url": "https://www.pdsa.org.uk/what-we-do/blog/how-to-choose-a-safe-ball-for-your-dog",
+   "checked": "2026-12-19"
+  },
+  {
+   "title": "PDSA - How to play safe ball games with your dog",
+   "url": "https://www.pdsa.org.uk/what-we-do/blog/how-to-play-safe-ball-games-with-your-dog",
+   "checked": "2026-12-19"
+  },
+  {
+   "title": "AKC - Are Tennis Balls Safe for Dogs?",
+   "url": "https://www.akc.org/expert-advice/advice/are-tennis-balls-safe-for-dogs/",
+   "checked": "2026-12-19"
+  },
+  {
+   "title": "Texas A&M Veterinary Medicine - Hidden Hazards: Pet Toy Dangers (2025-11-06)",
+   "url": "https://vetmed.tamu.edu/news/pet-talk/pet-toy-dangers/",
+   "checked": "2026-12-19"
+  }
+ ],
+ "note": "장난감 크기에 대한 공식 수치 기준(몇 cm)은 찾지 못했어요. 수의 기관들은 '입보다 큰 것'을 기준으로 안내해요.",
+ "size_rules": [
+  {
+   "rule": "공은 강아지 입보다 커서 통째로 입에 들어가지 않아야 해요. 그래도 물고 다니기 편해야 해요.",
+   "source": "PDSA"
+  },
+  {
+   "rule": "통째로 삼킬 수 있을 만큼 작지 않고, 씹기 불편할 만큼 크지 않게 골라요.",
+   "source": "Texas A&M"
+  },
+  {
+   "rule": "작은 개용 장난감을 큰 개에게 주면 통째로 삼킬 위험이 있어요. 강아지가 크면 장난감도 바꿔요.",
+   "source": "Texas A&M"
+  },
+  {
+   "rule": "공에 숨구멍이 하나 이상 뚫린 것을 고르면, 목에 걸려도 숨을 쉴 수 있어요.",
+   "source": "PDSA"
+  }
+ ],
+ "material_rules": [
+  {
+   "rule": "너무 딱딱한 장난감(단단한 플라스틱 등)은 이가 부러질 수 있어요. 부드러운 고무·나일론·천연고무가 무난해요.",
+   "source": "PDSA, Texas A&M"
+  },
+  {
+   "rule": "너무 무른 장난감은 조각이 떨어져 삼킬 수 있어요.",
+   "source": "Texas A&M"
+  },
+  {
+   "rule": "테니스공 겉면은 사포처럼 이를 갈아낼 수 있고, 강하게 씹으면 반으로 쪼개져 목에 걸릴 수 있어요. 보호자가 볼 때만 줘요.",
+   "source": "AKC, PDSA"
+  },
+  {
+   "rule": "삑삑이(스퀴커)와 속솜은 삼키면 장이 막힐 수 있어요.",
+   "source": "Texas A&M, PDSA"
+  },
+  {
+   "rule": "로프 장난감은 잘게 풀려서 삼키거나 이에 낄 수 있어요.",
+   "source": "Texas A&M"
+  },
+  {
+   "rule": "익힌 뼈는 쪼개져 장을 다치게 할 수 있어요. 딱딱한 개껌은 이가 부러지거나 막힐 수 있어요.",
+   "source": "Texas A&M"
+  }
+ ],
+ "habits": [
+  {
+   "rule": "한 번에 공은 하나만 줘요. 여러 개를 물면 목에 걸릴 수 있어요.",
+   "source": "AKC"
+  },
+  {
+   "rule": "장난감은 자주 살펴보고 금이 가거나 조각이 떨어지면 바로 버려요.",
+   "source": "PDSA, Texas A&M"
+  },
+  {
+   "rule": "공놀이는 중간중간 쉬어요. 지쳐도 계속 가져오는 개가 있어서 더위와 피로를 살펴요.",
+   "source": "PDSA"
+  },
+  {
+   "rule": "'놔'(drop it)를 가르치고, 공 뺏기 놀이(keep away)는 피해요.",
+   "source": "AKC"
+  },
+  {
+   "rule": "강아지·노령견·이가 약한 개는 단단한 것보다 부드러운 고무가 나아요.",
+   "source": "Texas A&M"
+  }
+ ],
+ "play_types": {
+  "씹기": "이갈이·스트레스 해소. 크기와 단단함을 먼저 확인",
+  "노즈워크": "냄새로 간식 찾기. 실내에서 에너지 소모",
+  "터그": "줄다리기. '놔' 신호와 함께",
+  "던지기": "공놀이. 입보다 큰 공, 쉬는 시간",
+  "퍼즐": "간식을 꺼내는 장난감. 혼자 있는 시간에 좋음"
+ },
+ "vet_now": [
+  "숨쉬기 힘들어함, 기침·헛구역질을 계속함",
+  "장난감 조각을 삼킨 뒤 구토, 기운 없음, 식욕 없음"
+ ]
+}
