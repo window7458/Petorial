@@ -1,0 +1,279 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../controller/sim_controller.dart';
+import 'breed_picker_screen.dart';
+import 'care_log_screen.dart';
+import 'cost_report_screen.dart';
+import 'readiness_screen.dart';
+import 'shop_screen.dart';
+import 'status_screen.dart';
+
+enum SimPage { status, cost, readiness, log, shop, breed }
+
+void openSimPage(BuildContext context, SimController c, SimPage page) {
+  final Widget screen = switch (page) {
+    SimPage.status => StatusScreen(c: c),
+    SimPage.cost => CostReportScreen(c: c),
+    SimPage.readiness => ReadinessScreen(c: c),
+    SimPage.log => CareLogScreen(c: c),
+    SimPage.shop => ShopScreen(c: c),
+    SimPage.breed => BreedPickerScreen(c: c),
+  };
+  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+}
+
+void showSimMenu(BuildContext context, SimController c) {
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
+    builder: (ctx) {
+      void go(SimPage p) {
+        Navigator.pop(ctx);
+        openSimPage(context, c, p);
+      }
+
+      return PointerInterceptor(
+        child: Container(
+          margin: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+          decoration: ShapeDecoration(
+            color: PetColors.cream,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(26),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('메뉴', style: AppTheme.display(20, color: PetColors.brown)),
+                const SizedBox(height: 12),
+                GridView.count(
+                  crossAxisCount: 5,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 0.9,
+                  children: [
+                    _MenuTile('📊', '상태 정보', () => go(SimPage.status)),
+                    _MenuTile('💰', '비용 리포트', () => go(SimPage.cost)),
+                    _MenuTile('🎯', '입양 준비도', () => go(SimPage.readiness)),
+                    _MenuTile('📒', '돌봄 기록', () => go(SimPage.log)),
+                    _MenuTile('🛋️', '집 꾸미기', () => go(SimPage.shop)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.pets_rounded),
+                  title: const Text('견종 바꾸기'),
+                  subtitle: Text(c.breed.name),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    openSimPage(context, c, SimPage.breed);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.edit_rounded),
+                  title: const Text('강아지 이름 바꾸기'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _rename(context, c);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.speed_rounded),
+                  title: const Text('시간 배속'),
+                  subtitle: Text(
+                    speedOptions
+                        .firstWhere(
+                          (o) => o.$1 == c.s.speed,
+                          orElse: () => speedOptions.first,
+                        )
+                        .$2,
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showSpeedPicker(context, c);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.bolt_rounded),
+                  title: const Text('돌발 이벤트 바로 보기'),
+                  subtitle: const Text('테스트·발표용'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    c.triggerRandomEvent();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.restart_alt_rounded,
+                    color: Colors.redAccent,
+                  ),
+                  title: const Text(
+                    '처음부터 다시 시작',
+                    style: TextStyle(color: Colors.redAccent),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _confirmReset(context, c);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+void showSpeedPicker(BuildContext context, SimController c) {
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => PointerInterceptor(
+      child: Container(
+        margin: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+        decoration: ShapeDecoration(
+          color: PetColors.cream,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '시간 배속',
+                style: AppTheme.display(20, color: PetColors.brown),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                '실제 시간으로 키우면 진짜 강아지와 같은 리듬을 체험할 수 있어요. 빠르게 둘러보고 싶을 때만 배속을 올리세요.',
+                style: TextStyle(fontSize: 13, height: 1.5),
+              ),
+              const SizedBox(height: 8),
+              for (final (v, label) in speedOptions)
+                ListTile(
+                  leading: Icon(
+                    c.s.speed == v
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    color: PetColors.orange,
+                  ),
+                  title: Text(
+                    label,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  onTap: () {
+                    c.setSpeed(v);
+                    Navigator.pop(ctx);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _rename(BuildContext context, SimController c) async {
+  final t = TextEditingController(text: c.s.dogName);
+  final name = await showDialog<String>(
+    context: context,
+    builder: (ctx) => PointerInterceptor(
+      child: AlertDialog(
+        backgroundColor: PetColors.cream,
+        title: const Text('강아지 이름'),
+        content: TextField(
+          controller: t,
+          autofocus: true,
+          maxLength: 8,
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, t.text),
+            child: const Text('저장'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (name != null) c.rename(name);
+}
+
+Future<void> _confirmReset(BuildContext context, SimController c) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => PointerInterceptor(
+      child: AlertDialog(
+        backgroundColor: PetColors.cream,
+        title: const Text('처음부터 다시 할까요?'),
+        content: const Text('상태, 지출, 기록이 모두 초기화돼요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('초기화'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (ok == true) await c.reset();
+}
+
+class _MenuTile extends StatelessWidget {
+  const _MenuTile(this.emoji, this.label, this.onTap);
+  final String emoji;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 28)),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 12.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

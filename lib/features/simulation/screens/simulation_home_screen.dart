@@ -1,0 +1,1185 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../controller/sim_controller.dart';
+import '../models/expense.dart';
+import '../models/stat.dart';
+import '../stage/dog_stage_view.dart';
+import '../util/format.dart';
+import '../widgets/event_card.dart';
+import '../widgets/feedback_layer.dart';
+import '../widgets/hud.dart';
+import 'breed_picker_screen.dart';
+import 'sim_menu_sheet.dart';
+
+/// A영역 메인: "우리 집" 3D 화면 + 게임 HUD.
+class SimulationHomeScreen extends StatefulWidget {
+  const SimulationHomeScreen({super.key, this.controller});
+
+  /// 외부(B영역 앱 셸)에서 주입할 수 있게 열어 둠. 없으면 직접 생성.
+  final SimController? controller;
+
+  @override
+  State<SimulationHomeScreen> createState() => _SimulationHomeScreenState();
+}
+
+class _SimulationHomeScreenState extends State<SimulationHomeScreen>
+    with WidgetsBindingObserver {
+  late final SimController c = widget.controller ?? SimController();
+  bool _awayShown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    c.init();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      c.save();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (widget.controller == null) c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF3B2F25),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(child: DogStageView(controller: c.stage)),
+          ListenableBuilder(
+            listenable: c,
+            builder: (context, _) {
+              if (!c.loaded) return const SizedBox.shrink();
+              _maybeShowAway();
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  // 밤에는 화면을 어둡게
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: AnimatedContainer(
+                        duration: const Duration(seconds: 2),
+                        color: c.s.isNight && c.mode == SimMode.home
+                            ? const Color(0x55101A3A)
+                            : Colors.transparent,
+                      ),
+                    ),
+                  ),
+                  SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: switch (c.mode) {
+                        SimMode.walk => _WalkHud(c: c),
+                        SimMode.yard => _YardHud(c: c),
+                        SimMode.bath => _BathHud(c: c),
+                        SimMode.home => _HomeHud(c: c),
+                      },
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          Positioned.fill(child: FeedbackLayer(stream: c.feedback)),
+          Positioned.fill(
+            child: ListenableBuilder(
+              listenable: c,
+              builder: (context, _) {
+                if (!c.loaded) return const SizedBox.shrink();
+                if (c.pendingEvent != null) return EventOverlay(c: c);
+                if (c.lastWalk != null) return _WalkResultOverlay(c: c);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool _pickerShown = false;
+  void _maybeShowAway() {
+    // 처음 시작: 견종 고르기
+    if (!_pickerShown && !c.s.breedChosen) {
+      _pickerShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => BreedPickerScreen(c: c, firstTime: true),
+          ),
+        );
+      });
+      return;
+    }
+    if (_awayShown || c.awaySummary == null) return;
+    _awayShown = true;
+    final msg = c.awaySummary!;
+    c.awaySummary = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        builder: (context) => PointerInterceptor(
+          child: AlertDialog(
+            backgroundColor: PetColors.cream,
+            title: Text(
+              '다녀오셨어요? 🐾',
+              style: AppTheme.display(20, color: PetColors.brown),
+            ),
+            content: Text(
+              '$msg\n\n입양하면 외출한 동안에도 강아지의 하루는 계속돼요.',
+              style: const TextStyle(height: 1.5),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('확인'),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+}
+
+// ======================================================================
+// 우리 집 HUD
+// ======================================================================
+
+class _HomeHud extends StatelessWidget {
+  const _HomeHud({required this.c});
+  final SimController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = c.s;
+    final wide = MediaQuery.sizeOf(context).width >= 720;
+    final need = c.need;
+    return Column(
+      children: [
+        // ---- 상단 ----
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ActivityBanner(
+              icon: s.sleeping ? '💤' : '🏠',
+              title: c.activityTitle,
+              subtitle:
+                  'Day ${s.day} · ${formatClock(s.simNow)}${s.isNight ? ' 🌙' : ''}',
+            ),
+            const Spacer(),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    HudChip(
+                      icon: '💰',
+                      label: formatWon(s.wallet),
+                      color: s.wallet < 0
+                          ? const Color(0xFFFF8A80)
+                          : Colors.white,
+                      onTap: () => openSimPage(context, c, SimPage.cost),
+                    ),
+                    const SizedBox(width: 8),
+                    HudIconButton(
+                      icon: Icons.menu_rounded,
+                      onTap: () => showSimMenu(context, c),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                HudChip(
+                  icon: s.speed == 1 ? '⏱️' : '⏩',
+                  label: s.speed == 1 ? '실제 시간' : '×${s.speed.round()}',
+                  onTap: () => showSpeedPicker(context, c),
+                ),
+                const SizedBox(height: 8),
+                HudChip(
+                  icon: '🎯',
+                  label: '준비도 ${c.readiness.total}%',
+                  onTap: () => openSimPage(context, c, SimPage.readiness),
+                ),
+                const SizedBox(height: 8),
+                HudChip(
+                  icon: '🛋️',
+                  label: '집 꾸미기',
+                  onTap: () => openSimPage(context, c, SimPage.shop),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        // ---- 말풍선 ----
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          child: need == null
+              ? const SizedBox(height: 40)
+              : _NeedBubble(key: ValueKey(need), text: need),
+        ),
+        const Spacer(),
+        // ---- 하단 ----
+        if (c.treatAiming)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const _PromptPill(
+                  icon: Icons.ads_click_rounded,
+                  text: '🦴 바닥을 탭해서 간식을 던져 주세요',
+                  big: true,
+                ),
+                const SizedBox(width: 8),
+                HudChip(label: '취소', onTap: c.cancelTreat),
+              ],
+            ),
+          )
+        else if (!s.sleeping && need == null)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: _PromptPill(
+              icon: Icons.touch_app_rounded,
+              text: '강아지를 탭해서 쓰다듬어 주세요',
+            ),
+          ),
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              SizedBox(width: 300, child: _StatusCard(c: c)),
+              const Spacer(),
+              _ActionDock(c: c),
+            ],
+          )
+        else ...[
+          _StatusCard(c: c),
+          const SizedBox(height: 10),
+          _ActionDock(c: c),
+        ],
+      ],
+    );
+  }
+}
+
+class _NeedBubble extends StatelessWidget {
+  const _NeedBubble({super.key, required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.6, end: 1),
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutBack,
+        builder: (context, t, child) => Transform.scale(scale: t, child: child),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x33000000),
+                    blurRadius: 10,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Text(
+                text,
+                style: AppTheme.display(16, color: PetColors.brown),
+              ),
+            ),
+            CustomPaint(size: const Size(16, 9), painter: _TailPainter()),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TailPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..close();
+    canvas.drawPath(p, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _PromptPill extends StatelessWidget {
+  const _PromptPill({required this.icon, required this.text, this.big = false});
+  final IconData icon;
+  final String text;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: big ? 18 : 14,
+          vertical: big ? 11 : 7,
+        ),
+        decoration: BoxDecoration(
+          color: big ? PetColors.hud : const Color(0x99221B2E),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: Colors.white, size: 16),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: big ? 14 : 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 좌하단 상태 카드: 이름, 하트, 게이지
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({required this.c});
+  final SimController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = c.s;
+    const shown = [
+      Stat.fullness,
+      Stat.happiness,
+      Stat.cleanliness,
+      Stat.energy,
+    ];
+    return GestureDetector(
+      onTap: () => openSimPage(context, c, SimPage.status),
+      child: HudPanel(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Text(s.dogName, style: AppTheme.display(18)),
+                const SizedBox(width: 6),
+                Text(
+                  s.breed,
+                  style: const TextStyle(
+                    color: Colors.white60,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const Spacer(),
+                BondHearts(bond: s.stats[Stat.bond]),
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Colors.white54,
+                  size: 18,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: StatGauge(stat: shown[0], value: s.stats[shown[0]]),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: StatGauge(stat: shown[1], value: s.stats[shown[1]]),
+                ),
+              ],
+            ),
+            const SizedBox(height: 7),
+            Row(
+              children: [
+                Expanded(
+                  child: StatGauge(stat: shown[2], value: s.stats[shown[2]]),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: StatGauge(stat: shown[3], value: s.stats[shown[3]]),
+                ),
+              ],
+            ),
+            const SizedBox(height: 7),
+            Row(
+              children: [
+                Expanded(
+                  child: StatGauge(
+                    stat: Stat.bladder,
+                    value: s.stats[Stat.bladder],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: StatGauge(
+                    stat: Stat.health,
+                    value: s.stats[Stat.health],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 우하단 돌봄 버튼들
+class _ActionDock extends StatelessWidget {
+  const _ActionDock({required this.c});
+  final SimController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = c.s;
+    final st = s.stats;
+    final buttons = <Widget>[
+      if (c.hasMess) _ActionBtn('🧻', '치우기', c.cleanUp, alert: true),
+      if (st[Stat.health] < 60)
+        _ActionBtn('🏥', '병원', () => _confirmVet(context), alert: true),
+      _ActionBtn('🍖', '밥', c.feed, alert: st[Stat.fullness] < 25),
+      _ActionBtn('🦴', '간식', c.giveTreat),
+      _ActionBtn('🎾', '놀이', c.playBall, alert: st[Stat.happiness] < 30),
+      _ActionBtn('🦮', '산책', c.startWalk, alert: st[Stat.bladder] > 80),
+      _ActionBtn(
+        '🫧',
+        '씻기',
+        () => _washSheet(context),
+        alert: st[Stat.cleanliness] < 30,
+      ),
+      _ActionBtn(
+        s.sleeping ? '☀️' : '💤',
+        s.sleeping ? '깨우기' : '재우기',
+        c.toggleSleep,
+        alert: !s.sleeping && st[Stat.energy] < 20,
+      ),
+    ];
+    return HudPanel(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      radius: 24,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
+      ),
+    );
+  }
+
+  void _washSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => PointerInterceptor(
+        child: _SheetBody(
+          title: '어떻게 씻겨 줄까요?',
+          children: [
+            _SheetOption('🪮', '빗질하기', '무료 · 털 엉킴 방지, 교감 +', () {
+              Navigator.pop(ctx);
+              c.brush();
+            }),
+            _SheetOption(
+              '🛁',
+              '욕조에서 목욕시키기',
+              '₩300 · 직접 적시고 거품 내고 헹궈요 (2~4주 간격)',
+              () {
+                Navigator.pop(ctx);
+                c.bathe();
+              },
+            ),
+            _SheetOption(
+              '✂️',
+              '애견 미용실',
+              '${formatWon(c.breed.salonCost)} · 목욕+위생 미용, 2시간 (${c.breed.name} 기준)',
+              () {
+                Navigator.pop(ctx);
+                c.groomingSalon();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmVet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => PointerInterceptor(
+        child: _SheetBody(
+          title: '동물병원에 갈까요?',
+          children: [
+            _SheetOption('🏥', '진료 받기', '약 ₩48,000 · 건강이 크게 회복돼요', () {
+              Navigator.pop(ctx);
+              c.vetCheckup();
+            }),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(4, 4, 4, 0),
+              child: Text(
+                '※ 게임 속 상황이에요. 실제 강아지가 아프면 꼭 동물병원에 문의하세요.',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionBtn extends StatelessWidget {
+  const _ActionBtn(this.emoji, this.label, this.onTap, {this.alert = false});
+  final String emoji;
+  final String label;
+  final VoidCallback onTap;
+  final bool alert;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: SizedBox(
+          width: 54,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: alert ? const Color(0x33FF8A5C) : Colors.white10,
+                      border: Border.all(
+                        color: alert ? const Color(0xFFFF8A5C) : Colors.white24,
+                        width: alert ? 2 : 1,
+                      ),
+                    ),
+                    child: Text(emoji, style: const TextStyle(fontSize: 22)),
+                  ),
+                  if (alert)
+                    const Positioned(
+                      right: -1,
+                      top: -1,
+                      child: CircleAvatar(
+                        radius: 8,
+                        backgroundColor: Color(0xFFFF5A5A),
+                        child: Text(
+                          '!',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetBody extends StatelessWidget {
+  const _SheetBody({required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.all(12),
+      child: Material(
+        color: PetColors.cream,
+        borderRadius: BorderRadius.circular(26),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  title,
+                  style: AppTheme.display(20, color: PetColors.brown),
+                ),
+                const SizedBox(height: 12),
+                ...children,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetOption extends StatelessWidget {
+  const _SheetOption(this.emoji, this.title, this.sub, this.onTap);
+  final String emoji;
+  final String title;
+  final String sub;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: ListTile(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          leading: Text(emoji, style: const TextStyle(fontSize: 28)),
+          title: Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          subtitle: Text(sub),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: onTap,
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================================
+// 산책 HUD
+// ======================================================================
+
+class _WalkHud extends StatelessWidget {
+  const _WalkHud({required this.c});
+  final SimController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = c.walk!;
+    final s = c.s;
+    return Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Flexible(
+              child: HudPanel(
+                padding: const EdgeInsets.fromLTRB(6, 6, 16, 8),
+                radius: 26,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: [PetColors.mint, Color(0xFF2F9E83)],
+                        ),
+                      ),
+                      child: const Text('🦮', style: TextStyle(fontSize: 20)),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(c.activityTitle, style: AppTheme.display(19)),
+                          const SizedBox(height: 4),
+                          SizedBox(
+                            width: 150,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: LinearProgressIndicator(
+                                value: w.progress,
+                                minHeight: 7,
+                                backgroundColor: Colors.white12,
+                                color: PetColors.mint,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '공원 산책로 · ${(w.progress * 100).round()}% · 줄 훈련 ${w.pullsOk}/${w.pullsTotal}',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            HudChip(icon: '🏠', label: '집으로', onTap: c.finishWalk),
+          ],
+        ),
+        const Spacer(),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 260),
+                  child: HudPanel(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(s.dogName, style: AppTheme.display(16)),
+                            const Spacer(),
+                            BondHearts(bond: s.stats[Stat.bond], size: 13),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        StatGauge(
+                          stat: Stat.energy,
+                          value: s.stats[Stat.energy],
+                        ),
+                        const SizedBox(height: 5),
+                        StatGauge(
+                          stat: Stat.happiness,
+                          value: s.stats[Stat.happiness],
+                        ),
+                        const SizedBox(height: 5),
+                        StatGauge(
+                          stat: Stat.bladder,
+                          value: s.stats[Stat.bladder],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            _LeashButton(c: c),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// 누르고 있는 동안 리드줄 짧게 잡기
+class _LeashButton extends StatelessWidget {
+  const _LeashButton({required this.c});
+  final SimController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = c.walk;
+    final on = w?.short ?? false;
+    final alert = (w?.pulling ?? false) && !on;
+    return PointerInterceptor(
+      child: Listener(
+        onPointerDown: (_) => c.setLeashShort(true),
+        onPointerUp: (_) => c.setLeashShort(false),
+        onPointerCancel: (_) => c.setLeashShort(false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: on || alert ? 98 : 88,
+          height: on || alert ? 98 : 88,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: alert
+                  ? [const Color(0xFFFF5A5A), const Color(0xFFD83A3A)]
+                  : on
+                  ? [const Color(0xFFFF8A5C), PetColors.orangeDeep]
+                  : [PetColors.orange, PetColors.orangeDeep],
+            ),
+            border: Border.all(color: Colors.white, width: 3),
+            boxShadow: [
+              BoxShadow(
+                color: (alert ? Colors.redAccent : PetColors.orange).withValues(
+                  alpha: on || alert ? 0.7 : 0.35,
+                ),
+                blurRadius: on || alert ? 24 : 10,
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text('🦮', style: TextStyle(fontSize: 22)),
+              Text('짧게 잡기', style: AppTheme.display(15)),
+              Text(
+                on ? '잡는 중' : '꾹 누르기',
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 마당·욕실 같은 미니게임 공통 상단 배너 + 하단 안내
+class _MiniGameHud extends StatelessWidget {
+  const _MiniGameHud({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.instruction,
+    required this.endLabel,
+    required this.onEnd,
+    this.progress,
+    this.color = PetColors.mint,
+    this.steps,
+  });
+  final String icon;
+  final String title;
+  final String subtitle;
+  final String instruction;
+  final String endLabel;
+  final VoidCallback onEnd;
+  final double? progress;
+  final Color color;
+  final Widget? steps;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Flexible(
+              child: HudPanel(
+                padding: const EdgeInsets.fromLTRB(6, 6, 16, 8),
+                radius: 26,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: color,
+                      ),
+                      child: Text(icon, style: const TextStyle(fontSize: 20)),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(title, style: AppTheme.display(19)),
+                          if (progress != null) ...[
+                            const SizedBox(height: 4),
+                            SizedBox(
+                              width: 150,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: LinearProgressIndicator(
+                                  value: progress,
+                                  minHeight: 7,
+                                  backgroundColor: Colors.white12,
+                                  color: color,
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 3),
+                          Text(
+                            subtitle,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            HudChip(icon: '🏠', label: endLabel, onTap: onEnd),
+          ],
+        ),
+        if (steps != null) ...[const SizedBox(height: 10), steps!],
+        const Spacer(),
+        _PromptPill(
+          icon: Icons.touch_app_rounded,
+          text: instruction,
+          big: true,
+        ),
+        const SizedBox(height: 18),
+      ],
+    );
+  }
+}
+
+class _YardHud extends StatelessWidget {
+  const _YardHud({required this.c});
+  final SimController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = c.fetchCount;
+    return _MiniGameHud(
+      icon: '🎾',
+      title: '마당 공놀이',
+      subtitle: '공 물어 오기 $n / $fetchGoal',
+      progress: n / fetchGoal,
+      instruction: n >= fetchGoal
+          ? '최고예요! 집으로 돌아가요 🏠'
+          : (c.ballInAir ? '${c.s.dogName} 달려간다! 🐕💨' : '잔디를 탭해서 공을 던져 주세요'),
+      endLabel: '끝내기',
+      onEnd: c.finishYard,
+    );
+  }
+}
+
+class _BathHud extends StatelessWidget {
+  const _BathHud({required this.c});
+  final SimController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final i = c.bathStep.clamp(0, bathSteps.length - 1);
+    final done = c.bathStep >= bathSteps.length || c.bathDone;
+    final (emoji, name, guide) = bathSteps[i];
+    return _MiniGameHud(
+      icon: '🛁',
+      title: done ? '목욕 끝!' : '$emoji $name',
+      subtitle: done ? '뽀송뽀송해졌어요' : '${i + 1}단계 / ${bathSteps.length}단계',
+      progress: done ? 1 : c.bathProgress,
+      color: const Color(0xFF5BB8F0),
+      instruction: done ? '부르르~ 물기를 털어요! 💦' : '$guide (강아지 위를 문지르기)',
+      endLabel: done ? '집으로' : '그만하기',
+      onEnd: c.cancelBath,
+      steps: PointerInterceptor(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var k = 0; k < bathSteps.length; k++)
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: k < c.bathStep || done
+                      ? const Color(0xFF5BB8F0)
+                      : (k == i ? PetColors.hud : const Color(0x66221B2E)),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: k == i && !done ? Colors.white : Colors.transparent,
+                    width: 1.5,
+                  ),
+                ),
+                child: Text(
+                  '${bathSteps[k].$1} ${bathSteps[k].$2}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WalkResultOverlay extends StatelessWidget {
+  const _WalkResultOverlay({required this.c});
+  final SimController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = c.lastWalk!;
+    final gains = r.gains.entries
+        .where((e) => e.key != Stat.bladder && e.value.abs() >= 1)
+        .toList();
+    final peed = (r.gains[Stat.bladder] ?? 0) < -10;
+    return PointerInterceptor(
+      child: Container(
+        color: Colors.black45,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Material(
+            color: PetColors.cream,
+            borderRadius: BorderRadius.circular(26),
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    r.progress >= 1 ? '🏁' : '🏠',
+                    style: const TextStyle(fontSize: 44),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    r.progress >= 1 ? '산책 완료!' : '산책을 일찍 끝냈어요',
+                    style: AppTheme.display(23, color: PetColors.brown),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${r.minutes}분 산책${peed ? ' · 배변 해결 🚽' : ''}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  if (r.pullsTotal > 0) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      '🦮 줄 당김 훈련 ${r.pullsOk} / ${r.pullsTotal} 성공',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: r.pullsOk == r.pullsTotal
+                            ? PetColors.mint
+                            : PetColors.orangeDeep,
+                      ),
+                    ),
+                    const Text(
+                      '당길 때 따라가지 않고 멈춰 서면, 줄이 느슨할 때만 앞으로 갈 수 있다는 걸 배워요.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: Colors.black54),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final g in gains)
+                        Chip(
+                          label: Text(
+                            '${g.key.emoji} ${g.key.label} ${g.value > 0 ? '+' : ''}${g.value.round()}',
+                          ),
+                          backgroundColor: g.value > 0
+                              ? const Color(0xFFDDF5E6)
+                              : const Color(0xFFFFE1DC),
+                          side: BorderSide.none,
+                        ),
+                    ],
+                  ),
+                  if (r.progress < 0.5) ...[
+                    const SizedBox(height: 10),
+                    const Text(
+                      '산책이 짧으면 배변·에너지 해소가 부족해요. 하루 1~2번, 20~30분 이상이 좋아요.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12.5, color: Colors.black54),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: PetColors.orange,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      onPressed: c.clearWalkResult,
+                      child: Text('좋아요', style: AppTheme.display(17)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

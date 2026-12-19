@@ -1,0 +1,279 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../models/stat.dart';
+
+/// 3D 화면 위에 올리는 반투명 패널. 웹에서 iframe 이 클릭을 가로채지 않도록 PointerInterceptor 로 감쌈.
+class HudPanel extends StatelessWidget {
+  const HudPanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(12),
+    this.radius = 18,
+  });
+  final Widget child;
+  final EdgeInsets padding;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return PointerInterceptor(
+      child: Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          color: PetColors.hud,
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: PetColors.hudLine),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x40000000),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// 좌상단 현재 활동 배너 (참고 게임의 "스킨쉽", "산책" 라벨 느낌)
+class ActivityBanner extends StatelessWidget {
+  const ActivityBanner({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+  final String icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return HudPanel(
+      padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
+      radius: 30,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [PetColors.orange, PetColors.orangeDeep],
+              ),
+            ),
+            child: Text(icon, style: const TextStyle(fontSize: 20)),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(title, style: AppTheme.display(19)),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 작은 알약형 정보 칩 (지갑, 배속)
+class HudChip extends StatelessWidget {
+  const HudChip({
+    super.key,
+    required this.label,
+    this.icon,
+    this.onTap,
+    this.color = Colors.white,
+  });
+  final String label;
+  final String? icon;
+  final VoidCallback? onTap;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return PointerInterceptor(
+      child: Material(
+        color: PetColors.hud,
+        shape: const StadiumBorder(side: BorderSide(color: PetColors.hudLine)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Text(icon!, style: const TextStyle(fontSize: 14)),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 둥근 아이콘 버튼 (메뉴 등)
+class HudIconButton extends StatelessWidget {
+  const HudIconButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+    this.badge = false,
+  });
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool badge;
+
+  @override
+  Widget build(BuildContext context) {
+    return PointerInterceptor(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Material(
+            color: PetColors.hud,
+            shape: const CircleBorder(
+              side: BorderSide(color: PetColors.hudLine),
+            ),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(icon, color: Colors.white, size: 21),
+              ),
+            ),
+          ),
+          if (badge)
+            const Positioned(
+              right: 1,
+              top: 1,
+              child: CircleAvatar(radius: 5, backgroundColor: PetColors.pink),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 하트 5개로 친밀도 표시
+class BondHearts extends StatelessWidget {
+  const BondHearts({super.key, required this.bond, this.size = 15});
+  final double bond;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = bond / 20; // 0~5
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < 5; i++)
+          Padding(
+            padding: const EdgeInsets.only(right: 1),
+            child: Icon(
+              v >= i + 1
+                  ? Icons.favorite
+                  : v >= i + 0.5
+                  ? Icons.favorite
+                  : Icons.favorite_border,
+              size: size,
+              color: v >= i + 1
+                  ? PetColors.pink
+                  : v >= i + 0.5
+                  ? PetColors.pink.withValues(alpha: 0.5)
+                  : Colors.white38,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 상태 게이지 한 줄
+class StatGauge extends StatelessWidget {
+  const StatGauge({
+    super.key,
+    required this.stat,
+    required this.value,
+    this.dark = true,
+    this.height = 8,
+  });
+  final Stat stat;
+  final double value;
+  final bool dark;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final bad = stat.higherIsWorse ? value >= 80 : value < 25;
+    return Row(
+      children: [
+        SizedBox(
+          width: 20,
+          child: Text(stat.emoji, style: const TextStyle(fontSize: 13)),
+        ),
+        const SizedBox(width: 2),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(height),
+            child: Stack(
+              children: [
+                Container(
+                  height: height,
+                  color: dark ? Colors.white12 : Colors.black12,
+                ),
+                AnimatedFractionallySizedBox(
+                  duration: const Duration(milliseconds: 400),
+                  widthFactor: (value / 100).clamp(0.0, 1.0),
+                  child: Container(
+                    height: height,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          stat.color.withValues(alpha: 0.75),
+                          bad ? const Color(0xFFFF5A5A) : stat.color,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
