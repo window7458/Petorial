@@ -1,0 +1,134 @@
+{
+ "disclaimer": "진단이나 처방이 아닌 일반 정보예요. 이상이 있으면 바로 동물병원에 연락하세요.",
+ "topic": "강아지 바디랭귀지",
+ "sources": [
+  {
+   "title": "AKC - How to Read Dog Body Language (updated 2026-10-13)",
+   "url": "https://www.akc.org/expert-advice/training/how-to-read-dog-body-language/",
+   "checked": "2026-12-17"
+  }
+ ],
+ "principle": "신호 하나만 보고 판단하지 않아요. 꼬리, 자세, 얼굴, 눈, 상황을 함께 봐요.",
+ "signals": [
+  {
+   "id": "wag_loose",
+   "signal": "몸 전체가 같이 흔들리는 느린 꼬리",
+   "meaning": "편안하고 반가움",
+   "mood": "good"
+  },
+  {
+   "id": "wag_helicopter",
+   "signal": "꼬리를 빙글빙글 돌림",
+   "meaning": "아주 반가운 인사",
+   "mood": "good"
+  },
+  {
+   "id": "wag_stiff",
+   "signal": "빠르고 뻣뻣한 꼬리 흔들기",
+   "meaning": "흥분도가 높고 긴장했을 수 있음 (꼬리 흔들기가 항상 좋은 기분은 아님)",
+   "mood": "caution"
+  },
+  {
+   "id": "tail_high",
+   "signal": "꼬리를 높이 듦",
+   "meaning": "자신감 또는 주장 (견종마다 평소 높이가 다름)",
+   "mood": "neutral"
+  },
+  {
+   "id": "tail_tucked",
+   "signal": "꼬리를 다리 사이로 말아 넣음",
+   "meaning": "두려움, 스트레스, 불편함",
+   "mood": "stress"
+  },
+  {
+   "id": "hackles",
+   "signal": "등 털이 섬",
+   "meaning": "흥분 상태. 공격성만 뜻하지 않고 긴장, 놀람, 집중일 수도 있음",
+   "mood": "caution"
+  },
+  {
+   "id": "crouch",
+   "signal": "몸을 낮게 웅크림",
+   "meaning": "두려움, 불확실함",
+   "mood": "stress"
+  },
+  {
+   "id": "belly_up",
+   "signal": "배를 보이며 누움",
+   "meaning": "편할 때는 배 만져 달라는 뜻, 긴장했을 때는 달래려는 행동",
+   "mood": "context"
+  },
+  {
+   "id": "lean_forward",
+   "signal": "몸무게를 앞으로 실음",
+   "meaning": "관심, 경계. 꼬리가 높고 몸이 굳어 있으면 주의",
+   "mood": "caution"
+  },
+  {
+   "id": "play_bow",
+   "signal": "앞다리를 쭉 뻗고 엉덩이를 듦",
+   "meaning": "같이 놀자는 초대",
+   "mood": "good"
+  },
+  {
+   "id": "paw_lift",
+   "signal": "앞발 하나를 듦",
+   "meaning": "망설임, 조심스러움 (사냥견은 냄새를 찾을 때도)",
+   "mood": "neutral"
+  },
+  {
+   "id": "yawn",
+   "signal": "하품",
+   "meaning": "졸림보다 긴장을 풀려는 카밍 시그널일 때가 많음",
+   "mood": "stress"
+  },
+  {
+   "id": "lip_lick",
+   "signal": "혀로 입술을 빠르게 핥음",
+   "meaning": "불안, 불편함",
+   "mood": "stress"
+  },
+  {
+   "id": "snarl",
+   "signal": "얼굴이 굳은 채 이빨을 드러냄",
+   "meaning": "경고. 거리를 둬요",
+   "mood": "danger"
+  },
+  {
+   "id": "grin",
+   "signal": "몸은 느슨하고 앞니만 보이는 웃는 얼굴",
+   "meaning": "친근한 표현",
+   "mood": "good"
+  },
+  {
+   "id": "soft_eyes",
+   "signal": "눈꺼풀이 편한 부드러운 눈",
+   "meaning": "차분함, 만족",
+   "mood": "good"
+  },
+  {
+   "id": "hard_stare",
+   "signal": "깜빡이지 않고 뚫어지게 봄",
+   "meaning": "긴장, 자원 지키기, 경고",
+   "mood": "danger"
+  },
+  {
+   "id": "look_away",
+   "signal": "고개나 눈을 돌림",
+   "meaning": "불편해서 갈등을 피하려는 신호",
+   "mood": "stress"
+  },
+  {
+   "id": "whale_eye",
+   "signal": "눈 흰자가 크게 보임 (고래 눈)",
+   "meaning": "불안, 압박감 (예: 장난감을 뺏길까 봐)",
+   "mood": "stress"
+  },
+  {
+   "id": "trembling",
+   "signal": "몸을 떪, 자리를 피함",
+   "meaning": "스트레스",
+   "mood": "stress"
+  }
+ ]
+}

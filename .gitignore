@@ -41,3 +41,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# 데이터: 스냅샷·캐시는 올리지 않음
+data/public/rescue_dogs.json
+__pycache__/

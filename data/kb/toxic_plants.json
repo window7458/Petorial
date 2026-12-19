@@ -1,0 +1,83 @@
+{
+ "disclaimer": "진단이나 처방이 아닌 일반 정보예요. 이상이 있으면 바로 동물병원에 연락하세요.",
+ "topic": "강아지에게 위험한 식물",
+ "sources": [
+  {
+   "title": "ASPCA - Toxic and Non-Toxic Plants",
+   "url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants",
+   "checked": "2026-12-17"
+  }
+ ],
+ "note": "개별 식물 페이지에서 확인한 것만 넣었어요. 백합은 고양이에게만 위험하고 개에게는 독성이 없다고 분류돼 있어요.",
+ "items": [
+  {
+   "name": "소철",
+   "en": "Sago palm (Cycas revoluta)",
+   "toxin": "사이카신",
+   "symptoms": [
+    "구토",
+    "검은 변",
+    "황달",
+    "갈증",
+    "출혈성 장염",
+    "멍",
+    "응고 장애",
+    "간 손상"
+   ],
+   "risk": "high"
+  },
+  {
+   "name": "진달래·철쭉",
+   "en": "Azalea / Rhododendron",
+   "toxin": "그라야노톡신",
+   "symptoms": [
+    "구토",
+    "설사",
+    "힘 빠짐",
+    "심부전"
+   ],
+   "risk": "high"
+  },
+  {
+   "name": "튤립",
+   "en": "Tulip",
+   "toxin": "튤리팔린 A·B",
+   "symptoms": [
+    "구토",
+    "기운 없음",
+    "설사",
+    "침 흘림"
+   ],
+   "risk": "medium",
+   "note": "구근에 가장 많아요."
+  },
+  {
+   "name": "수선화",
+   "en": "Daffodil / Narcissus",
+   "toxin": "리코린 등 알칼로이드",
+   "symptoms": [
+    "구토",
+    "침 흘림",
+    "설사",
+    "많이 먹으면 경련·저혈압·떨림·부정맥"
+   ],
+   "risk": "medium",
+   "note": "구근이 가장 위험해요."
+  }
+ ],
+ "names_only_unchecked": [
+  "알로에",
+  "아마릴리스",
+  "시클라멘",
+  "디펜바키아",
+  "드라세나",
+  "디기탈리스(폭스글로브)",
+  "헬레보어",
+  "국화",
+  "회양목",
+  "아이비",
+  "베고니아",
+  "콜키쿰(가을 크로커스)",
+  "피마자"
+ ]
+}
