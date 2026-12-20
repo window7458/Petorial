@@ -1,15 +1,27 @@
-"""초록 배경 시트에서 캐릭터를 잘라 투명 PNG로 저장 (우리가 쓴 간단한 크로마키)."""
+"""초록(또는 자홍) 배경 시트에서 물건을 잘라 투명 PNG로 저장 (간단한 크로마키).
+
+    python cut_green.py 시트.png 출력폴더 이름1,이름2,...  [magenta]
+
+식물처럼 초록색인 물건은 자홍(#FF00FF) 배경으로 그리고 마지막에 magenta 를 붙인다.
+"""
 import sys, numpy as np
 from PIL import Image
 from scipy import ndimage
 
-def cut(path, names, out_dir):
+def cut(path, names, out_dir, key='green'):
     a = np.asarray(Image.open(path).convert('RGB')).astype(np.int32)
     r, g, b = a[...,0], a[...,1], a[...,2]
-    green = (g - np.maximum(r, b))           # 초록이 얼마나 강한지
-    alpha = np.clip((90 - green) * 255 / 60, 0, 255).astype(np.uint8)   # 30~90 사이는 부드럽게
-    # 가장자리 초록 번짐 제거: 초록이 남은 픽셀은 g를 r,b 최댓값으로 낮춤
-    rgb = a.copy(); spill = g > np.maximum(r, b); rgb[...,1][spill] = np.maximum(r, b)[spill]
+    rgb = a.copy()
+    if key == 'magenta':
+        k = np.minimum(r, b) - g                 # 자홍이 얼마나 강한지
+        alpha = np.clip((90 - k) * 255 / 60, 0, 255).astype(np.uint8)
+        spill = np.minimum(r, b) > g; lim = np.maximum(g, np.minimum(r, b) - 40)
+        rgb[...,0][spill] = np.minimum(r, lim)[spill]; rgb[...,2][spill] = np.minimum(b, lim)[spill]
+    else:
+        green = (g - np.maximum(r, b))           # 초록이 얼마나 강한지
+        alpha = np.clip((90 - green) * 255 / 60, 0, 255).astype(np.uint8)   # 30~90 사이는 부드럽게
+        # 가장자리 초록 번짐 제거: 초록이 남은 픽셀은 g를 r,b 최댓값으로 낮춤
+        spill = g > np.maximum(r, b); rgb[...,1][spill] = np.maximum(r, b)[spill]
     mask = alpha > 40
     lab, n = ndimage.label(ndimage.binary_closing(mask, iterations=3))
     sizes = ndimage.sum(mask, lab, range(1, n + 1))
@@ -29,4 +41,4 @@ def cut(path, names, out_dir):
     print(path, len(keep), 'parts ->', out)
 
 if __name__ == '__main__':
-    cut(sys.argv[1], sys.argv[3].split(','), sys.argv[2])
+    cut(sys.argv[1], sys.argv[3].split(','), sys.argv[2], sys.argv[4] if len(sys.argv) > 4 else 'green')
