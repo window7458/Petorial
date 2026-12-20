@@ -1340,8 +1340,16 @@ function prefs(){
   return {rows, likes, dislikes, texture: tex ? tex[0] : null};
 }
 function shrink(file, max=1280){ return new Promise((ok, no)=>{ const img = new Image(); img.onload = ()=>{ const k = Math.min(1, max/Math.max(img.width,img.height)); const c = document.createElement('canvas'); c.width = img.width*k; c.height = img.height*k; c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(img.src); ok(c.toDataURL('image/jpeg',0.85)); }; img.onerror = no; img.src = URL.createObjectURL(file); }); }
+// 서버(demo/server.py)가 없으면 (GitHub Pages 등) 예시 응답(mock.json)을 보여 준다.
+async function staticMock(kind){
+  const m = await (await fetch('mock.json')).json();
+  await new Promise(r=>setTimeout(r, 900)); return m[kind];
+}
 async function api(kind, body){
-  const r = await fetch('/api/'+kind, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  let r;
+  try{ r = await fetch('api/'+kind, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}); }
+  catch(e){ return staticMock(kind); }
+  if([404,405,501].includes(r.status)) return staticMock(kind);
   const j = await r.json().catch(()=>({error:'서버 응답을 읽지 못했어요'}));
   if(!r.ok) throw new Error(j.error || ('HTTP '+r.status)); return j;
 }
