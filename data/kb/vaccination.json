@@ -1,0 +1,48 @@
+{
+ "disclaimer": "진단이나 처방이 아닌 일반 정보예요. 이상이 있으면 바로 동물병원에 연락하세요.",
+ "topic": "예방접종 기본",
+ "sources": [
+  {
+   "title": "WSAVA 2024 Guidelines for the Vaccination of Dogs and Cats - Executive Summary",
+   "url": "https://wsava.org/global-guidelines/vaccination-guidelines/",
+   "checked": "2026-12-17"
+  }
+ ],
+ "core_vaccines": [
+  {
+   "disease": "디스템퍼(개홍역)",
+   "en": "Canine distemper virus (CDV)"
+  },
+  {
+   "disease": "전염성 간염(아데노바이러스 1형)",
+   "en": "Canine adenovirus (CAV)"
+  },
+  {
+   "disease": "파보바이러스 장염",
+   "en": "Canine parvovirus type 2 (CPV)"
+  }
+ ],
+ "regional_core": [
+  {
+   "disease": "광견병",
+   "note": "광견병이 있는 지역에서는 법적 의무가 없어도 필수로 봐요. 한국에서는 지자체 광견병 예방접종 사업이 있어요."
+  },
+  {
+   "disease": "렙토스피라",
+   "note": "유행 지역에서는 모든 개에게 강력히 권장돼요."
+  }
+ ],
+ "puppy_schedule": {
+  "interval_weeks": "2~4주 간격으로 여러 번",
+  "final_dose": "마지막 접종은 16주령 이후",
+  "booster": "26주령(약 6개월) 이후 한 번 더 접종 권장",
+  "single_dose_case": "한 번만 맞힐 수 있다면 16주령 이후에 필수 백신으로"
+ },
+ "adult": "현대 생백신(MLV)의 필수 백신은 면역이 여러 해 유지돼서 필요 이상 자주 맞히지 않아요. 비필수 백신은 면역이 보통 1년이에요.",
+ "non_core": "생활 환경(야외 활동, 여러 마리, 호텔·유치원 이용)과 지역 유행에 따라 수의사와 상의해 정해요. 켄넬코프 같은 호흡기 백신은 가정견에겐 비필수예요.",
+ "annual_check": "예방접종 상담이 아니라 연 1회(필요하면 더 자주) 건강검진으로 생각하는 것이 권장돼요.",
+ "app_rules": [
+  "접종 일정 알림은 예시이며, 실제 일정은 다니는 병원 기준으로 입력받아요.",
+  "16주령 이후 마지막 접종과 26주령 추가 접종을 일정 템플릿에 넣어요."
+ ]
+}

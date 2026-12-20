@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../core/data/local_store.dart';
+import '../core/services/device_notifier.dart';
+import '../core/state/app_state.dart';
+import '../core/state/notification_center.dart';
+import 'router.dart';
+import 'theme/app_theme.dart';
+
+/// 앱 뿌리: 상태(Provider) + 라우터 + 테마.
+///
+/// A·C가 자기 상태(ChangeNotifier)를 만들면 [extraProviders]처럼
+/// 아래 providers 목록에 한 줄 추가해요.
+class PetorialApp extends StatefulWidget {
+  const PetorialApp({
+    super.key,
+    required this.store,
+    required this.device,
+    this.initialLocation = Routes.splash,
+    this.notificationTicker = true,
+  });
+
+  final LocalStore store;
+  final DeviceNotifier device;
+  final String initialLocation;
+  final bool notificationTicker;
+
+  @override
+  State<PetorialApp> createState() => _PetorialAppState();
+}
+
+class _PetorialAppState extends State<PetorialApp> {
+  late final AppState _app;
+  late final NotificationCenter _notifications;
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    _app = AppState(widget.store);
+    _notifications = NotificationCenter(widget.store, widget.device,
+        settings: _app.settings, tick: widget.notificationTicker);
+    _router = createRouter(_app, initialLocation: widget.initialLocation);
+
+    // 알림을 누르면 그 경로로 이동
+    _notifications.onOpenRoute = _router.push;
+    widget.device.init(onTap: (route) {
+      if (route != null && route.isNotEmpty) _router.push(route);
+    });
+    // 설정이 바뀌면 알림 센터에도 알려 줘요.
+    _app.addListener(() => _notifications.updateSettings(_app.settings));
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    _notifications.dispose();
+    _app.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: _app),
+        ChangeNotifierProvider.value(value: _notifications),
+        // A·C 상태는 여기에 추가 (예: ChangeNotifierProvider(create: (_) => SimulationState(widget.store)))
+      ],
+      child: MaterialApp.router(
+        title: 'Petorial',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        routerConfig: _router,
+        locale: const Locale('ko'),
+        supportedLocales: const [Locale('ko'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+      ),
+    );
+  }
+}

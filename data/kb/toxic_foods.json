@@ -1,0 +1,242 @@
+{
+ "disclaimer": "진단이나 처방이 아닌 일반 정보예요. 이상이 있으면 바로 동물병원에 연락하세요.",
+ "topic": "강아지에게 위험한 음식",
+ "sources": [
+  {
+   "title": "ASPCA - People Foods to Avoid Feeding Your Pets",
+   "url": "https://www.aspca.org/pet-care/animal-poison-control/people-foods-avoid-feeding-your-pets",
+   "checked": "2026-12-17"
+  }
+ ],
+ "emergency_tip": "먹은 것, 먹은 양, 먹은 시간을 확인하고 바로 동물병원에 연락해요. 집에서 억지로 토하게 하지 않아요.",
+ "items": [
+  {
+   "id": "chocolate",
+   "name": "초콜릿·커피·카페인",
+   "aliases": [
+    "초콜릿",
+    "코코아",
+    "커피",
+    "에너지 음료",
+    "녹차 카페인"
+   ],
+   "cause": "메틸잔틴(테오브로민·카페인)",
+   "risk": "high",
+   "note": "다크·베이킹 초콜릿과 코코아 가루가 가장 위험하고 화이트 초콜릿이 가장 덜해요.",
+   "symptoms": [
+    "구토",
+    "설사",
+    "헐떡임",
+    "물을 많이 마시고 소변이 잦음",
+    "과잉 흥분",
+    "심장 박동 이상",
+    "떨림",
+    "발작"
+   ],
+   "source": "aspca_food"
+  },
+  {
+   "id": "grape",
+   "name": "포도·건포도",
+   "aliases": [
+    "포도",
+    "건포도",
+    "청포도",
+    "샤인머스캣"
+   ],
+   "cause": "타르타르산으로 추정",
+   "risk": "high",
+   "symptoms": [
+    "신장 손상"
+   ],
+   "note": "적은 양으로도 문제가 될 수 있어 먹었다면 바로 병원에 연락해요.",
+   "source": "aspca_food"
+  },
+  {
+   "id": "allium",
+   "name": "양파·마늘·부추·파",
+   "aliases": [
+    "양파",
+    "마늘",
+    "파",
+    "쪽파",
+    "부추",
+    "차이브"
+   ],
+   "cause": "알리움 속 식물 성분",
+   "risk": "high",
+   "symptoms": [
+    "위장 자극",
+    "적혈구 손상으로 인한 빈혈"
+   ],
+   "note": "익히거나 가루로 만들어도 위험해요. 양념된 음식(국, 찌개, 고기 양념)에 많이 들어 있어요.",
+   "source": "aspca_food"
+  },
+  {
+   "id": "xylitol",
+   "name": "자일리톨",
+   "aliases": [
+    "자일리톨",
+    "무설탕 껌",
+    "무설탕 사탕",
+    "치약"
+   ],
+   "cause": "자일리톨(감미료)",
+   "risk": "high",
+   "symptoms": [
+    "저혈당",
+    "구토",
+    "기운 없음",
+    "비틀거림",
+    "발작",
+    "간 손상(12~24시간 안)",
+    "비정상 출혈"
+   ],
+   "source": "aspca_food"
+  },
+  {
+   "id": "macadamia",
+   "name": "마카다미아",
+   "aliases": [
+    "마카다미아"
+   ],
+   "risk": "medium",
+   "symptoms": [
+    "힘 빠짐",
+    "비틀거림",
+    "구토",
+    "떨림",
+    "체온 상승"
+   ],
+   "note": "보통 12시간 안에 증상이 나타나요.",
+   "source": "aspca_food"
+  },
+  {
+   "id": "nuts",
+   "name": "기타 견과류(아몬드·피칸·호두)",
+   "aliases": [
+    "아몬드",
+    "피칸",
+    "호두"
+   ],
+   "cause": "지방과 기름이 많음",
+   "risk": "medium",
+   "symptoms": [
+    "구토",
+    "설사",
+    "췌장염 가능성"
+   ],
+   "source": "aspca_food"
+  },
+  {
+   "id": "alcohol",
+   "name": "술·생 이스트 반죽",
+   "aliases": [
+    "술",
+    "맥주",
+    "소주",
+    "와인",
+    "빵 반죽",
+    "이스트"
+   ],
+   "cause": "알코올 (이스트는 위에서 알코올을 만듦)",
+   "risk": "high",
+   "symptoms": [
+    "구토",
+    "설사",
+    "비틀거림",
+    "호흡 곤란",
+    "떨림",
+    "혼수"
+   ],
+   "note": "반죽은 배 속에서 부풀어 위가 꼬이는 응급 상황을 만들 수 있어요.",
+   "source": "aspca_food"
+  },
+  {
+   "id": "salt",
+   "name": "짠 음식",
+   "aliases": [
+    "소금",
+    "과자",
+    "라면 스프",
+    "젓갈"
+   ],
+   "cause": "나트륨 과다",
+   "risk": "medium",
+   "symptoms": [
+    "물을 많이 마시고 소변이 잦음",
+    "구토",
+    "설사",
+    "떨림",
+    "발작"
+   ],
+   "source": "aspca_food"
+  },
+  {
+   "id": "raw",
+   "name": "날고기·날달걀·뼈",
+   "aliases": [
+    "생고기",
+    "날달걀",
+    "닭뼈",
+    "생선뼈",
+    "뼈"
+   ],
+   "cause": "살모넬라·대장균 등 세균, 뼈에 의한 장 손상",
+   "risk": "medium",
+   "symptoms": [
+    "구토",
+    "설사",
+    "장 막힘·천공 가능성"
+   ],
+   "note": "날달걀 흰자의 효소가 비타민 흡수를 방해해 피부·털 문제가 생길 수 있어요.",
+   "source": "aspca_food"
+  },
+  {
+   "id": "dairy",
+   "name": "우유·유제품",
+   "aliases": [
+    "우유",
+    "치즈",
+    "아이스크림"
+   ],
+   "cause": "유당 분해 효소가 적음",
+   "risk": "low",
+   "symptoms": [
+    "설사",
+    "소화 불량"
+   ],
+   "source": "aspca_food"
+  },
+  {
+   "id": "citrus",
+   "name": "감귤류 껍질·줄기·씨",
+   "aliases": [
+    "귤 껍질",
+    "레몬",
+    "오렌지 껍질"
+   ],
+   "cause": "구연산, 정유 성분",
+   "risk": "low",
+   "symptoms": [
+    "위장 자극"
+   ],
+   "note": "과육을 조금 먹은 정도는 보통 가벼운 배탈이에요.",
+   "source": "aspca_food"
+  },
+  {
+   "id": "coconut",
+   "name": "코코넛·코코넛 오일",
+   "aliases": [
+    "코코넛"
+   ],
+   "risk": "low",
+   "symptoms": [
+    "배탈",
+    "묽은 변"
+   ],
+   "note": "적은 양은 큰 문제가 되지 않는 편이에요.",
+   "source": "aspca_food"
+  }
+ ]
+}

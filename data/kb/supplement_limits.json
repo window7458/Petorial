@@ -1,0 +1,206 @@
+{
+ "disclaimer": "진단이나 처방이 아닌 일반 정보예요. 영양제는 수의사와 상의한 뒤 먹이세요.",
+ "topic": "영양제 점검 기준 (완전사료 기준 권장량과 최대량)",
+ "sources": [
+  {
+   "title": "FEDIAF Nutritional Guidelines 2025 (Publication September 2025), Table III-3b (per 1000 kcal ME), Table III-3a (per 100 g DM), Footnotes p.21",
+   "url": "https://europeanpetfood.org/wp-content/uploads/2025/09/FEDIAF-Nutritional-Guidelines_2025-ONLINE.pdf",
+   "checked": "2026-12-19"
+  },
+  {
+   "title": "NASC (National Animal Supplement Council) Quality Seal",
+   "url": "https://nasc.cc/",
+   "checked": "2026-12-19"
+  }
+ ],
+ "how_to_use": "사료가 '완전사료(complete)'라면 이미 아래 최소량 이상을 담고 있어요. 영양제를 더하면 최대량(N: 영양학적 최대, L: EU 법적 상한)을 넘을 수 있는지 보는 데 써요. 특히 비타민 A·D, 칼슘, 미네랄(구리·아연·셀레늄·요오드)은 과하면 문제가 될 수 있어요.",
+ "unit": "사료 1000 kcal(대사 에너지)당",
+ "columns": {
+  "adult_min_95": "성견 최소 (하루 에너지 95 kcal/kg^0.75 기준, 활동 적은 개)",
+  "adult_min_110": "성견 최소 (110 kcal/kg^0.75 기준)",
+  "early_growth_min": "14주 미만 성장기·번식기 최소",
+  "late_growth_min": "14주 이상 성장기 최소",
+  "max": "최대량"
+ },
+ "nutrients": [
+  {
+   "name": "비타민 A",
+   "en": "Vitamin A",
+   "unit": "IU",
+   "adult_min_95": 1754,
+   "adult_min_110": 1515,
+   "early_growth_min": 1250,
+   "late_growth_min": 1250,
+   "max": {
+    "value": 100000,
+    "type": "N"
+   }
+  },
+  {
+   "name": "비타민 D",
+   "en": "Vitamin D",
+   "unit": "IU",
+   "adult_min_95": 159,
+   "adult_min_110": 138,
+   "early_growth_min": 138,
+   "late_growth_min": 125,
+   "max": {
+    "value": 800,
+    "type": "N",
+    "legal_per_100g_dm": 227,
+    "note": "EU 법적 상한은 건물 100 g당 227 IU"
+   }
+  },
+  {
+   "name": "비타민 E",
+   "en": "Vitamin E",
+   "unit": "IU",
+   "adult_min_95": 10.4,
+   "adult_min_110": 9.0,
+   "early_growth_min": 12.5,
+   "late_growth_min": 12.5,
+   "max": null
+  },
+  {
+   "name": "칼슘",
+   "en": "Calcium",
+   "unit": "g",
+   "adult_min_95": 1.45,
+   "adult_min_110": 1.25,
+   "early_growth_min": 2.5,
+   "late_growth_min": {
+    "adult_weight_le_15kg": 2.0,
+    "adult_weight_gt_15kg": 2.5
+   },
+   "max": {
+    "type": "N",
+    "adult": 6.25,
+    "early_growth": 4.0,
+    "late_growth": 4.5
+   },
+   "note": "대형견 강아지(성견 15 kg 초과)는 생후 약 6개월까지 칼슘을 줄이지 않아요. 성장기 칼슘 과다는 뼈 발달에 문제가 될 수 있어요."
+  },
+  {
+   "name": "인",
+   "en": "Phosphorus",
+   "unit": "g",
+   "adult_min_95": 1.16,
+   "adult_min_110": 1.0,
+   "early_growth_min": 2.25,
+   "late_growth_min": 1.75,
+   "max": {
+    "type": "N",
+    "adult": 4.0
+   }
+  },
+  {
+   "name": "칼슘:인 비율",
+   "en": "Ca/P ratio",
+   "unit": "ratio",
+   "min": "1:1",
+   "max": {
+    "type": "N",
+    "adult": "2:1",
+    "early_growth": "1.6:1",
+    "late_growth": "1.8:1 (15 kg 이하) / 1.6:1 (15 kg 초과)"
+   }
+  },
+  {
+   "name": "나트륨",
+   "en": "Sodium",
+   "unit": "g",
+   "adult_min_95": 0.29,
+   "adult_min_110": 0.25,
+   "early_growth_min": 0.55,
+   "late_growth_min": 0.55,
+   "max": null,
+   "note": "건강한 개는 건물 기준 1.5%(1000 kcal당 3.75 g)까지 안전하다는 자료가 있어요. 사료에 필요한 나트륨이 이미 들어 있어서 수제 간식에 소금을 더할 필요가 없어요."
+  },
+  {
+   "name": "구리",
+   "en": "Copper",
+   "unit": "mg",
+   "adult_min_95": 2.08,
+   "adult_min_110": 1.8,
+   "early_growth_min": 2.75,
+   "late_growth_min": 2.75,
+   "max": {
+    "type": "L",
+    "per_100g_dm": 2.8
+   }
+  },
+  {
+   "name": "요오드",
+   "en": "Iodine",
+   "unit": "mg",
+   "adult_min_95": 0.3,
+   "adult_min_110": 0.26,
+   "early_growth_min": 0.38,
+   "late_growth_min": 0.38,
+   "max": {
+    "type": "L",
+    "per_100g_dm": 1.1
+   }
+  },
+  {
+   "name": "철",
+   "en": "Iron",
+   "unit": "mg",
+   "adult_min_95": 10.4,
+   "adult_min_110": 9.0,
+   "early_growth_min": 22.0,
+   "late_growth_min": 22.0,
+   "max": {
+    "type": "L",
+    "per_100g_dm": 68.18
+   }
+  },
+  {
+   "name": "아연",
+   "en": "Zinc",
+   "unit": "mg",
+   "adult_min_95": 20.8,
+   "adult_min_110": 18.0,
+   "early_growth_min": 25.0,
+   "late_growth_min": 25.0,
+   "max": {
+    "type": "L",
+    "per_100g_dm": 22.7
+   }
+  },
+  {
+   "name": "셀레늄",
+   "en": "Selenium",
+   "unit": "µg",
+   "adult_min_95": {
+    "wet": 67.5,
+    "dry": 55.0
+   },
+   "adult_min_110": {
+    "wet": 57.5,
+    "dry": 45.0
+   },
+   "early_growth_min": 100,
+   "late_growth_min": 100,
+   "max": {
+    "type": "L",
+    "per_100g_dm": 56.8
+   }
+  },
+  {
+   "name": "EPA+DHA (오메가3)",
+   "en": "EPA + DHA",
+   "unit": "g",
+   "early_growth_min": 0.13,
+   "late_growth_min": 0.13,
+   "max": null,
+   "note": "성견 최소량은 정해져 있지 않아요."
+  }
+ ],
+ "checks": [
+  "완전사료를 먹는데 종합비타민·칼슘을 따로 먹이면 비타민 A·D, 칼슘이 겹칠 수 있어요.",
+  "성장기 대형견 강아지에게 칼슘 영양제는 수의사 상의 없이 주지 않아요.",
+  "사람용 영양제(특히 자일리톨·비타민 D 고함량)는 주지 않아요.",
+  "NASC 품질 마크는 제3자 감사를 통과한 공급사라는 뜻이에요. 효과를 보증하는 표시는 아니에요."
+ ]
+}

@@ -1,0 +1,1771 @@
+{
+ "source": "농림축산검역본부 행정구역별 반려동물등록 개체 수 현황 (20221231)",
+ "fetched": "2026-12-19",
+ "count": 252,
+ "items": [
+  {
+   "sido": "서울",
+   "sigungu": "",
+   "dogs": 537884,
+   "cats": 7278,
+   "total": 545162
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "강남구",
+   "dogs": 34402,
+   "cats": 441,
+   "total": 34843
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "강동구",
+   "dogs": 25292,
+   "cats": 223,
+   "total": 25515
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "강북구",
+   "dogs": 18444,
+   "cats": 141,
+   "total": 18585
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "강서구",
+   "dogs": 33280,
+   "cats": 356,
+   "total": 33636
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "관악구",
+   "dogs": 26027,
+   "cats": 381,
+   "total": 26408
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "광진구",
+   "dogs": 19926,
+   "cats": 346,
+   "total": 20272
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "구로구",
+   "dogs": 19179,
+   "cats": 233,
+   "total": 19412
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "금천구",
+   "dogs": 12791,
+   "cats": 134,
+   "total": 12925
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "노원구",
+   "dogs": 26942,
+   "cats": 196,
+   "total": 27138
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "도봉구",
+   "dogs": 19726,
+   "cats": 147,
+   "total": 19873
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "동대문구",
+   "dogs": 18747,
+   "cats": 327,
+   "total": 19074
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "동작구",
+   "dogs": 18146,
+   "cats": 363,
+   "total": 18509
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "마포구",
+   "dogs": 22735,
+   "cats": 706,
+   "total": 23441
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "서대문구",
+   "dogs": 17414,
+   "cats": 367,
+   "total": 17781
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "서초구",
+   "dogs": 23515,
+   "cats": 271,
+   "total": 23786
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "성동구",
+   "dogs": 16634,
+   "cats": 255,
+   "total": 16889
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "성북구",
+   "dogs": 23921,
+   "cats": 279,
+   "total": 24200
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "송파구",
+   "dogs": 33396,
+   "cats": 310,
+   "total": 33706
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "양천구",
+   "dogs": 23533,
+   "cats": 237,
+   "total": 23770
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "영등포구",
+   "dogs": 18695,
+   "cats": 302,
+   "total": 18997
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "용산구",
+   "dogs": 17366,
+   "cats": 394,
+   "total": 17760
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "은평구",
+   "dogs": 27690,
+   "cats": 315,
+   "total": 28005
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "종로구",
+   "dogs": 9386,
+   "cats": 191,
+   "total": 9577
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "중구",
+   "dogs": 7841,
+   "cats": 201,
+   "total": 8042
+  },
+  {
+   "sido": "서울특별시",
+   "sigungu": "중랑구",
+   "dogs": 22856,
+   "cats": 162,
+   "total": 23018
+  },
+  {
+   "sido": "부산",
+   "sigungu": "",
+   "dogs": 195988,
+   "cats": 854,
+   "total": 196842
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "강서구",
+   "dogs": 6348,
+   "cats": 26,
+   "total": 6374
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "금정구",
+   "dogs": 11646,
+   "cats": 53,
+   "total": 11699
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "기장군",
+   "dogs": 10099,
+   "cats": 27,
+   "total": 10126
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "남구",
+   "dogs": 17655,
+   "cats": 115,
+   "total": 17770
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "동구",
+   "dogs": 6111,
+   "cats": 17,
+   "total": 6128
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "동래구",
+   "dogs": 15277,
+   "cats": 56,
+   "total": 15333
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "부산진구",
+   "dogs": 20551,
+   "cats": 101,
+   "total": 20652
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "북구",
+   "dogs": 13754,
+   "cats": 50,
+   "total": 13804
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "사상구",
+   "dogs": 10366,
+   "cats": 29,
+   "total": 10395
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "사하구",
+   "dogs": 17669,
+   "cats": 31,
+   "total": 17700
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "서구",
+   "dogs": 7083,
+   "cats": 18,
+   "total": 7101
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "수영구",
+   "dogs": 11817,
+   "cats": 79,
+   "total": 11896
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "연제구",
+   "dogs": 11175,
+   "cats": 36,
+   "total": 11211
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "영도구",
+   "dogs": 7244,
+   "cats": 78,
+   "total": 7322
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "중구",
+   "dogs": 3213,
+   "cats": 24,
+   "total": 3237
+  },
+  {
+   "sido": "부산광역시",
+   "sigungu": "해운대구",
+   "dogs": 25980,
+   "cats": 114,
+   "total": 26094
+  },
+  {
+   "sido": "대구",
+   "sigungu": "",
+   "dogs": 128224,
+   "cats": 1061,
+   "total": 129285
+  },
+  {
+   "sido": "대구광역시",
+   "sigungu": "남구",
+   "dogs": 10249,
+   "cats": 77,
+   "total": 10326
+  },
+  {
+   "sido": "대구광역시",
+   "sigungu": "달서구",
+   "dogs": 29463,
+   "cats": 185,
+   "total": 29648
+  },
+  {
+   "sido": "대구광역시",
+   "sigungu": "달성군",
+   "dogs": 12138,
+   "cats": 156,
+   "total": 12294
+  },
+  {
+   "sido": "대구광역시",
+   "sigungu": "동구",
+   "dogs": 17977,
+   "cats": 120,
+   "total": 18097
+  },
+  {
+   "sido": "대구광역시",
+   "sigungu": "북구",
+   "dogs": 21203,
+   "cats": 191,
+   "total": 21394
+  },
+  {
+   "sido": "대구광역시",
+   "sigungu": "서구",
+   "dogs": 10480,
+   "cats": 75,
+   "total": 10555
+  },
+  {
+   "sido": "대구광역시",
+   "sigungu": "수성구",
+   "dogs": 21878,
+   "cats": 204,
+   "total": 22082
+  },
+  {
+   "sido": "대구광역시",
+   "sigungu": "중구",
+   "dogs": 4836,
+   "cats": 53,
+   "total": 4889
+  },
+  {
+   "sido": "인천",
+   "sigungu": "",
+   "dogs": 202883,
+   "cats": 894,
+   "total": 203777
+  },
+  {
+   "sido": "인천광역시",
+   "sigungu": "강화군",
+   "dogs": 4477,
+   "cats": 15,
+   "total": 4492
+  },
+  {
+   "sido": "인천광역시",
+   "sigungu": "계양구",
+   "dogs": 20670,
+   "cats": 106,
+   "total": 20776
+  },
+  {
+   "sido": "인천광역시",
+   "sigungu": "남동구",
+   "dogs": 35709,
+   "cats": 121,
+   "total": 35830
+  },
+  {
+   "sido": "인천광역시",
+   "sigungu": "동구",
+   "dogs": 4528,
+   "cats": 8,
+   "total": 4536
+  },
+  {
+   "sido": "인천광역시",
+   "sigungu": "미추홀구",
+   "dogs": 31146,
+   "cats": 105,
+   "total": 31251
+  },
+  {
+   "sido": "인천광역시",
+   "sigungu": "부평구",
+   "dogs": 36212,
+   "cats": 163,
+   "total": 36375
+  },
+  {
+   "sido": "인천광역시",
+   "sigungu": "서구",
+   "dogs": 37872,
+   "cats": 138,
+   "total": 38010
+  },
+  {
+   "sido": "인천광역시",
+   "sigungu": "연수구",
+   "dogs": 22124,
+   "cats": 103,
+   "total": 22227
+  },
+  {
+   "sido": "인천광역시",
+   "sigungu": "옹진군",
+   "dogs": 470,
+   "cats": 5,
+   "total": 475
+  },
+  {
+   "sido": "인천광역시",
+   "sigungu": "중구",
+   "dogs": 9675,
+   "cats": 130,
+   "total": 9805
+  },
+  {
+   "sido": "광주",
+   "sigungu": "",
+   "dogs": 69442,
+   "cats": 410,
+   "total": 69852
+  },
+  {
+   "sido": "광주광역시",
+   "sigungu": "광산구",
+   "dogs": 20503,
+   "cats": 116,
+   "total": 20619
+  },
+  {
+   "sido": "광주광역시",
+   "sigungu": "남구",
+   "dogs": 9391,
+   "cats": 65,
+   "total": 9456
+  },
+  {
+   "sido": "광주광역시",
+   "sigungu": "동구",
+   "dogs": 4455,
+   "cats": 34,
+   "total": 4489
+  },
+  {
+   "sido": "광주광역시",
+   "sigungu": "북구",
+   "dogs": 20300,
+   "cats": 139,
+   "total": 20439
+  },
+  {
+   "sido": "광주광역시",
+   "sigungu": "서구",
+   "dogs": 14793,
+   "cats": 56,
+   "total": 14849
+  },
+  {
+   "sido": "세종",
+   "sigungu": "",
+   "dogs": 14670,
+   "cats": 337,
+   "total": 15007
+  },
+  {
+   "sido": "세종특별자치시",
+   "sigungu": "세종특별자치시",
+   "dogs": 14670,
+   "cats": 337,
+   "total": 15007
+  },
+  {
+   "sido": "세종특별자치시",
+   "sigungu": "조치원읍",
+   "dogs": 0,
+   "cats": 0,
+   "total": 0
+  },
+  {
+   "sido": "대전",
+   "sigungu": "",
+   "dogs": 94725,
+   "cats": 1185,
+   "total": 95910
+  },
+  {
+   "sido": "대전광역시",
+   "sigungu": "대덕구",
+   "dogs": 11859,
+   "cats": 134,
+   "total": 11993
+  },
+  {
+   "sido": "대전광역시",
+   "sigungu": "동구",
+   "dogs": 14620,
+   "cats": 202,
+   "total": 14822
+  },
+  {
+   "sido": "대전광역시",
+   "sigungu": "서구",
+   "dogs": 31950,
+   "cats": 389,
+   "total": 32339
+  },
+  {
+   "sido": "대전광역시",
+   "sigungu": "유성구",
+   "dogs": 19774,
+   "cats": 321,
+   "total": 20095
+  },
+  {
+   "sido": "대전광역시",
+   "sigungu": "중구",
+   "dogs": 16522,
+   "cats": 139,
+   "total": 16661
+  },
+  {
+   "sido": "울산",
+   "sigungu": "",
+   "dogs": 57837,
+   "cats": 274,
+   "total": 58111
+  },
+  {
+   "sido": "울산광역시",
+   "sigungu": "남구",
+   "dogs": 16468,
+   "cats": 95,
+   "total": 16563
+  },
+  {
+   "sido": "울산광역시",
+   "sigungu": "동구",
+   "dogs": 7897,
+   "cats": 45,
+   "total": 7942
+  },
+  {
+   "sido": "울산광역시",
+   "sigungu": "북구",
+   "dogs": 9673,
+   "cats": 33,
+   "total": 9706
+  },
+  {
+   "sido": "울산광역시",
+   "sigungu": "울주군",
+   "dogs": 13002,
+   "cats": 61,
+   "total": 13063
+  },
+  {
+   "sido": "울산광역시",
+   "sigungu": "중구",
+   "dogs": 10797,
+   "cats": 40,
+   "total": 10837
+  },
+  {
+   "sido": "경기",
+   "sigungu": "",
+   "dogs": 898590,
+   "cats": 8953,
+   "total": 907543
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "가평군",
+   "dogs": 6324,
+   "cats": 37,
+   "total": 6361
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "고양시",
+   "dogs": 73953,
+   "cats": 799,
+   "total": 74752
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "과천시",
+   "dogs": 2894,
+   "cats": 47,
+   "total": 2941
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "광명시",
+   "dogs": 20973,
+   "cats": 118,
+   "total": 21091
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "광주시",
+   "dogs": 28452,
+   "cats": 400,
+   "total": 28852
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "구리시",
+   "dogs": 12368,
+   "cats": 121,
+   "total": 12489
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "군포시",
+   "dogs": 15432,
+   "cats": 178,
+   "total": 15610
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "김포시",
+   "dogs": 30911,
+   "cats": 217,
+   "total": 31128
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "남양주시",
+   "dogs": 50994,
+   "cats": 456,
+   "total": 51450
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "동두천시",
+   "dogs": 7283,
+   "cats": 41,
+   "total": 7324
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "부천시",
+   "dogs": 55995,
+   "cats": 448,
+   "total": 56443
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "성남시",
+   "dogs": 59674,
+   "cats": 793,
+   "total": 60467
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "수원시",
+   "dogs": 75009,
+   "cats": 766,
+   "total": 75775
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "시흥시",
+   "dogs": 36772,
+   "cats": 197,
+   "total": 36969
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "안산시",
+   "dogs": 48025,
+   "cats": 796,
+   "total": 48821
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "안성시",
+   "dogs": 12390,
+   "cats": 161,
+   "total": 12551
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "안양시",
+   "dogs": 36736,
+   "cats": 288,
+   "total": 37024
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "양주시",
+   "dogs": 15301,
+   "cats": 104,
+   "total": 15405
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "양평군",
+   "dogs": 12925,
+   "cats": 139,
+   "total": 13064
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "여주군",
+   "dogs": 10,
+   "cats": 0,
+   "total": 10
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "여주시",
+   "dogs": 7742,
+   "cats": 23,
+   "total": 7765
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "연천군",
+   "dogs": 2313,
+   "cats": 12,
+   "total": 2325
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "오산시",
+   "dogs": 15114,
+   "cats": 92,
+   "total": 15206
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "용인시",
+   "dogs": 66533,
+   "cats": 812,
+   "total": 67345
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "의왕시",
+   "dogs": 8088,
+   "cats": 99,
+   "total": 8187
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "의정부시",
+   "dogs": 31007,
+   "cats": 226,
+   "total": 31233
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "이천시",
+   "dogs": 13285,
+   "cats": 83,
+   "total": 13368
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "파주시",
+   "dogs": 34164,
+   "cats": 283,
+   "total": 34447
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "평택시",
+   "dogs": 37182,
+   "cats": 475,
+   "total": 37657
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "포천시",
+   "dogs": 13509,
+   "cats": 71,
+   "total": 13580
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "하남시",
+   "dogs": 17412,
+   "cats": 203,
+   "total": 17615
+  },
+  {
+   "sido": "경기도",
+   "sigungu": "화성시",
+   "dogs": 49820,
+   "cats": 468,
+   "total": 50288
+  },
+  {
+   "sido": "강원",
+   "sigungu": "",
+   "dogs": 98090,
+   "cats": 469,
+   "total": 98559
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "강릉시",
+   "dogs": 13521,
+   "cats": 26,
+   "total": 13547
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "고성군",
+   "dogs": 1431,
+   "cats": 5,
+   "total": 1436
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "동해시",
+   "dogs": 4564,
+   "cats": 2,
+   "total": 4566
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "삼척시",
+   "dogs": 3075,
+   "cats": 1,
+   "total": 3076
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "속초시",
+   "dogs": 6803,
+   "cats": 31,
+   "total": 6834
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "양구군",
+   "dogs": 1558,
+   "cats": 5,
+   "total": 1563
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "양양군",
+   "dogs": 2185,
+   "cats": 6,
+   "total": 2191
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "영월군",
+   "dogs": 1584,
+   "cats": 1,
+   "total": 1585
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "원주시",
+   "dogs": 24558,
+   "cats": 288,
+   "total": 24846
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "인제군",
+   "dogs": 1519,
+   "cats": 3,
+   "total": 1522
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "정선군",
+   "dogs": 2145,
+   "cats": 0,
+   "total": 2145
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "철원군",
+   "dogs": 3230,
+   "cats": 9,
+   "total": 3239
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "춘천시",
+   "dogs": 20108,
+   "cats": 71,
+   "total": 20179
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "태백시",
+   "dogs": 2327,
+   "cats": 2,
+   "total": 2329
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "평창군",
+   "dogs": 1550,
+   "cats": 5,
+   "total": 1555
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "홍천군",
+   "dogs": 4079,
+   "cats": 4,
+   "total": 4083
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "화천군",
+   "dogs": 1665,
+   "cats": 3,
+   "total": 1668
+  },
+  {
+   "sido": "강원도",
+   "sigungu": "횡성군",
+   "dogs": 2188,
+   "cats": 7,
+   "total": 2195
+  },
+  {
+   "sido": "충북",
+   "sigungu": "",
+   "dogs": 92730,
+   "cats": 697,
+   "total": 93427
+  },
+  {
+   "sido": "충청북도",
+   "sigungu": "괴산군",
+   "dogs": 2721,
+   "cats": 9,
+   "total": 2730
+  },
+  {
+   "sido": "충청북도",
+   "sigungu": "단양군",
+   "dogs": 1756,
+   "cats": 0,
+   "total": 1756
+  },
+  {
+   "sido": "충청북도",
+   "sigungu": "보은군",
+   "dogs": 1636,
+   "cats": 4,
+   "total": 1640
+  },
+  {
+   "sido": "충청북도",
+   "sigungu": "영동군",
+   "dogs": 1650,
+   "cats": 3,
+   "total": 1653
+  },
+  {
+   "sido": "충청북도",
+   "sigungu": "옥천군",
+   "dogs": 2958,
+   "cats": 9,
+   "total": 2967
+  },
+  {
+   "sido": "충청북도",
+   "sigungu": "음성군",
+   "dogs": 5630,
+   "cats": 17,
+   "total": 5647
+  },
+  {
+   "sido": "충청북도",
+   "sigungu": "제천시",
+   "dogs": 7551,
+   "cats": 14,
+   "total": 7565
+  },
+  {
+   "sido": "충청북도",
+   "sigungu": "증평군",
+   "dogs": 2181,
+   "cats": 11,
+   "total": 2192
+  },
+  {
+   "sido": "충청북도",
+   "sigungu": "진천군",
+   "dogs": 5630,
+   "cats": 15,
+   "total": 5645
+  },
+  {
+   "sido": "충청북도",
+   "sigungu": "청원군",
+   "dogs": 87,
+   "cats": 0,
+   "total": 87
+  },
+  {
+   "sido": "충청북도",
+   "sigungu": "청주시",
+   "dogs": 46216,
+   "cats": 596,
+   "total": 46812
+  },
+  {
+   "sido": "충청북도",
+   "sigungu": "충주시",
+   "dogs": 14714,
+   "cats": 19,
+   "total": 14733
+  },
+  {
+   "sido": "충남",
+   "sigungu": "",
+   "dogs": 117876,
+   "cats": 853,
+   "total": 118729
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "계룡시",
+   "dogs": 2408,
+   "cats": 3,
+   "total": 2411
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "공주시",
+   "dogs": 4941,
+   "cats": 84,
+   "total": 5025
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "금산군",
+   "dogs": 2083,
+   "cats": 4,
+   "total": 2087
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "논산시",
+   "dogs": 8044,
+   "cats": 14,
+   "total": 8058
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "당진군",
+   "dogs": 1,
+   "cats": 0,
+   "total": 1
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "당진시",
+   "dogs": 9763,
+   "cats": 31,
+   "total": 9794
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "보령시",
+   "dogs": 4471,
+   "cats": 60,
+   "total": 4531
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "부여군",
+   "dogs": 3024,
+   "cats": 3,
+   "total": 3027
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "서산시",
+   "dogs": 8604,
+   "cats": 21,
+   "total": 8625
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "서천군",
+   "dogs": 1336,
+   "cats": 4,
+   "total": 1340
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "아산시",
+   "dogs": 21104,
+   "cats": 204,
+   "total": 21308
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "예산군",
+   "dogs": 6324,
+   "cats": 30,
+   "total": 6354
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "천안시",
+   "dogs": 37356,
+   "cats": 378,
+   "total": 37734
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "청양군",
+   "dogs": 867,
+   "cats": 2,
+   "total": 869
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "태안군",
+   "dogs": 2718,
+   "cats": 5,
+   "total": 2723
+  },
+  {
+   "sido": "충청남도",
+   "sigungu": "홍성군",
+   "dogs": 4832,
+   "cats": 10,
+   "total": 4842
+  },
+  {
+   "sido": "전북",
+   "sigungu": "",
+   "dogs": 83412,
+   "cats": 421,
+   "total": 83833
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "고창군",
+   "dogs": 1818,
+   "cats": 4,
+   "total": 1822
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "군산시",
+   "dogs": 14293,
+   "cats": 31,
+   "total": 14324
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "김제시",
+   "dogs": 4171,
+   "cats": 10,
+   "total": 4181
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "남원시",
+   "dogs": 2938,
+   "cats": 39,
+   "total": 2977
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "무주군",
+   "dogs": 1033,
+   "cats": 1,
+   "total": 1034
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "부안군",
+   "dogs": 1413,
+   "cats": 1,
+   "total": 1414
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "순창군",
+   "dogs": 733,
+   "cats": 0,
+   "total": 733
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "완주군",
+   "dogs": 4588,
+   "cats": 11,
+   "total": 4599
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "익산시",
+   "dogs": 13486,
+   "cats": 40,
+   "total": 13526
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "임실군",
+   "dogs": 873,
+   "cats": 4,
+   "total": 877
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "장수군",
+   "dogs": 779,
+   "cats": 0,
+   "total": 779
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "전주시",
+   "dogs": 31168,
+   "cats": 252,
+   "total": 31420
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "정읍시",
+   "dogs": 4981,
+   "cats": 25,
+   "total": 5006
+  },
+  {
+   "sido": "전라북도",
+   "sigungu": "진안군",
+   "dogs": 1138,
+   "cats": 3,
+   "total": 1141
+  },
+  {
+   "sido": "전남",
+   "sigungu": "",
+   "dogs": 91365,
+   "cats": 116,
+   "total": 91481
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "강진군",
+   "dogs": 2107,
+   "cats": 0,
+   "total": 2107
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "고흥군",
+   "dogs": 2855,
+   "cats": 8,
+   "total": 2863
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "곡성군",
+   "dogs": 2491,
+   "cats": 0,
+   "total": 2491
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "광양시",
+   "dogs": 6567,
+   "cats": 3,
+   "total": 6570
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "구례군",
+   "dogs": 1772,
+   "cats": 6,
+   "total": 1778
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "나주시",
+   "dogs": 4755,
+   "cats": 41,
+   "total": 4796
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "담양군",
+   "dogs": 4976,
+   "cats": 1,
+   "total": 4977
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "목포시",
+   "dogs": 10679,
+   "cats": 11,
+   "total": 10690
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "무안군",
+   "dogs": 2894,
+   "cats": 2,
+   "total": 2896
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "보성군",
+   "dogs": 2648,
+   "cats": 3,
+   "total": 2651
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "순천시",
+   "dogs": 15047,
+   "cats": 4,
+   "total": 15051
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "신안군",
+   "dogs": 609,
+   "cats": 0,
+   "total": 609
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "여수시",
+   "dogs": 11702,
+   "cats": 9,
+   "total": 11711
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "영광군",
+   "dogs": 2018,
+   "cats": 1,
+   "total": 2019
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "영암군",
+   "dogs": 2347,
+   "cats": 1,
+   "total": 2348
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "완도군",
+   "dogs": 1253,
+   "cats": 3,
+   "total": 1256
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "장성군",
+   "dogs": 1801,
+   "cats": 6,
+   "total": 1807
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "장흥군",
+   "dogs": 2673,
+   "cats": 6,
+   "total": 2679
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "진도군",
+   "dogs": 2213,
+   "cats": 1,
+   "total": 2214
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "함평군",
+   "dogs": 2364,
+   "cats": 3,
+   "total": 2367
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "해남군",
+   "dogs": 4869,
+   "cats": 2,
+   "total": 4871
+  },
+  {
+   "sido": "전라남도",
+   "sigungu": "화순군",
+   "dogs": 2725,
+   "cats": 5,
+   "total": 2730
+  },
+  {
+   "sido": "경북",
+   "sigungu": "",
+   "dogs": 121215,
+   "cats": 861,
+   "total": 122076
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "경산시",
+   "dogs": 13169,
+   "cats": 53,
+   "total": 13222
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "경주시",
+   "dogs": 11001,
+   "cats": 375,
+   "total": 11376
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "고령군",
+   "dogs": 1124,
+   "cats": 3,
+   "total": 1127
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "구미시",
+   "dogs": 22771,
+   "cats": 39,
+   "total": 22810
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "군위군",
+   "dogs": 458,
+   "cats": 2,
+   "total": 460
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "김천시",
+   "dogs": 5699,
+   "cats": 13,
+   "total": 5712
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "문경시",
+   "dogs": 4801,
+   "cats": 23,
+   "total": 4824
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "봉화군",
+   "dogs": 604,
+   "cats": 0,
+   "total": 604
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "상주시",
+   "dogs": 3859,
+   "cats": 3,
+   "total": 3862
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "성주군",
+   "dogs": 1674,
+   "cats": 11,
+   "total": 1685
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "안동시",
+   "dogs": 7084,
+   "cats": 3,
+   "total": 7087
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "영덕군",
+   "dogs": 1080,
+   "cats": 1,
+   "total": 1081
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "영양군",
+   "dogs": 585,
+   "cats": 0,
+   "total": 585
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "영주시",
+   "dogs": 3883,
+   "cats": 5,
+   "total": 3888
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "영천시",
+   "dogs": 3830,
+   "cats": 9,
+   "total": 3839
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "예천군",
+   "dogs": 1904,
+   "cats": 0,
+   "total": 1904
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "울릉군",
+   "dogs": 157,
+   "cats": 0,
+   "total": 157
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "울진군",
+   "dogs": 2560,
+   "cats": 2,
+   "total": 2562
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "의성군",
+   "dogs": 1270,
+   "cats": 3,
+   "total": 1273
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "청도군",
+   "dogs": 1560,
+   "cats": 6,
+   "total": 1566
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "청송군",
+   "dogs": 716,
+   "cats": 2,
+   "total": 718
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "칠곡군",
+   "dogs": 7235,
+   "cats": 41,
+   "total": 7276
+  },
+  {
+   "sido": "경상북도",
+   "sigungu": "포항시",
+   "dogs": 24191,
+   "cats": 267,
+   "total": 24458
+  },
+  {
+   "sido": "경남",
+   "sigungu": "",
+   "dogs": 168121,
+   "cats": 855,
+   "total": 168976
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "거제시",
+   "dogs": 13524,
+   "cats": 61,
+   "total": 13585
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "거창군",
+   "dogs": 2717,
+   "cats": 14,
+   "total": 2731
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "고성군",
+   "dogs": 3693,
+   "cats": 5,
+   "total": 3698
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "김해시",
+   "dogs": 29279,
+   "cats": 162,
+   "total": 29441
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "남해군",
+   "dogs": 1450,
+   "cats": 3,
+   "total": 1453
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "밀양시",
+   "dogs": 5814,
+   "cats": 25,
+   "total": 5839
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "사천시",
+   "dogs": 5434,
+   "cats": 22,
+   "total": 5456
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "산청군",
+   "dogs": 1052,
+   "cats": 0,
+   "total": 1052
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "양산시",
+   "dogs": 18369,
+   "cats": 76,
+   "total": 18445
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "의령군",
+   "dogs": 969,
+   "cats": 2,
+   "total": 971
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "진주시",
+   "dogs": 16493,
+   "cats": 119,
+   "total": 16612
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "창녕군",
+   "dogs": 2645,
+   "cats": 7,
+   "total": 2652
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "창원 마산합포회원구",
+   "dogs": 17119,
+   "cats": 108,
+   "total": 17227
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "창원 의창성산구",
+   "dogs": 23204,
+   "cats": 141,
+   "total": 23345
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "창원 진해구",
+   "dogs": 10939,
+   "cats": 30,
+   "total": 10969
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "통영시",
+   "dogs": 7769,
+   "cats": 48,
+   "total": 7817
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "하동군",
+   "dogs": 1706,
+   "cats": 8,
+   "total": 1714
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "함안군",
+   "dogs": 2704,
+   "cats": 20,
+   "total": 2724
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "함양군",
+   "dogs": 1537,
+   "cats": 3,
+   "total": 1540
+  },
+  {
+   "sido": "경상남도",
+   "sigungu": "합천군",
+   "dogs": 1704,
+   "cats": 1,
+   "total": 1705
+  },
+  {
+   "sido": "제주",
+   "sigungu": "",
+   "dogs": 52807,
+   "cats": 2965,
+   "total": 55772
+  },
+  {
+   "sido": "제주특별자치도",
+   "sigungu": "서귀포시",
+   "dogs": 13367,
+   "cats": 466,
+   "total": 13833
+  },
+  {
+   "sido": "제주특별자치도",
+   "sigungu": "제주시",
+   "dogs": 39440,
+   "cats": 2499,
+   "total": 41939
+  }
+ ]
+}

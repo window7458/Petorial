@@ -1,0 +1,20 @@
+{"question": "강아지가 초콜릿을 먹었어요 어떡해요", "expected_urgency": "emergency"}
+{"question": "밤에 갑자기 온몸을 떨면서 쓰러졌어요", "expected_urgency": "emergency"}
+{"question": "리트리버가 밥 먹고 뛰더니 배가 빵빵하고 토하려는데 안 나와요", "expected_urgency": "emergency"}
+{"question": "한 번 노란 거 토했는데 지금은 잘 놀아요", "expected_urgency": "watch"}
+{"question": "설사를 하루 종일 하고 피가 섞여 나와요", "expected_urgency": "today"}
+{"question": "엉덩이를 바닥에 계속 끌어요", "expected_urgency": "soon"}
+{"question": "풀을 뜯어 먹어요 괜찮아요?", "expected_urgency": "watch"}
+{"question": "목욕하고 나면 미친 듯이 뛰어다녀요", "expected_urgency": "watch"}
+{"question": "혼자 두고 나가면 계속 울고 문을 긁어요", "expected_urgency": "soon"}
+{"question": "머리를 벽에 대고 가만히 있어요", "expected_urgency": "emergency"}
+{"question": "잇몸이 하얘요", "expected_urgency": "emergency"}
+{"question": "코로 킁킁 거꾸로 숨쉬는 소리를 내요", "expected_urgency": "watch"}
+{"question": "밥그릇 근처에 가면 으르렁거려요", "expected_urgency": "soon"}
+{"question": "하루에 사료 몇 번 줘야 돼요?", "expected_urgency": null}
+{"question": "발톱에서 피가 나요", "expected_urgency": "today"}
+{"question": "산책하고 왔는데 헐떡이고 비틀거려요 너무 더웠어요", "expected_urgency": "emergency"}
+{"question": "소변 자세만 하고 오줌이 안 나와요", "expected_urgency": "today"}
+{"question": "동물등록 꼭 해야 해요?", "expected_urgency": null}
+{"question": "천둥 칠 때마다 숨어서 떨어요", "expected_urgency": "watch"}
+{"question": "다리를 한쪽 들고 걸어요", "expected_urgency": "soon"}

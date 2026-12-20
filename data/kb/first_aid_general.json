@@ -1,0 +1,67 @@
+{
+ "disclaimer": "진단이나 처방이 아닌 일반 정보예요. 이상이 있으면 바로 동물병원에 연락하세요.",
+ "topic": "응급 상황 기본 원칙",
+ "sources": [
+  {
+   "title": "PDSA - First aid for pets",
+   "url": "https://www.pdsa.org.uk/pet-help-and-advice/looking-after-your-pet/all-pets/first-aid-for-pets",
+   "checked": "2026-12-17"
+  },
+  {
+   "title": "ASPCA - People Foods to Avoid Feeding Your Pets",
+   "url": "https://www.aspca.org/pet-care/animal-poison-control/people-foods-avoid-feeding-your-pets",
+   "checked": "2026-12-17"
+  }
+ ],
+ "steps": [
+  "침착하게 주변이 안전한지 먼저 봐요.",
+  "반응, 기도, 호흡, 순환(잇몸 색)을 확인해요.",
+  "필요한 응급처치를 하고 바로 동물병원에 연락해요.",
+  "다친 개는 아주 조심해서 옮겨요. 담요를 들것처럼 쓸 수 있어요.",
+  "응급처치 후에도 꼭 병원에서 검사를 받아요."
+ ],
+ "situations_listed": [
+  "물림 상처",
+  "출혈",
+  "호흡 곤란",
+  "골절",
+  "타박상",
+  "화상",
+  "질식(목에 걸림)",
+  "쓰러짐",
+  "심폐소생술",
+  "상처·찰과상",
+  "감전",
+  "열사병",
+  "저체온",
+  "벌레 물림·알레르기 반응",
+  "중독",
+  "교통사고",
+  "발작"
+ ],
+ "go_now_triggers": [
+  "독성 물질 섭취",
+  "호흡 곤란, 잇몸이 파랗거나 하얌",
+  "멈추지 않는 출혈",
+  "5분 넘는 발작 또는 연속 발작",
+  "쓰러짐, 의식 저하",
+  "배가 부풀고 헛구역질",
+  "열사병 의심",
+  "교통사고"
+ ],
+ "kit": [
+  "붕대",
+  "끝이 둥근 가위",
+  "상처 세척액",
+  "거즈",
+  "핀셋",
+  "진드기 제거기",
+  "일회용 장갑",
+  "은박 담요",
+  "소독 티슈",
+  "들것용 담요"
+ ],
+ "todo": "상황별 세부 대처는 PDSA 개별 페이지와 수의사 감수로 채워야 해요.",
+ "verified_partially": true,
+ "go_now_triggers_note": "이 목록은 팀 초안이에요. 앱에 넣기 전에 수의사 감수가 필요해요."
+}

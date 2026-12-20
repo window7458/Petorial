@@ -1,0 +1,430 @@
+{
+ "disclaimer": "진단이나 처방이 아닌 일반 정보예요. 이상이 있으면 바로 동물병원에 연락하세요.",
+ "topic": "강아지에게 위험한 식물과 안전한 식물",
+ "sources": [
+  {
+   "title": "ASPCA - Toxic and Non-Toxic Plants (개별 식물 페이지)",
+   "url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants",
+   "checked": "2026-12-19"
+  },
+  {
+   "title": "ASPCA - These Houseplants Can Cause Trouble for Your Pets (2025-10-13)",
+   "url": "https://www.aspca.org/news/these-houseplants-can-cause-trouble-your-pets",
+   "checked": "2026-12-19"
+  }
+ ],
+ "note": "ASPCA 개별 페이지나 ASPCA 기사에서 확인한 것만 넣었어요. 문장은 우리 말로 다시 썼어요. 옥살산칼슘 식물은 대부분 입 자극 정도로 끝나지만, 소철·진달래·칼랑코에는 심각할 수 있어요. 백합은 고양이에게 위험하고 개에게는 독성 없음으로 분류돼요.",
+ "risk_levels": {
+  "high": "생명이 위험할 수 있음, 먹었으면 바로 병원",
+  "medium": "구토·설사 등 전신 증상, 병원 상담",
+  "low": "주로 입 자극, 증상 보고 병원 상담"
+ },
+ "items": [
+  {
+   "name": "소철",
+   "en": "Sago palm (Cycas revoluta)",
+   "toxin": "사이카신",
+   "symptoms": [
+    "구토",
+    "검은 변",
+    "황달",
+    "갈증",
+    "출혈성 장염",
+    "멍",
+    "응고 장애",
+    "간 손상"
+   ],
+   "risk": "high",
+   "url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/sago-palm",
+   "toxic_to_dogs": true,
+   "aka": [
+    "사고야자"
+   ]
+  },
+  {
+   "name": "진달래·철쭉",
+   "en": "Azalea / Rhododendron",
+   "toxin": "그라야노톡신",
+   "symptoms": [
+    "구토",
+    "설사",
+    "힘 빠짐",
+    "심부전"
+   ],
+   "risk": "high",
+   "url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/azalea",
+   "toxic_to_dogs": true
+  },
+  {
+   "name": "튤립",
+   "en": "Tulip",
+   "toxin": "튤리팔린 A·B",
+   "symptoms": [
+    "구토",
+    "기운 없음",
+    "설사",
+    "침 흘림"
+   ],
+   "risk": "medium",
+   "note": "구근에 가장 많아요.",
+   "url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/tulip",
+   "toxic_to_dogs": true
+  },
+  {
+   "name": "수선화",
+   "en": "Daffodil / Narcissus",
+   "toxin": "리코린 등 알칼로이드",
+   "symptoms": [
+    "구토",
+    "침 흘림",
+    "설사",
+    "많이 먹으면 경련·저혈압·떨림·부정맥"
+   ],
+   "risk": "medium",
+   "note": "구근이 가장 위험해요.",
+   "toxic_to_dogs": true
+  },
+  {
+   "name": "몬스테라",
+   "en": "Swiss cheese plant (Monstera deliciosa)",
+   "toxic_to_dogs": true,
+   "toxin": "불용성 옥살산칼슘",
+   "symptoms": [
+    "입·혀·입술 따가움",
+    "침 흘림",
+    "구토",
+    "삼키기 힘듦"
+   ],
+   "risk": "low",
+   "url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/swiss-cheese-plant"
+  },
+  {
+   "name": "스킨답서스(포토스)",
+   "en": "Golden pothos / Devil's ivy (Epipremnum aureum)",
+   "toxic_to_dogs": true,
+   "toxin": "불용성 옥살산칼슘",
+   "symptoms": [
+    "입 자극·부기",
+    "침 흘림",
+    "구토",
+    "삼키기 힘듦"
+   ],
+   "risk": "low",
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/devils-ivy",
+   "aka": [
+    "스킨답서스",
+    "포토스"
+   ]
+  },
+  {
+   "name": "디펜바키아",
+   "en": "Dieffenbachia / Dumbcane",
+   "toxic_to_dogs": true,
+   "toxin": "불용성 옥살산칼슘, 단백질 분해 효소",
+   "symptoms": [
+    "입·혀·입술 따가움",
+    "침 흘림",
+    "구토",
+    "삼키기 힘듦"
+   ],
+   "risk": "low",
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/dieffenbachia"
+  },
+  {
+   "name": "필로덴드론",
+   "en": "Heartleaf philodendron (Philodendron hederaceum)",
+   "toxic_to_dogs": true,
+   "toxin": "불용성 옥살산칼슘",
+   "symptoms": [
+    "입 통증·부기",
+    "침 흘림",
+    "구토",
+    "삼키기 힘듦"
+   ],
+   "risk": "low",
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/heartleaf-philodendron"
+  },
+  {
+   "name": "칼라",
+   "en": "Calla lily (Zantedeschia aethiopica)",
+   "toxic_to_dogs": true,
+   "toxin": "불용성 옥살산칼슘",
+   "symptoms": [
+    "입 자극",
+    "침 흘림",
+    "구토",
+    "삼키기 힘듦"
+   ],
+   "risk": "low",
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calla-lily"
+  },
+  {
+   "name": "드라세나(행운목 등)",
+   "en": "Dracaena / Corn plant",
+   "toxic_to_dogs": true,
+   "toxin": "사포닌",
+   "symptoms": [
+    "구토(피가 섞일 수 있음)",
+    "기운 없음",
+    "식욕 없음",
+    "침 흘림"
+   ],
+   "risk": "medium",
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/dracaena",
+   "aka": [
+    "행운목",
+    "개운죽 아님"
+   ]
+  },
+  {
+   "name": "아이비",
+   "en": "English ivy (Hedera helix)",
+   "toxic_to_dogs": true,
+   "toxin": "트리테르페노이드 사포닌",
+   "symptoms": [
+    "구토",
+    "복통",
+    "침 흘림",
+    "설사"
+   ],
+   "risk": "medium",
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/english-ivy",
+   "aka": [
+    "헤데라"
+   ]
+  },
+  {
+   "name": "칼랑코에",
+   "en": "Kalanchoe",
+   "toxic_to_dogs": true,
+   "toxin": "부파디에놀라이드",
+   "symptoms": [
+    "구토",
+    "설사",
+    "드물게 부정맥"
+   ],
+   "risk": "medium",
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/kalanchoe"
+  },
+  {
+   "name": "염좌(크라슐라)",
+   "en": "Jade plant (Crassula argentea)",
+   "toxic_to_dogs": true,
+   "toxin": "알려지지 않음",
+   "symptoms": [
+    "구토",
+    "기운 없음",
+    "비틀거림"
+   ],
+   "risk": "medium",
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/jade-plant",
+   "aka": [
+    "염좌",
+    "돈나무 아님"
+   ]
+  },
+  {
+   "name": "국화",
+   "en": "Chrysanthemum / Daisy / Mum",
+   "toxic_to_dogs": true,
+   "toxin": "세스퀴테르펜 락톤, 피레트린 등",
+   "symptoms": [
+    "구토",
+    "설사",
+    "침 흘림",
+    "비틀거림",
+    "피부염"
+   ],
+   "risk": "medium",
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/daisy"
+  },
+  {
+   "name": "카네이션",
+   "en": "Carnation (Dianthus caryophyllus)",
+   "toxic_to_dogs": true,
+   "toxin": "알려지지 않은 자극 물질",
+   "symptoms": [
+    "가벼운 위장 증상",
+    "가벼운 피부염"
+   ],
+   "risk": "low",
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/carnation"
+  },
+  {
+   "name": "알로에",
+   "en": "Aloe vera",
+   "toxic_to_dogs": true,
+   "toxin": "사포닌, 안트라퀴논",
+   "symptoms": [
+    "구토",
+    "기운 없음",
+    "설사"
+   ],
+   "risk": "medium",
+   "url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/aloe",
+   "note": "ASPCA는 속의 젤은 먹어도 되는 것으로 보지만, 잎 껍질 쪽이 문제예요."
+  },
+  {
+   "name": "스파티필룸",
+   "en": "Peace lily (Spathiphyllum)",
+   "aka": [
+    "스파티필룸"
+   ],
+   "toxic_to_dogs": true,
+   "toxin": "불용성 옥살산칼슘",
+   "symptoms": [
+    "입 자극",
+    "침 흘림",
+    "헛구역질",
+    "구토",
+    "설사",
+    "고개 흔들기",
+    "입을 앞발로 긁음"
+   ],
+   "risk": "low",
+   "url": "https://www.aspca.org/news/these-houseplants-can-cause-trouble-your-pets",
+   "note": "ASPCA 2025-10-13 기사에서 옥살산칼슘 식물로 분류. 많이 먹으면 드물게 목이 붓고 숨쉬기 힘들 수 있어요."
+  },
+  {
+   "name": "금전수",
+   "en": "ZZ plant (Zamioculcas)",
+   "aka": [
+    "ZZ플랜트"
+   ],
+   "toxic_to_dogs": true,
+   "toxin": "불용성 옥살산칼슘",
+   "symptoms": [
+    "입 자극",
+    "침 흘림",
+    "헛구역질",
+    "구토",
+    "설사",
+    "고개 흔들기",
+    "입을 앞발로 긁음"
+   ],
+   "risk": "low",
+   "url": "https://www.aspca.org/news/these-houseplants-can-cause-trouble-your-pets",
+   "note": "ASPCA 2025-10-13 기사에서 옥살산칼슘 식물로 분류. 많이 먹으면 드물게 목이 붓고 숨쉬기 힘들 수 있어요."
+  },
+  {
+   "name": "아글라오네마",
+   "en": "Chinese evergreen (Aglaonema)",
+   "aka": [],
+   "toxic_to_dogs": true,
+   "toxin": "불용성 옥살산칼슘",
+   "symptoms": [
+    "입 자극",
+    "침 흘림",
+    "헛구역질",
+    "구토",
+    "설사",
+    "고개 흔들기",
+    "입을 앞발로 긁음"
+   ],
+   "risk": "low",
+   "url": "https://www.aspca.org/news/these-houseplants-can-cause-trouble-your-pets",
+   "note": "ASPCA 2025-10-13 기사에서 옥살산칼슘 식물로 분류. 많이 먹으면 드물게 목이 붓고 숨쉬기 힘들 수 있어요."
+  },
+  {
+   "name": "알로카시아·콜로카시아·칼라디움",
+   "en": "Elephant ear",
+   "aka": [
+    "알로카시아"
+   ],
+   "toxic_to_dogs": true,
+   "toxin": "불용성 옥살산칼슘",
+   "symptoms": [
+    "입 자극",
+    "침 흘림",
+    "헛구역질",
+    "구토",
+    "설사",
+    "고개 흔들기",
+    "입을 앞발로 긁음"
+   ],
+   "risk": "low",
+   "url": "https://www.aspca.org/news/these-houseplants-can-cause-trouble-your-pets",
+   "note": "ASPCA 2025-10-13 기사에서 옥살산칼슘 식물로 분류. 많이 먹으면 드물게 목이 붓고 숨쉬기 힘들 수 있어요."
+  },
+  {
+   "name": "안스리움",
+   "en": "Flamingo plant (Anthurium)",
+   "aka": [
+    "안시리움"
+   ],
+   "toxic_to_dogs": true,
+   "toxin": "불용성 옥살산칼슘",
+   "symptoms": [
+    "입 자극",
+    "침 흘림",
+    "헛구역질",
+    "구토",
+    "설사",
+    "고개 흔들기",
+    "입을 앞발로 긁음"
+   ],
+   "risk": "low",
+   "url": "https://www.aspca.org/news/these-houseplants-can-cause-trouble-your-pets",
+   "note": "ASPCA 2025-10-13 기사에서 옥살산칼슘 식물로 분류. 많이 먹으면 드물게 목이 붓고 숨쉬기 힘들 수 있어요."
+  }
+ ],
+ "safe_for_dogs": [
+  {
+   "name": "아레카야자",
+   "en": "Areca palm (Dypsis lutescens)",
+   "toxic_to_dogs": false,
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/areca-palm"
+  },
+  {
+   "name": "테이블야자",
+   "en": "Parlor palm (Chamaedorea elegans)",
+   "toxic_to_dogs": false,
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/parlor-palm"
+  },
+  {
+   "name": "보스턴고사리",
+   "en": "Boston fern",
+   "toxic_to_dogs": false,
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/boston-fern"
+  },
+  {
+   "name": "바질",
+   "en": "Basil (Ocimum basilicum)",
+   "toxic_to_dogs": false,
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/basil"
+  },
+  {
+   "name": "칼라데아",
+   "en": "Calathea",
+   "toxic_to_dogs": false,
+   "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea"
+  }
+ ],
+ "unchecked": [
+  "산세베리아(스투키)",
+  "스파이더플랜트",
+  "쉐플레라(홍콩야자)",
+  "포인세티아",
+  "호접란",
+  "페페로미아",
+  "은방울꽃",
+  "라벤더",
+  "민트",
+  "파키라(머니트리)",
+  "장미",
+  "로즈마리",
+  "호야",
+  "수국",
+  "시클라멘",
+  "게발선인장",
+  "고무나무",
+  "벤자민고무나무",
+  "아마릴리스",
+  "디기탈리스",
+  "회양목",
+  "베고니아",
+  "콜키쿰",
+  "피마자"
+ ],
+ "unchecked_note": "아직 ASPCA 개별 페이지로 확인하지 못했어요. 앱에서는 '확인 중'으로 표시하고 독성 여부를 단정하지 않아요."
+}
