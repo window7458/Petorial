@@ -348,33 +348,6 @@ final List<SimEvent> homeEvents = [
 /// 산책 중 이벤트
 final List<SimEvent> walkEvents = [
   SimEvent(
-    id: 'walk_poop',
-    emoji: '💩',
-    title: '산책 중에 응가를 했어요',
-    body: '길가 잔디에서 볼일을 봤어요.',
-    walk: true,
-    cooldownHours: 0,
-    weight: 3,
-    prop: 'poop',
-    lesson: '반려견 배설물은 보호자가 바로 수거해야 해요(동물보호법상 수거 의무). 배변 봉투는 항상 챙기세요.',
-    choices: [
-      EventChoice(
-        label: '배변 봉투로 바로 치운다',
-        correct: true,
-        cost: 100,
-        costCategory: ExpenseCategory.hygiene,
-        costTitle: '배변 봉투',
-        delta: {Stat.bladder: -50},
-        result: '깔끔하게 치웠어요. 매너 있는 보호자!',
-      ),
-      EventChoice(
-        label: '아무도 안 봤으니 그냥 간다',
-        delta: {Stat.bladder: -50},
-        result: '다른 사람이 밟을 수 있고 과태료 대상이에요.',
-      ),
-    ],
-  ),
-  SimEvent(
     id: 'walk_dog',
     emoji: '🐕',
     title: '다른 강아지를 만났어요',

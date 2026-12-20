@@ -113,6 +113,15 @@ void showSimMenu(BuildContext context, SimController c) {
                   },
                 ),
                 ListTile(
+                  leading: const Icon(Icons.savings_rounded),
+                  title: const Text('용돈 받기 (+₩2,000,000)'),
+                  subtitle: const Text('테스트·발표용 · 예산에 더해져요'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    c.addTestMoney();
+                  },
+                ),
+                ListTile(
                   leading: const Icon(
                     Icons.restart_alt_rounded,
                     color: Colors.redAccent,

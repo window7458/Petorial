@@ -36,7 +36,8 @@ class Readiness {
     final carePenalty = min(0.3, s.accidents * 0.05);
     final events = s.eventsTotal == 0 ? 0.0 : s.eventsCorrect / s.eventsTotal;
     final days = max(1.0, s.elapsedDays);
-    final walk = min(1.0, s.walks / (days * 1.5));
+    final walk =
+        min(1.0, s.walks / (days * 1.5)) * 0.7 + s.pottyTraining / 100 * 0.3;
     final bond = s.stats[Stat.bond] / 100;
     final exp = min(1.0, s.elapsedDays / 7);
     final money = s.wallet < 0 ? 0.2 : max(0.0, 1 - s.overfeeds * 0.08);
@@ -60,10 +61,14 @@ class Readiness {
       ),
       ReadinessPart(
         '🦮',
-        '산책 습관',
+        '산책·배변 습관',
         walk,
         15,
-        walk < 0.7 ? '하루 1~2번 산책은 배변과 스트레스 해소에 꼭 필요해요.' : '산책을 잘 챙기고 있어요.',
+        s.pottyTraining < 50
+            ? '산책 중 킁킁대면 멈춰 기다리고, 볼일을 마치면 바로 칭찬해 실외배변을 가르쳐 보세요.'
+            : walk < 0.7
+            ? '하루 1~2번 산책은 배변과 스트레스 해소에 꼭 필요해요.'
+            : '산책과 실외배변 습관이 잘 잡혀 있어요.',
       ),
       ReadinessPart(
         '💗',

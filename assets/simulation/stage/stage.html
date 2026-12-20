@@ -7,12 +7,14 @@
 <!--
   Petorial 3D 스테이지 (A영역: 입양 전 시뮬레이션)
   - three.js 로 장면(집·마당·산책로·욕실)과 아기 강아지(견종 9종, 털 셸 셰이더)를 코드로 그림
-  - 미니게임: 간식 던지기 / 마당 공놀이 / 리드줄 산책 훈련 / 욕조 목욕 / 방석에서 잠자기
+  - 미니게임: 간식 던지기 / 마당 공놀이 / 리드줄 산책 훈련·실외배변 연습 / 욕조 목욕 / 애견 미용(빗질·클리퍼·가위) / 방석에서 잠자기
   - Flutter 웹: iframe + postMessage({petoryCall:[method, ...args]})
   - Flutter 모바일: WebView runJavaScript("petory.method(...)"), 이벤트는 PetoryBridge 채널
   - 보내는 이벤트: ready, animFinished{name}, tapDog{x,y}, tapGround{x,y},
       treatThrown, treatEaten, fetchThrown, fetchReturned{count},
-      pull, pullResult{ok}, bathStep{step,progress}, bathDone
+      pull, pullResult{ok}, bathStep{step,progress}, bathDone,
+      groomStep{step,progress}, groomWiggle{on}, groomNick, groomDone{nicks},
+      pottyPicked, pottyRinsed, cleanMiss, binsNear, binTap{kind}, binMissed
 -->
 <script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
 <style>
@@ -39,6 +41,8 @@
 <div class="prop small" id="prop-pee">💧</div>
 <div class="prop small float" id="prop-zzz">💤</div>
 <div class="prop small" id="prop-slipper">🩴</div>
+<div class="prop small" id="prop-spot">💩</div>
+<div class="prop small" id="prop-bag">🛍️</div>
 <div id="cursor"></div>
 <div id="loading">강아지를 데려오는 중…</div>
 
@@ -170,6 +174,8 @@ const tileTex = (base, line, rep) => canvasTex(128, 128, (g, w, h) => {
 }, rep, rep);
 const bathWallTex = tileTex('#dff1ee', '#c3dcd8', 32);
 const bathFloorTex = tileTex('#e9e4da', '#cfc7b9', 26);
+const salonWallTex = tileTex('#fbe9ee', '#f1d3db', 22);
+const salonFloorTex = tileTex('#f4efe7', '#ddd3c5', 14);
 const skyTex = canvasTex(4, 256, (g, w, h) => {
   const gr = g.createLinearGradient(0, 0, 0, h);
   gr.addColorStop(0, '#7ec3f2'); gr.addColorStop(0.55, '#bfe3f7'); gr.addColorStop(1, '#eaf6ea');
@@ -370,6 +376,43 @@ const scenes = {};
 }
 // ---- 산책로 ----
 const walkTrees = [];
+// 길가 쓰레기 버리는 곳: 배변봉투 수거함 / 재활용 분리수거함 / 남의 화단
+const signTex = (bg, fg, l1, l2) => {
+  const t = canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 44px sans-serif'; g.fillText(l1, w / 2, h * 0.36);
+    g.font = 'bold 30px sans-serif'; g.fillText(l2, w / 2, h * 0.76);
+  });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+};
+const binStation = new THREE.Group();
+const binParts = [];
+function makeBin(kind, color, lid, sign, x) {
+  const b = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.34, 0.18), mat(color, 0.6)); body.position.y = 0.17; b.add(body);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.2), mat(lid, 0.5)); top.position.y = 0.36; b.add(top);
+  const slot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.012, 0.03), mat(0x222222, 0.8)); slot.position.set(0, 0.382, 0.04); b.add(slot);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.09), new THREE.MeshBasicMaterial({ map: sign })); sg.position.set(0, 0.22, 0.091); b.add(sg);
+  b.position.set(x, 0, 0); b.rotation.y = -0.35;
+  b.traverse(c => { if (c.isMesh) { c.userData.kind = kind; binParts.push(c); c.castShadow = true; } });
+  binStation.add(b);
+}
+makeBin('pet', 0x3fa66b, 0x2c7a4e, signTex('#ffffff', '#2c7a4e', '🐾 반려견', '배변봉투'), 0.5);
+makeBin('recycle', 0x3d7fd1, 0x2a5ea0, signTex('#ffffff', '#2a5ea0', '♻️ 재활용', '분리수거'), 0.8);
+{
+  // 남의 화단 (꽃이 심긴 화분 상자)
+  const f = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.22), mat(0xa9784f, 0.8)); box.position.y = 0.07; f.add(box);
+  for (let i = 0; i < 7; i++) {
+    const bush = new THREE.Mesh(new THREE.SphereGeometry(rand(0.05, 0.07), 12, 10), mat(0x4e9a46, 0.9)); bush.position.set(-0.17 + i * 0.057, 0.17, rand(-0.04, 0.04)); f.add(bush);
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), mat([0xff7aa8, 0xffd34d, 0xffffff][i % 3], 0.6)); fl.position.set(-0.17 + i * 0.057, 0.23, rand(0, 0.05)); f.add(fl);
+  }
+  f.position.set(-0.62, 0, 0.2);
+  f.traverse(c => { if (c.isMesh) { c.userData.kind = 'flower'; binParts.push(c); c.castShadow = true; } });
+  binStation.add(f);
+}
+binStation.visible = false;
 {
   const g = new THREE.Group();
   const grass = plane(80, 80, mat(0xffffff, 1, { map: grassTex })); grass.rotation.x = -Math.PI / 2; g.add(grass);
@@ -379,6 +422,7 @@ const walkTrees = [];
     t.position.set((i % 2 ? 1 : -1) * rand(1.4, 2.6), 0, -i * 2.2 + 2);
     walkTrees.push(t); g.add(t);
   }
+  g.add(binStation);
   scenes.walk = { group: g, bg: skyTex, fog: new THREE.Fog(0xdff0ea, 6, 24) };
 }
 // ---- 욕실 ----
@@ -415,6 +459,42 @@ let water;
   const mat2 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.012, 0.5), mat(0xffc9d6, 1));
   mat2.position.set(0, 0.006, BATH_MAT_Z); mat2.receiveShadow = true; g.add(mat2);
   scenes.bath = { group: g, bg: new THREE.Color(0xdff1ee) };
+}
+// ---- 애견 미용실: 미용 테이블 위에 세워 두고 직접 다듬기 ----
+const SALON_FLOOR = -0.62;
+{
+  const g = new THREE.Group();
+  const floor = plane(8, 8, mat(0xffffff, 0.8, { map: salonFloorTex })); floor.rotation.x = -Math.PI / 2; floor.position.y = SALON_FLOOR; g.add(floor);
+  const wall = plane(8, 4, mat(0xffffff, 0.9, { map: salonWallTex })); wall.position.set(0, SALON_FLOOR + 2, -0.9); g.add(wall);
+  const metal = mat(0xc9d1d8, 0.25, { metalness: 0.7 });
+  // 미용 테이블 (상판 + 미끄럼 방지 매트 + 기둥)
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 0.52), mat(0xe9eef2, 0.4)); top.position.y = -0.026; g.add(top);
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.008, 0.46), mat(0x6fb8ae, 0.95)); pad.position.y = -0.003; g.add(pad);
+  const legH = -SALON_FLOOR - 0.05;
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, legH, 16), metal); leg.position.y = -0.05 - legH / 2; g.add(leg);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.03, 32), metal); foot.position.y = SALON_FLOOR + 0.015; g.add(foot);
+  // 미용 고정 암
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.6, 12), metal); pole.position.set(-0.36, 0.3, -0.22); g.add(pole);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.26, 12), metal); arm.rotation.z = Math.PI / 2; arm.position.set(-0.23, 0.6, -0.22); g.add(arm);
+  // 거울
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.52, 0.02), mat(0xf3c9a8, 0.6)); frame.position.set(0.2, 0.62, -0.885); g.add(frame);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.46), new THREE.MeshStandardMaterial({ color: 0xd9eef8, roughness: 0.15, metalness: 0, emissive: 0x9fc6dc, emissiveIntensity: 0.25 }));
+  glass.position.set(0.2, 0.62, -0.872); g.add(glass);
+  // 거울 반짝임
+  for (const [x, w] of [[0.05, 0.05], [0.14, 0.025]]) {
+    const hl = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.5), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
+    hl.position.set(x, 0.62, -0.87); hl.rotation.z = -0.6; hl.scale.y = 0.8; g.add(hl);
+  }
+  // 선반 위 샴푸·빗
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.12), mat(0xd9b48c, 0.7)); shelf.position.set(-0.5, 0.34, -0.83); g.add(shelf);
+  [[0xff9fb7, -0.66], [0x8fd3c7, -0.57], [0xffd36b, -0.48]].forEach(([c, x]) => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.1, 16), mat(c, 0.35)); b.position.set(x, 0.4, -0.82); g.add(b);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.025, 12), mat(0xffffff, 0.4)); cap.position.set(x, 0.462, -0.82); g.add(cap);
+  });
+  const comb = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.012, 0.03), mat(0x8a6bd1, 0.5)); comb.position.set(-0.33, 0.356, -0.82); g.add(comb);
+  shadowed(g);
+  floor.castShadow = false; wall.castShadow = false;
+  scenes.salon = { group: g, bg: new THREE.Color(0xf7e8ec) };
 }
 for (const k in scenes) { scenes[k].group.visible = false; scene.add(scenes[k].group); }
 
@@ -536,6 +616,7 @@ function blob(part, pieces, maskFn) {
   dogMats.push(m);
   const mesh = new THREE.Mesh(geo, m);
   mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.userData.part = part;
   pickables.push(mesh);
   addFur(mesh);
   return mesh;
@@ -759,6 +840,15 @@ const ANIMS = {
       const k = (t / 0.375) % 1; p.pitch = 0.1; p.hp = -0.25 - Math.sin(k * Math.PI) * 0.12; p.mouth = Math.sin(k * Math.PI);
       p.y = Math.sin(k * Math.PI) * 0.02; p.ear = 0.3; p.wag = 0.3; p.wagSpd = 12; p.tongue = 0; } },
   Walk:   { dur: 1, pose: (t, p) => { p.legAmp = 0.55; p.legSpd = 10; p.y = Math.abs(Math.sin(t * 10)) * 0.012; p.wag = 0.45; p.wagSpd = 8; p.hy = Math.sin(t * 1.3) * 0.12; } },
+  // 미용 중 꿈틀: 몸을 비틀고 고개를 휙휙
+  Wiggle: { dur: 1.4, pose: (t, p) => { p.hr = Math.sin(t * 26) * 0.16; p.hy = Math.sin(t * 19) * 0.3; p.pitch = Math.sin(t * 13) * 0.05;
+      p.legAmp = 0.25; p.legSpd = 14; p.ear = -0.3; p.wag = 0.2; p.wagSpd = 10; p.tongue = 0; p.eye = 0.9; } },
+  // 산책 중 볼일 신호: 고개 숙여 킁킁, 천천히 걸음
+  Sniff:  { dur: 1, pose: (t, p) => { p.hp = 0.5 + Math.sin(t * 14) * 0.05; p.pitch = 0.1; p.legAmp = 0.3; p.legSpd = 6;
+      p.hy = Math.sin(t * 1.7) * 0.25; p.ear = 0.1; p.wag = 0.25; p.wagSpd = 5; p.tongue = 0; p.y = -0.004; } },
+  // 볼일 자세: 뒤를 낮추고 꼬리를 듦
+  Squat:  { dur: 1, pose: (t, p) => { p.pitch = -0.28; p.y = -0.025; p.tuck = 0.35; p.tailLift = 0.8; p.hp = -0.05;
+      p.ear = -0.15; p.eye = 0.85; p.wag = 0.05; p.wagSpd = 2; p.tongue = 0; p.squash = 0.97; } },
   Gallop: { dur: 1, pose: (t, p) => { p.legAmp = 0.95; p.legSpd = 17; p.y = Math.abs(Math.sin(t * 8.5)) * 0.04; p.pitch = Math.sin(t * 17) * 0.06;
       p.wag = 0.6; p.wagSpd = 14; p.ear = -0.35; p.happy = 1; } },
 };
@@ -967,12 +1057,21 @@ function ballMouthPos(out) {
 }
 
 // ---- 리드줄 산책 ----
-const leashState = { on: false, short: false, paused: false, pulling: false, pullT: 0, nextPull: 6, resolved: false, side: 1 };
+const leashState = { on: false, short: false, paused: false, pulling: false, pullT: 0, nextPull: 6, resolved: false, side: 1, potty: null };
+// 산책길에 남은 볼일 자국 (길과 함께 뒤로 흘러감)
+const spot = { el: document.getElementById('prop-spot'), on: false, pos: new THREE.Vector3() };
+function showSpot(on) { spot.on = !!on; spot.el.classList.toggle('on', spot.on); }
+// 뒷처리: 'pick'(💩 줍기) / 'rinse'(쉬에 물 뿌리기) / 들고 가는 봉투
+const cleanup = { mode: null, carrying: false, binsNear: false };
+const bagEl = document.getElementById('prop-bag');
+function setCarry(on) { cleanup.carrying = !!on; bagEl.classList.toggle('on', cleanup.carrying); }
+function hideBins() { binStation.visible = false; cleanup.binsNear = false; }
 const HEEL = new THREE.Vector3(-0.18, 0, -0.35);
 function startLeash() {
   cancelSpecial();
   setMode('walk');
-  Object.assign(leashState, { on: true, short: false, paused: false, pulling: false, nextPull: rand(5, 8), resolved: false });
+  Object.assign(leashState, { on: true, short: false, paused: false, pulling: false, nextPull: rand(5, 8), resolved: false, potty: null });
+  showSpot(false); setCarry(false); hideBins(); cleanup.mode = null;
   dog.position.copy(HEEL); dog.rotation.y = Math.PI; faceGoal = Math.PI;
   leash.visible = true; hand.visible = true;
   start('Walk', true);
@@ -981,14 +1080,17 @@ function updateLeash(dt) {
   const L = leashState;
   if (!L.on) return;
   let target = HEEL, anim = 'Walk', spd = 0.6;
-  if (L.paused) { anim = 'Idle'; }
+  if (L.paused) { anim = L.potty === 'go' ? 'Squat' : 'Idle'; }
+  else if (L.potty === 'sniff') { target = new THREE.Vector3(-0.42, 0, -0.55); anim = 'Sniff'; }
+  else if (L.potty === 'go') { target = dog.position.clone(); anim = 'Squat'; }
+  else if (L.potty === 'wait' || L.potty === 'clean') { target = dog.position.clone(); anim = 'Idle'; }
   else if (L.pulling) {
     L.pullT += dt;
     target = new THREE.Vector3(0.55 * L.side, 0, -0.95);
     anim = 'Gallop'; spd = 1.1;
     if (L.short && !L.resolved) { L.resolved = true; L.pulling = false; send('pullResult', { ok: true }); L.nextPull = rand(7, 11); }
     else if (L.pullT > 2.6 && !L.resolved) { L.resolved = true; L.pulling = false; send('pullResult', { ok: false }); L.nextPull = rand(6, 10); }
-  } else {
+  } else if (!L.potty) {
     if (L.short) target = new THREE.Vector3(-0.1, 0, -0.18);
     L.nextPull -= dt;
     if (L.nextPull <= 0) { L.pulling = true; L.pullT = 0; L.resolved = false; L.side = Math.random() < 0.5 ? -1 : 1; send('pull'); }
@@ -999,9 +1101,18 @@ function updateLeash(dt) {
   dog.position.z += (target.z - dog.position.z) * k;
   const lateral = target.x - dog.position.x;
   faceGoal = Math.PI - clamp(lateral * 1.5, -0.6, 0.6);
+  if (L.potty === 'sniff') faceGoal = Math.PI + 0.5 + Math.sin(clock * 2.4) * 0.9; // 자리 찾으며 맴돌기
   if (currentName !== anim && !once) start(anim, true);
   // 길과 나무가 흘러감
-  const speed = L.paused ? 0 : (L.pulling ? 1.3 : 0.75);
+  const stopped = L.paused || L.potty === 'go' || L.potty === 'wait' || L.potty === 'clean';
+  let speed = stopped ? 0 : (L.potty === 'sniff' ? 0.3 : (L.pulling ? 1.3 : 0.75));
+  if (binStation.visible && binStation.position.z > -2.6 && binStation.position.z < 0.6) speed *= 0.5; // 수거함 앞에선 천천히
+  if (spot.on) { spot.pos.z += speed * dt; if (spot.pos.z > 2.2) showSpot(false); }
+  if (binStation.visible) {
+    binStation.position.z += speed * dt;
+    if (!cleanup.binsNear && binStation.position.z > -2.6) { cleanup.binsNear = true; send('binsNear'); }
+    if (binStation.position.z > 2.4) { hideBins(); if (cleanup.carrying) send('binMissed'); }
+  }
   pathTex.offset.y += speed * dt * 0.15;
   grassTex.offset.y += speed * dt * 0.03;
   for (const t of walkTrees) { t.position.z += speed * dt; if (t.position.z > 3) t.position.z -= 26; }
@@ -1187,11 +1298,161 @@ function addBubble(p) {
 function removeBubble() { const b = bubbles.splice((Math.random() * bubbles.length) | 0, 1)[0]; if (b) scene.remove(b); }
 function clearBubbles() { while (bubbles.length) scene.remove(bubbles.pop()); }
 
+// ---- 애견 미용 ----
+// long: 장모(말티즈·푸들·시츄·비숑) → 빗질 · 클리퍼(몸통) · 가위(얼굴·귀·다리)
+// short: 단모·이중모 → 죽은 털 빗기 · 발바닥 위생 미용 (이중모는 밀면 안 됨)
+const SALON_STEPS = {
+  long: [
+    { id: 'brush', cursor: '🪮' },
+    { id: 'clip', cursor: '🪒', parts: ['torso'], to: 0.3, r: 0.05 },
+    { id: 'scissor', cursor: '✂️', parts: ['head', 'ear', 'leg', 'tail'], to: 0.55, r: 0.032 },
+  ],
+  short: [
+    { id: 'deshed', cursor: '🪮' },
+    { id: 'sanitary', cursor: '✂️', parts: ['leg'], to: 0.5, r: 0.032 },
+  ],
+};
+const CUT_GOAL = 0.6; // 보이는 쪽만 다듬어도 되게 (돌려 가며 하면 금방 채워져요)
+const salon = { on: false, steps: null, step: 0, progress: 0, lastSent: 0, lastCalc: 0, wiggleIn: 6, wiggle: 0, nicked: false, nicks: 0 };
+const clips = [];
+const clipGeo = new THREE.BoxGeometry(1, 1, 1);
+function startSalon(long) {
+  cancelSpecial();
+  setMode('salon');
+  Object.assign(salon, { on: true, steps: SALON_STEPS[long ? 'long' : 'short'], step: 0, progress: 0, lastSent: 0, lastCalc: 0, wiggleIn: rand(5, 8), wiggle: 0, nicked: false, nicks: 0 });
+  dog.position.set(0, 0, 0); dog.rotation.y = 0.45; faceGoal = 0.45;
+  // 지난 미용 뒤로 털이 다시 자라 있어요: 원래 길이로 되돌리고 시작
+  for (const m of pickables) {
+    const attr = m.geometry.attributes.aFurMask;
+    if (!m.userData.mask0) m.userData.mask0 = attr.array.slice();
+    else { attr.array.set(m.userData.mask0); attr.needsUpdate = true; }
+  }
+  start('Idle', true);
+  showCursor(salon.steps[0].cursor);
+  send('groomStep', { step: 0, progress: 0 });
+}
+function salonTargets(st) { return pickables.filter(m => st.parts.includes(m.userData.part)); }
+// 다듬은 비율: 대상 부위 정점 중 목표 길이까지 짧아진 비율
+function cutFraction(st) {
+  let done = 0, total = 0;
+  for (const m of salonTargets(st)) {
+    const a = m.geometry.attributes.aFurMask.array;
+    for (let i = 0; i < a.length; i++) { if (m.userData.mask0[i] < 0.3) continue; total++; if (a[i] <= st.to + 0.03) done++; }
+  }
+  return total ? done / total : 1;
+}
+const vL = new THREE.Vector3(), vV = new THREE.Vector3();
+function cutAt(hit, st, amt) {
+  const mesh = hit.object;
+  if (!st.parts.includes(mesh.userData.part)) return 0;
+  const geo = mesh.geometry, pos = geo.attributes.position, attr = geo.attributes.aFurMask, a = attr.array;
+  mesh.worldToLocal(vL.copy(hit.point));
+  const r = st.r / breed.size;
+  let cut = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const cur = a[i]; if (cur <= st.to) continue;
+    vV.fromBufferAttribute(pos, i);
+    const d = vV.distanceTo(vL); if (d > r) continue;
+    const nv = Math.max(st.to, cur - amt * (0.5 + (1 - d / r)));
+    cut += cur - nv; a[i] = nv;
+  }
+  if (cut > 0) attr.needsUpdate = true;
+  return cut;
+}
+// 잘린 털 조각: 떨어져서 테이블·바닥에 쌓임
+function spawnClips(p, n, tuft) {
+  const c = new THREE.Color(breed.coat);
+  for (let i = 0; i < n; i++) {
+    if (clips.length > 420) scene.remove(clips.shift());
+    const m = new THREE.Mesh(clipGeo, new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
+    if (tuft) m.scale.set(rand(0.008, 0.014), rand(0.006, 0.01), rand(0.008, 0.014));
+    else m.scale.set(0.0025, 0.0025, rand(0.008, 0.016));
+    m.position.copy(p).add(new THREE.Vector3(rand(-0.01, 0.01), 0, rand(-0.01, 0.01)));
+    m.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
+    m.userData = { v: new THREE.Vector3(rand(-0.25, 0.25), rand(0, 0.25), rand(-0.1, 0.3)), spin: rand(-8, 8), rest: false };
+    scene.add(m); clips.push(m);
+  }
+}
+function clearClips() { while (clips.length) scene.remove(clips.pop()); }
+function updateClips(dt) {
+  for (const m of clips) {
+    const u = m.userData; if (u.rest) continue;
+    u.v.y -= 2.2 * dt; u.v.multiplyScalar(1 - dt * 1.5);
+    m.position.addScaledVector(u.v, dt); m.rotation.x += u.spin * dt;
+    const onTable = Math.abs(m.position.x) < 0.39 && Math.abs(m.position.z) < 0.25;
+    const floorY = onTable ? 0.003 : SALON_FLOOR + 0.003;
+    if (m.position.y <= floorY && (onTable || m.position.y < -0.05)) { m.position.y = floorY; m.rotation.x = Math.PI / 2; u.rest = true; }
+  }
+}
+function groomRub(e, dpx) {
+  if (!salon.on) return;
+  const st = salon.steps[salon.step];
+  const hit = dogHit(e);
+  if (!hit || dpx < 1.5) return;
+  if (salon.wiggle > 0) {
+    // 움직일 때 날을 대면 다칠 수 있어요
+    if (st.parts && !salon.nicked) { salon.nicked = true; salon.nicks++; send('groomNick'); }
+    return;
+  }
+  const minDim = Math.min(window.innerWidth, window.innerHeight);
+  if (!st.parts) {
+    salon.progress = Math.min(1, salon.progress + dpx / (minDim * (st.id === 'deshed' ? 3.4 : 2.6)));
+    if (Math.random() < (st.id === 'deshed' ? 0.45 : 0.15)) spawnClips(hit.point, 1, true);
+  } else {
+    const cut = cutAt(hit, st, Math.min(0.5, dpx / 90));
+    if (cut > 0 && Math.random() < 0.8) spawnClips(hit.point, Math.min(4, 1 + (cut / 6) | 0), false);
+    const now = performance.now();
+    if (now - salon.lastCalc > 160) { salon.lastCalc = now; salon.progress = Math.min(1, cutFraction(st) / CUT_GOAL); }
+  }
+  if (Math.random() < 0.015 && !once) playOnce(Math.random() < 0.5 ? 'Idle_HitReact_Left' : 'Idle_HitReact_Right');
+  if (salon.progress >= 1) nextGroomStep();
+  const now = performance.now();
+  if (now - salon.lastSent > 120) { salon.lastSent = now; send('groomStep', { step: salon.step, progress: salon.progress }); }
+}
+function nextGroomStep() {
+  salon.step++; salon.progress = 0; salon.wiggle = 0; salon.wiggleIn = rand(4, 7);
+  if (salon.step >= salon.steps.length) {
+    salon.on = false; hideCursor();
+    addSalonBow();
+    playOnce('Idle_HitReact_Right', 2, () => startBase());
+    send('groomDone', { nicks: salon.nicks });
+    return;
+  }
+  showCursor(salon.steps[salon.step].cursor);
+  send('groomStep', { step: salon.step, progress: 0 });
+}
+// 마무리 리본 (원래 리본이 없는 견종에게)
+function addSalonBow() {
+  if (!rig || rig.bow) return;
+  const bow = new THREE.Group();
+  const bm = new THREE.MeshStandardMaterial({ color: 0xff8fb1, roughness: 0.55 });
+  const knot = new THREE.Mesh(SPH(0.01), bm);
+  const w1 = new THREE.Mesh(SPH(0.018), bm); w1.scale.set(1.2, 0.8, 0.45); w1.position.x = -0.019; w1.rotation.z = 0.35;
+  const w2 = new THREE.Mesh(SPH(0.018), bm); w2.scale.set(1.2, 0.8, 0.45); w2.position.x = 0.019; w2.rotation.z = -0.35;
+  bow.add(knot, w1, w2);
+  bow.position.set(0.05, 0.215, 0.05); bow.rotation.set(-0.35, 0, -0.4); bow.scale.setScalar(1.15);
+  rig.head.add(bow); rig.bow = bow;
+}
+function updateSalon(dt) {
+  if (sceneId === 'salon') updateClips(dt);
+  if (!salon.on) return;
+  const st = salon.steps[salon.step];
+  if (!st.parts) return; // 빗질 땐 얌전해요
+  if (salon.wiggle > 0) {
+    salon.wiggle -= dt;
+    if (salon.wiggle <= 0) { salon.wiggleIn = rand(5, 9); send('groomWiggle', { on: false }); }
+  } else {
+    salon.wiggleIn -= dt;
+    if (salon.wiggleIn <= 0) { salon.wiggle = 1.6; salon.nicked = false; playOnce('Wiggle'); send('groomWiggle', { on: true }); }
+  }
+}
+
 function cancelSpecial() {
   hideCursor();
   treatFly = null; treat.visible = false;
   fetch.state = 'off'; fetch.fly = null; ball.visible = false;
   leashState.on = false; leash.visible = false; hand.visible = false;
+  salon.on = false; clearClips();
   bath.on = false; clearBubbles(); bath.wet = 0; bath.aim = null; bath.aiming = false; bath.out = false; bath.hop = null; bath.afterHop = null; bath.moving = false;
   stopMove();
 }
@@ -1208,8 +1469,9 @@ function applyScene(id) {
   scene.fog = s.fog || null;
   const outdoor = sceneId === 'yard' || sceneId === 'walk';
   hemi.color.set(outdoor ? 0xeaf6ff : 0xfff4e6);
-  hemi.groundColor.set(outdoor ? 0x7aa055 : (sceneId === 'bath' ? 0xd5e6e3 : 0xcdb79a));
+  hemi.groundColor.set(outdoor ? 0x7aa055 : (sceneId === 'bath' ? 0xd5e6e3 : (sceneId === 'salon' ? 0xeedde2 : 0xcdb79a)));
   for (const k in PROPS) PROPS[k].el.style.visibility = sceneId === 'home' ? 'visible' : 'hidden';
+  if (sceneId !== 'walk') { showSpot(false); leashState.potty = null; setCarry(false); hideBins(); cleanup.mode = null; }
   if (sceneId === 'home') {
     cancelSpecial();
     dog.position.set(0, 0, 0); dog.rotation.y = 0.35; faceGoal = 0.35;
@@ -1231,6 +1493,9 @@ function cameraFor() {
     fov = portrait ? 56 : 42;
     const d = dog.position;
     p.set(d.x * 0.3, portrait ? 0.9 : 0.75, (portrait ? 2.2 : 1.9) + d.z * 0.25); l.set(d.x * 0.6, 0.15, -0.6 + d.z * 0.5);
+  } else if (sceneId === 'salon') {
+    fov = portrait ? 44 : 30;
+    p.set(0.06, portrait ? 0.5 : 0.38, portrait ? 1.45 : 1.0); l.set(0, portrait ? 0.13 : 0.15, 0);
   } else if (sceneId === 'bath') {
     fov = portrait ? 50 : 36;
     const z = dog.position.z;
@@ -1292,6 +1557,7 @@ renderer.domElement.addEventListener('pointermove', e => {
     else { const g = groundAt(e); if (g) { g.y = bath.out ? 0.15 : 0.25; bath.aim = g; } bath.aiming = !!g; }
     if (hit && d > 2) scrub(hit.point, d / (Math.min(window.innerWidth, window.innerHeight) * 3.2));
   }
+  if (mode === 'salon') groomRub(e, d);
   lastMove = { x: e.clientX, y: e.clientY };
 });
 renderer.domElement.addEventListener('pointerup', e => {
@@ -1304,11 +1570,32 @@ renderer.domElement.addEventListener('pointerup', e => {
   const nx = e.clientX / window.innerWidth, ny = e.clientY / window.innerHeight;
   if (mode === 'treat' && !treatFly) { const g = groundAt(e); if (g) throwTreat(g.x, g.z); return; }
   if (mode === 'fetch') { const g = groundAt(e); if (g) throwBall(g.x, g.z); return; }
-  if (mode === 'bath' || mode === 'walk') return;
+  if (mode === 'walk') { walkTap(e); return; }
+  if (mode === 'bath' || mode === 'salon') return;
   const hit = dogHit(e);
   if (hit && sceneId === 'home' && mode === 'wander') { stopMove(); turnTo(camera.position.x, camera.position.z); }
   send(hit ? 'tapDog' : 'tapGround', { x: nx, y: ny });
 });
+
+// 산책 중 탭: 💩 줍기 / 쉬에 물 뿌리기 / 봉투 버리기
+function walkTap(e) {
+  if (cleanup.mode && spot.on) {
+    const p = spotScreen();
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 75) { send('cleanMiss'); return; }
+    if (cleanup.mode === 'pick') { showSpot(false); setCarry(true); send('pottyPicked'); }
+    else { spot.el.textContent = '✨'; setTimeout(() => showSpot(false), 900); send('pottyRinsed'); }
+    cleanup.mode = null; hideCursor();
+    return;
+  }
+  if (cleanup.carrying && binStation.visible) {
+    ray.setFromCamera(ndc(e), camera);
+    const hit = ray.intersectObjects(binParts, false)[0];
+    if (!hit) return;
+    const kind = hit.object.userData.kind;
+    if (kind === 'pet') { setCarry(false); }
+    send('binTap', { kind });
+  }
+}
 
 // ============================================================
 // 이모지 소품
@@ -1338,7 +1625,21 @@ function showProp(name, on) {
   p.el.classList.toggle('on', !!on);
 }
 const tmp = new THREE.Vector3();
+function spotScreen() {
+  tmp.copy(spot.pos).project(camera);
+  return { x: (tmp.x + 1) / 2 * window.innerWidth, y: (1 - tmp.y) / 2 * window.innerHeight };
+}
 function placeProps() {
+  if (cleanup.carrying) {
+    tmp.copy(hand.position).project(camera);
+    const x = (tmp.x + 1) / 2 * window.innerWidth, y = (1 - tmp.y) / 2 * window.innerHeight;
+    bagEl.style.transform = `translate(${x}px, ${y}px) translate(-50%, -10%)`;
+  }
+  if (spot.on) {
+    tmp.copy(spot.pos).project(camera);
+    const x = (tmp.x + 1) / 2 * window.innerWidth, y = (1 - tmp.y) / 2 * window.innerHeight;
+    spot.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -70%)`;
+  }
   for (const k in PROPS) {
     if (!propOn[k]) continue;
     const p = PROPS[k];
@@ -1396,6 +1697,7 @@ function frame(now) {
   // 목욕: 젖은 털 색, 거품 흔들림, 물 출렁임
   setWet(mode === 'bath' ? bath.wet : 0);
   updateBathTools(dt);
+  updateSalon(dt);
   for (const b of bubbles) b.position.y += Math.sin(clock * 3 + b.userData.phase) * 0.0004;
   if (water) water.position.y = 0.12 + Math.sin(clock * 2) * 0.004;
 
@@ -1436,7 +1738,25 @@ window.petory = {
   startLeash: () => startLeash(),
   setLeashShort: (on) => { leashState.short = !!on; },
   pauseWalk: (on) => { leashState.paused = !!on; if (on) leashState.pulling = false; },
+  // 실외배변 연습: 킁킁 → 볼일 → 칭찬 기다림 → 다시 걷기
+  pottySniff: () => { leashState.potty = 'sniff'; leashState.pulling = false; },
+  pottyGo: () => { leashState.potty = 'go'; },
+  pottyDone: (poop) => {
+    leashState.potty = 'wait';
+    spot.el.textContent = poop ? '💩' : '💧';
+    spot.pos.set(dog.position.x + 0.02, 0.02, dog.position.z + 0.14);
+    showSpot(true);
+  },
+  pottyEnd: () => { leashState.potty = null; leashState.nextPull = Math.max(leashState.nextPull, 4); },
+  // 뒷처리 시작: 강아지는 기다리고, 커서로 💩/💧를 탭
+  pottyCleanup: (poop) => { leashState.potty = 'clean'; cleanup.mode = poop ? 'pick' : 'rinse'; showCursor(poop ? '🛍️' : '💦'); },
+  // 그냥 지나가기: 자국은 길에 남겨 둠
+  pottySkip: () => { cleanup.mode = null; hideCursor(); leashState.potty = null; },
+  showBins: () => { binStation.position.set(0, 0, -7.5); binStation.visible = true; cleanup.binsNear = false; },
+  dropBag: () => { setCarry(false); hideBins(); },
   startBath: () => startBath(),
+  startSalon: (long) => startSalon(!!long),
+  salonTurn: () => { if (sceneId === 'salon') faceGoal = (faceGoal ?? dog.rotation.y) + Math.PI / 2; },
   get busy() { return once; },
 };
 window.addEventListener('message', e => {

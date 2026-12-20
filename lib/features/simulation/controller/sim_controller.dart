@@ -14,7 +14,7 @@ import '../models/stat.dart';
 import '../stage/dog_stage_controller.dart';
 import '../util/josa.dart';
 
-enum SimMode { home, walk, yard, bath }
+enum SimMode { home, walk, yard, bath, salon }
 
 /// 화면에 잠깐 떠오르는 피드백 (+10 포만감, -₩900 등)
 class SimFeedback {
@@ -33,6 +33,13 @@ class SimFeedback {
   final bool big;
 }
 
+/// 산책 중 실외배변 단계
+/// sniffing: 냄새 맡으며 자리 찾는 중 (멈춰 줘야 함)
+/// going: 볼일 보는 중 / praise: 칭찬 타이밍
+/// cleanup: 직접 치우기 (💩 줍기 / 쉬에 물 뿌리기)
+/// carry: 봉투 들고 걷다가 수거함에 버리기 / done: 끝
+enum PottyPhase { none, sniffing, going, praise, cleanup, carry, done }
+
 /// 산책 진행 상황
 class WalkSession {
   WalkSession(this.startedAt);
@@ -43,7 +50,32 @@ class WalkSession {
   int pullsOk = 0;
   int pullsTotal = 0;
   int marksDone = 0;
-  bool pooped = false;
+
+  // 실외배변 연습
+  PottyPhase potty = PottyPhase.none;
+  double pottyAt = 2; // 이 진행률에서 신호 시작 (2 = 안 함)
+  bool pottyPoop = false;
+  double pottyT = 0; // 현재 단계에서 흐른 실제 초
+  bool relieved = false;
+  bool secondChance = false;
+  int pottyMissed = 0;
+
+  /// 칭찬 결과: 'perfect' / 'late' / 'missed' / null(볼일 안 봄)
+  String? praise;
+
+  // 뒷처리
+  bool cleaned = false; // 줍거나 물을 뿌렸는지
+  bool skipped = false; // 그냥 지나감
+  String? disposal; // 'bin'(배변봉투 수거함) / 'home'(집 종량제 봉투)
+  int wrongBin = 0;
+  double binsAt = 2;
+  bool binsShown = false;
+
+  bool get pottyActive =>
+      potty == PottyPhase.sniffing ||
+      potty == PottyPhase.going ||
+      potty == PottyPhase.praise ||
+      potty == PottyPhase.cleanup;
 }
 
 class WalkResult {
@@ -53,12 +85,30 @@ class WalkResult {
     required this.minutes,
     this.pullsOk = 0,
     this.pullsTotal = 0,
+    this.relieved = false,
+    this.praise,
+    this.pottyMissed = 0,
+    this.pottyGain = 0,
+    this.poop = false,
+    this.cleaned = false,
+    this.skipped = false,
+    this.disposal,
+    this.wrongBin = 0,
   });
   final double progress;
   final StatDelta gains;
   final int minutes;
   final int pullsOk;
   final int pullsTotal;
+  final bool relieved;
+  final String? praise;
+  final int pottyMissed;
+  final double pottyGain;
+  final bool poop;
+  final bool cleaned;
+  final bool skipped;
+  final String? disposal;
+  final int wrongBin;
 }
 
 /// 목욕 단계
@@ -67,6 +117,17 @@ const bathSteps = [
   ('🫧', '샴푸 거품', '샴푸로 몸 구석구석 거품을 내 주세요'),
   ('🚿', '헹구기', '샤워기로 거품을 깨끗이 헹궈 주세요'),
   ('🌬️', '말리기', '욕조 밖 매트에서 드라이어로 털을 말려 주세요'),
+];
+
+/// 애견 미용 단계: 장모 견종 / 단모·이중모 견종
+const groomStepsLong = [
+  ('🪮', '빗질', '엉킨 털을 먼저 풀어요. 엉킨 채로 밀면 털이 당겨져 아파요'),
+  ('🪒', '클리퍼', '몸통을 문질러 털을 밀어요. 꿈틀거리면 바로 손을 떼요!'),
+  ('✂️', '가위 다듬기', '얼굴·귀·다리·꼬리를 동글동글 다듬어요'),
+];
+const groomStepsShort = [
+  ('🪮', '죽은 털 빗기', '이중모는 밀지 않아요! 빠지는 속털을 빗으로 걷어 내요'),
+  ('✂️', '위생 미용', '미끄러지지 않게 발 주변 털만 짧게 정리해요'),
 ];
 
 /// 마당 공놀이 목표 횟수
@@ -106,6 +167,19 @@ class SimController extends ChangeNotifier {
   int bathStep = 0;
   double bathProgress = 0;
   bool bathDone = false;
+
+  /// 애견 미용 진행
+  int groomStep = 0;
+  double groomProgress = 0;
+  bool groomDone = false;
+  bool groomWiggling = false;
+  int groomNicks = 0;
+
+  /// 가위·클리퍼로 미는 장모 견종인지 (나머지는 단모·이중모)
+  bool get longCoat =>
+      const {'maltese', 'poodle', 'shihtzu', 'bichon'}.contains(s.breedId);
+  List<(String, String, String)> get groomSteps =>
+      longCoat ? groomStepsLong : groomStepsShort;
 
   /// 현재 떠 있는 돌발 이벤트와 고른 선택지
   SimEvent? pendingEvent;
@@ -264,7 +338,8 @@ class SimController extends ChangeNotifier {
     } else if (!walking) {
       st.add(Stat.energy, -4 * dt);
       st.add(Stat.fullness, -7 * dt);
-      st.add(Stat.bladder, 10 * dt);
+      // 실외배변 훈련이 될수록 집에서 더 오래 참아요 (최대 30%)
+      st.add(Stat.bladder, 10 * (1 - 0.3 * s.pottyTraining / 100) * dt);
       st.add(
         Stat.happiness,
         -(hasDecor('toybox') ? 4 : 5) * breed.energyFactor * dt,
@@ -293,6 +368,7 @@ class SimController extends ChangeNotifier {
     if (st[Stat.bladder] >= 100 && !walking) {
       st[Stat.bladder] = 12;
       s.accidents++;
+      s.pottyTraining = max(0, s.pottyTraining - 3);
       final poop = _rng.nextBool();
       if (poop) {
         s.poopOnFloor = true;
@@ -401,12 +477,24 @@ class SimController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 테스트·발표용: 예산 늘리기
+  void addTestMoney([int amount = 2000000]) {
+    s.budget += amount;
+    _say(
+      '용돈 +₩${amount ~/ 10000}만 💰',
+      color: const Color(0xFFB9F6CA),
+      big: true,
+    );
+    save();
+    notifyListeners();
+  }
+
   /// 테스트·발표용: 지금 바로 돌발 이벤트 띄우기
   void triggerRandomEvent() {
     if (pendingEvent != null || mode == SimMode.yard || mode == SimMode.bath) {
       return;
     }
-    final pool = walk != null ? walkEvents : homeEvents;
+    final pool = walk != null ? _randomWalkEvents : homeEvents;
     final ok = pool.where((e) => e.when == null || e.when!(s)).toList();
     final e = ok.isEmpty
         ? pool[_rng.nextInt(pool.length)]
@@ -423,7 +511,6 @@ class SimController extends ChangeNotifier {
     _applyDelta(c.delta);
     if (c.cost > 0) _spend(c.costCategory, c.costTitle ?? e.title, c.cost);
     if (c.anim != null) stage.play(c.anim!);
-    if (e.id == 'walk_poop') walk?.pooped = true;
     _log(e.emoji, '${e.title} → ${c.label}');
     save();
     notifyListeners();
@@ -640,15 +727,60 @@ class SimController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 애견 미용실: 미용사 선생님과 함께 직접 빗고 자르기
   void groomingSalon() {
     _wakeIfSleeping();
+    treatAiming = false;
+    mode = SimMode.salon;
+    groomStep = 0;
+    groomProgress = 0;
+    groomDone = false;
+    groomWiggling = false;
+    groomNicks = 0;
+    stage
+      ..hideAllProps()
+      ..setScene('salon')
+      ..call('startSalon', [longCoat]);
+    notifyListeners();
+  }
+
+  /// 강아지를 테이블 위에서 90도 돌려 세우기 (반대쪽 다듬기)
+  void salonTurn() => stage.call('salonTurn');
+
+  void cancelSalon() {
+    if (mode != SimMode.salon) return;
+    if (!groomDone) {
+      _say('미용을 그만뒀어요 (비용은 내지 않았어요)', color: Colors.white70);
+    }
+    _backHome();
+  }
+
+  void _salonFinished(int nicks) {
+    groomDone = true;
+    groomNicks = nicks;
     s.lastBath = s.simNow;
-    _gain({Stat.cleanliness: 100, Stat.happiness: -4, Stat.health: 2});
-    _spend(ExpenseCategory.grooming, '애견 미용 (목욕·위생 미용)', breed.salonCost);
+    _gain({
+      Stat.cleanliness: 100,
+      Stat.happiness: -4 - nicks * 3.0,
+      Stat.health: 2 - nicks * 3.0,
+      if (nicks == 0) Stat.bond: 3,
+    });
+    _spend(
+      ExpenseCategory.grooming,
+      longCoat ? '애견 미용 (목욕·전체 미용)' : '애견 미용 (목욕·위생 미용)',
+      breed.salonCost,
+    );
     _advance(2, quiet: true);
-    _log('✂️', '미용실에 다녀왔어요');
-    _say('미용실에서 2시간 걸렸어요 ✂️');
+    _log('✂️', nicks == 0 ? '미용실에서 예쁘게 다듬었어요' : '미용 중에 $nicks번 살짝 베였어요');
+    _say(
+      nicks == 0 ? '완성! 다치지 않고 예쁘게 다듬었어요 ✨' : '완성! 꿈틀댈 때 $nicks번 살짝 베였어요',
+      color: nicks == 0 ? const Color(0xFFB9F6CA) : const Color(0xFFFFD36B),
+      big: true,
+    );
     _after();
+    Future.delayed(const Duration(milliseconds: 3200), () {
+      if (mode == SimMode.salon) _backHome();
+    });
   }
 
   void toggleSleep() {
@@ -789,7 +921,15 @@ class SimController extends ChangeNotifier {
     }
     treatAiming = false;
     mode = SimMode.walk;
-    walk = WalkSession(s.simNow);
+    final w = walk = WalkSession(s.simNow);
+    // 방광이 찼으면 초반에, 조금 찼으면 중반에 볼일 신호
+    final b = s.stats[Stat.bladder];
+    if (b >= 35) {
+      w.pottyAt = 0.15 + _rng.nextDouble() * 0.2;
+    } else if (b >= 15 && _rng.nextDouble() < 0.6) {
+      w.pottyAt = 0.45 + _rng.nextDouble() * 0.2;
+    }
+    w.pottyPoop = _rng.nextDouble() < 0.45;
     lastWalk = null;
     stage
       ..hideAllProps()
@@ -810,33 +950,280 @@ class SimController extends ChangeNotifier {
   void _tickWalk(double realSec) {
     final w = walk!;
     if (pendingEvent != null) return; // 이벤트 중엔 멈춤
-    w.progress = min(1, w.progress + realSec / 50);
+    _tickPotty(w, realSec);
+    final stopped =
+        w.potty == PottyPhase.going ||
+        w.potty == PottyPhase.praise ||
+        w.potty == PottyPhase.cleanup;
+    if (!stopped) {
+      final rate = w.potty == PottyPhase.sniffing ? 0.4 : 1.0;
+      w.progress = min(1, w.progress + realSec / 50 * rate);
+    }
     s.stats.add(Stat.energy, -realSec * 0.18);
 
-    // 30%, 65% 지점에서 산책 이벤트
+    // 30%, 65% 지점에서 산책 이벤트 (배변 중엔 미룸)
     const marks = [0.3, 0.65];
-    if (w.marksDone < marks.length && w.progress >= marks[w.marksDone]) {
+    if (!w.pottyActive &&
+        w.marksDone < marks.length &&
+        w.progress >= marks[w.marksDone]) {
       w.marksDone++;
       if (_rng.nextDouble() < 0.8) {
-        var pool = walkEvents;
-        if (w.pooped) pool = pool.where((e) => e.id != 'walk_poop').toList();
-        final e = pool[_rng.nextInt(pool.length)];
-        _showEvent(e);
+        final pool = _randomWalkEvents;
+        _showEvent(pool[_rng.nextInt(pool.length)]);
       }
     }
-    if (w.progress >= 1) finishWalk();
+    if (w.progress >= 1 && !w.pottyActive) finishWalk();
+  }
+
+  List<SimEvent> get _randomWalkEvents => walkEvents;
+
+  // ---- 실외배변 연습 ----
+
+  void _tickPotty(WalkSession w, double sec) {
+    switch (w.potty) {
+      case PottyPhase.none:
+        if (w.progress >= w.pottyAt) {
+          w.potty = PottyPhase.sniffing;
+          w.pottyT = 0;
+          stage.call('pottySniff');
+          _say(
+            '킁킁… 볼일 볼 자리를 찾아요! 멈춰서 기다려 주세요',
+            color: const Color(0xFFFFD36B),
+            big: true,
+          );
+        }
+      case PottyPhase.sniffing:
+        w.pottyT += sec;
+        if (w.pottyT > 5) {
+          w.pottyMissed++;
+          stage.call('pottyEnd');
+          _say(
+            '그냥 지나쳐서 볼일을 못 봤어요. 킁킁대며 빙글 돌면 신호예요!',
+            color: const Color(0xFFFFB4A8),
+            big: true,
+          );
+          if (!w.secondChance && w.progress < 0.75) {
+            w.secondChance = true;
+            w.potty = PottyPhase.none;
+            w.pottyAt = w.progress + 0.15;
+          } else {
+            w.potty = PottyPhase.done;
+          }
+        }
+      case PottyPhase.going:
+        w.pottyT += sec;
+        if (w.pottyT > 2.6) {
+          w.potty = PottyPhase.praise;
+          w.pottyT = 0;
+          w.relieved = true;
+          s.stats[Stat.bladder] = 6;
+          s.outdoorPotty++;
+          stage.call('pottyDone', [w.pottyPoop]);
+          _say(
+            '다 쌌어요! 지금 바로 칭찬해 주세요 🎉',
+            color: const Color(0xFFB9F6CA),
+            big: true,
+          );
+        }
+      case PottyPhase.praise:
+        w.pottyT += sec;
+        if (w.pottyT > 4) _finishPraise(w, skipped: true);
+      case PottyPhase.cleanup:
+        w.pottyT += sec;
+      case PottyPhase.carry:
+        if (!w.binsShown && w.progress >= w.binsAt) {
+          w.binsShown = true;
+          stage.call('showBins');
+        }
+      case PottyPhase.done:
+        break;
+    }
+    if (w.potty != PottyPhase.none) notifyListeners();
+  }
+
+  /// "멈추고 기다리기": 냄새 맡을 때 멈춰 주면 볼일을 봐요
+  void pottyStop() {
+    final w = walk;
+    if (w == null || w.potty != PottyPhase.sniffing) return;
+    w.potty = PottyPhase.going;
+    w.pottyT = 0;
+    if (w.short) setLeashShort(false);
+    stage.call('pottyGo', [w.pottyPoop]);
+    _say('잘 기다려 줬어요. 볼일 보는 중…', color: Colors.white70);
+    notifyListeners();
+  }
+
+  /// 볼일 직후 칭찬 + 간식
+  void pottyPraise() {
+    final w = walk;
+    if (w == null || w.potty != PottyPhase.praise) return;
+    _finishPraise(w, skipped: false);
+  }
+
+  /// 칭찬 타이밍에 따른 실외배변 훈련도 상승분
+  double _pottyGain(WalkSession w) => w.praise == 'perfect'
+      ? 12
+      : w.praise == 'late'
+      ? 6
+      : 2;
+
+  void _finishPraise(WalkSession w, {required bool skipped}) {
+    final t = w.pottyT;
+    w.praise = skipped ? 'missed' : (t <= 2 ? 'perfect' : 'late');
+    w.potty = PottyPhase.done;
+    final before = s.pottyTraining;
+    s.pottyTraining = min(100, s.pottyTraining + _pottyGain(w));
+    final gain = s.pottyTraining - before;
+    if (!skipped) {
+      s.stats.add(Stat.bond, w.praise == 'perfect' ? 2 : 1);
+      s.stats.add(Stat.happiness, 4);
+      s.stats.add(Stat.fullness, 1);
+    }
+    switch (w.praise) {
+      case 'perfect':
+        _say(
+          '완벽한 타이밍! "밖에서 싸면 좋은 일이 생겨"를 배워요',
+          color: const Color(0xFFB9F6CA),
+          big: true,
+        );
+      case 'late':
+        _say(
+          '칭찬이 조금 늦었어요. 볼일을 마치면 1~2초 안에!',
+          color: const Color(0xFFFFD36B),
+          big: true,
+        );
+      default:
+        _say(
+          '칭찬을 놓쳤어요. 바로 칭찬해야 배변과 연결돼요',
+          color: const Color(0xFFFFB4A8),
+          big: true,
+        );
+    }
+    _feedback.add(
+      SimFeedback(
+        '🚽 실외배변 훈련 +${gain.round()}',
+        color: const Color(0xFFB9F6CA),
+        y: 0.42,
+      ),
+    );
+    _log(
+      '🚽',
+      '산책 중에 ${w.pottyPoop ? '응가' : '쉬'}를 했어요'
+          '${w.praise == 'perfect' ? ' (바로 칭찬)' : ''}',
+    );
+    // 이제 보호자가 직접 치울 차례
+    w.potty = PottyPhase.cleanup;
+    w.pottyT = 0;
+    stage.call('pottyCleanup', [w.pottyPoop]);
+    notifyListeners();
+  }
+
+  /// 뒷처리를 안 하고 그냥 가기
+  void pottySkipCleanup() {
+    final w = walk;
+    if (w == null || w.potty != PottyPhase.cleanup) return;
+    w.skipped = true;
+    w.potty = PottyPhase.done;
+    s.eventsTotal++;
+    s.stats.add(Stat.bond, -1);
+    stage.call('pottySkip');
+    _say(
+      w.pottyPoop
+          ? '배설물을 두고 가면 다른 사람이 밟아요. 수거는 보호자 의무예요!'
+          : '쉬 냄새가 남으면 다른 강아지들도 계속 거기에 볼일을 봐요',
+      color: const Color(0xFFFFB4A8),
+      big: true,
+    );
+    _log('🙈', w.pottyPoop ? '응가를 치우지 않고 지나갔어요' : '쉬 자리를 그냥 두고 갔어요');
+    notifyListeners();
+  }
+
+  void _onPicked() {
+    final w = walk;
+    if (w == null || w.potty != PottyPhase.cleanup) return;
+    w.cleaned = true;
+    w.potty = PottyPhase.carry;
+    w.binsAt = min(0.95, w.progress + 0.1);
+    _spend(ExpenseCategory.hygiene, '배변 봉투', 100);
+    stage.call('pottyEnd');
+    _say(
+      '봉투로 쏙 주웠어요! 봉투 입구를 묶어 들고 가요 🛍️',
+      color: const Color(0xFFB9F6CA),
+      big: true,
+    );
+    _log('🛍️', '산책길 응가를 봉투로 주웠어요');
+    notifyListeners();
+  }
+
+  void _onRinsed() {
+    final w = walk;
+    if (w == null || w.potty != PottyPhase.cleanup) return;
+    w.cleaned = true;
+    w.potty = PottyPhase.done;
+    s.eventsTotal++;
+    s.eventsCorrect++;
+    stage.call('pottyEnd');
+    _say(
+      '물을 뿌려 냄새를 희석했어요. 펫티켓 만점! 💦',
+      color: const Color(0xFFB9F6CA),
+      big: true,
+    );
+    _log('💦', '쉬 자리에 물을 뿌려 정리했어요');
+    notifyListeners();
+  }
+
+  void _onBinTap(String kind) {
+    final w = walk;
+    if (w == null || w.potty != PottyPhase.carry) return;
+    switch (kind) {
+      case 'pet':
+        w.disposal = 'bin';
+        w.potty = PottyPhase.done;
+        s.eventsTotal++;
+        if (w.wrongBin == 0) s.eventsCorrect++;
+        s.stats.add(Stat.bond, 1);
+        _say(
+          '반려견 배변봉투 수거함에 쏙! 깔끔한 보호자예요 ✨',
+          color: const Color(0xFFB9F6CA),
+          big: true,
+        );
+        _log('🗑️', '배변봉투를 수거함에 버렸어요');
+      case 'recycle':
+        w.wrongBin++;
+        _say(
+          '앗! 배변봉투는 재활용이 안 돼요. 다른 곳에 버려요',
+          color: const Color(0xFFFFB4A8),
+          big: true,
+        );
+      default:
+        w.wrongBin++;
+        _say(
+          '남의 화단이나 풀숲에 버리면 안 돼요!',
+          color: const Color(0xFFFFB4A8),
+          big: true,
+        );
+    }
+    notifyListeners();
   }
 
   void finishWalk() {
     final w = walk;
     if (w == null) return;
+    if (w.potty == PottyPhase.carry) {
+      // 수거함을 못 찾았으면 집에 가져가 종량제 봉투에
+      w.disposal = 'home';
+      s.eventsTotal++;
+      if (w.wrongBin == 0) s.eventsCorrect++;
+      _log('🏠', '배변봉투를 집에 가져와 종량제 봉투에 버렸어요');
+    }
     final p = w.progress;
     final minutes = (35 * p).round().clamp(5, 35);
     final gains = <Stat, double>{
       Stat.happiness: 28 * p,
       Stat.bond: 5 * p,
       Stat.health: 3 * p,
-      Stat.bladder: w.pooped ? -10 : -70 * p,
+      // 볼일을 봤으면 이미 비웠고, 못 봤으면 조금만 줄어요
+      Stat.bladder: w.relieved ? 0 : -15 * p,
       Stat.cleanliness: -8 * p,
       Stat.fullness: -6 * p,
     };
@@ -855,6 +1242,15 @@ class SimController extends ChangeNotifier {
       minutes: minutes,
       pullsOk: w.pullsOk,
       pullsTotal: w.pullsTotal,
+      relieved: w.relieved,
+      praise: w.praise,
+      pottyMissed: w.pottyMissed,
+      pottyGain: w.relieved ? _pottyGain(w) : 0,
+      poop: w.pottyPoop,
+      cleaned: w.cleaned,
+      skipped: w.skipped,
+      disposal: w.disposal,
+      wrongBin: w.wrongBin,
     );
     _log('🦮', p >= 1 ? '$minutes분 동안 산책했어요' : '산책을 일찍 끝냈어요 ($minutes분)');
     walk = null;
@@ -954,6 +1350,60 @@ class SimController extends ChangeNotifier {
         bathStep = (e.data['step'] as num?)?.toInt() ?? bathStep;
         bathProgress = (e.data['progress'] as num?)?.toDouble() ?? 0;
         notifyListeners();
+      case 'pottyPicked':
+        _onPicked();
+      case 'pottyRinsed':
+        _onRinsed();
+      case 'cleanMiss':
+        if (walk?.potty == PottyPhase.cleanup) {
+          _say(
+            walk!.pottyPoop ? '💩 바로 위를 탭해서 주워요' : '💧 쉬 자리를 탭해요',
+            color: Colors.white70,
+          );
+        }
+      case 'binsNear':
+        if (walk?.potty == PottyPhase.carry) {
+          _say(
+            '앞에 쓰레기통이 보여요! 알맞은 곳을 탭해서 버려요',
+            color: const Color(0xFFFFD36B),
+            big: true,
+          );
+        }
+      case 'binTap':
+        _onBinTap(e.data['kind'] as String? ?? '');
+      case 'binMissed':
+        if (walk?.potty == PottyPhase.carry) {
+          _say(
+            '수거함을 지나쳤어요. 집에 가져가 종량제 봉투에 버리면 돼요',
+            color: Colors.white70,
+            big: true,
+          );
+        }
+      case 'groomStep':
+        groomStep = (e.data['step'] as num?)?.toInt() ?? groomStep;
+        groomProgress = (e.data['progress'] as num?)?.toDouble() ?? 0;
+        notifyListeners();
+      case 'groomWiggle':
+        groomWiggling = e.data['on'] == true;
+        if (groomWiggling) {
+          _say(
+            '꿈틀꿈틀! 잠깐 손을 떼고 기다려요',
+            color: const Color(0xFFFFD36B),
+            big: true,
+          );
+        }
+        notifyListeners();
+      case 'groomNick':
+        groomNicks++;
+        _say(
+          '앗! 움직일 때 날을 대면 다칠 수 있어요',
+          color: const Color(0xFFFFB4A8),
+          big: true,
+        );
+        notifyListeners();
+      case 'groomDone':
+        groomStep = groomSteps.length;
+        _salonFinished((e.data['nicks'] as num?)?.toInt() ?? groomNicks);
       case 'bathDone':
         bathStep = bathSteps.length;
         _bathFinished();

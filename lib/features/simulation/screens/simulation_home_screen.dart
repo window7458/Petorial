@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
@@ -85,6 +86,7 @@ class _SimulationHomeScreenState extends State<SimulationHomeScreen>
                         SimMode.walk => _WalkHud(c: c),
                         SimMode.yard => _YardHud(c: c),
                         SimMode.bath => _BathHud(c: c),
+                        SimMode.salon => _SalonHud(c: c),
                         SimMode.home => _HomeHud(c: c),
                       },
                     ),
@@ -501,9 +503,17 @@ class _ActionDock extends StatelessWidget {
     return HudPanel(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       radius: 24,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
+      // 폰 화면에선 버튼이 넘쳐요: 손가락·마우스로 좌우 스와이프
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(
+          dragDevices: PointerDeviceKind.values.toSet(),
+          scrollbars: false,
+        ),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
+        ),
       ),
     );
   }
@@ -531,8 +541,8 @@ class _ActionDock extends StatelessWidget {
             ),
             _SheetOption(
               '✂️',
-              '애견 미용실',
-              '${formatWon(c.breed.salonCost)} · 목욕+위생 미용, 2시간 (${c.breed.name} 기준)',
+              '애견 미용실 (직접 해 보기)',
+              '${formatWon(c.breed.salonCost)} · ${c.longCoat ? '빗질·클리퍼·가위' : '죽은 털 빗기·위생 미용'} 체험 (${c.breed.name} 기준)',
               () {
                 Navigator.pop(ctx);
                 c.groomingSalon();
@@ -767,7 +777,8 @@ class _WalkHud extends StatelessWidget {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            '공원 산책로 · ${(w.progress * 100).round()}% · 줄 훈련 ${w.pullsOk}/${w.pullsTotal}',
+                            '공원 산책로 · ${(w.progress * 100).round()}% · 줄 훈련 ${w.pullsOk}/${w.pullsTotal}'
+                            '${w.potty == PottyPhase.carry ? ' · 🛍️ 봉투 들고 있음' : (w.relieved ? ' · 배변 ✓' : '')}',
                             style: const TextStyle(
                               color: Colors.white70,
                               fontSize: 11,
@@ -829,7 +840,22 @@ class _WalkHud extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            _LeashButton(c: c),
+            if (w.potty == PottyPhase.cleanup)
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  HudChip(
+                    icon: '🙈',
+                    label: '그냥 가기',
+                    onTap: c.pottySkipCleanup,
+                  ),
+                  const SizedBox(height: 8),
+                  _PottyButton(c: c),
+                ],
+              )
+            else
+              w.pottyActive ? _PottyButton(c: c) : _LeashButton(c: c),
           ],
         ),
       ],
@@ -910,6 +936,7 @@ class _MiniGameHud extends StatelessWidget {
     this.progress,
     this.color = PetColors.mint,
     this.steps,
+    this.trailing,
   });
   final String icon;
   final String title;
@@ -920,6 +947,9 @@ class _MiniGameHud extends StatelessWidget {
   final double? progress;
   final Color color;
   final Widget? steps;
+
+  /// 안내 문구 위 오른쪽에 붙는 버튼
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -989,6 +1019,10 @@ class _MiniGameHud extends StatelessWidget {
         ),
         if (steps != null) ...[const SizedBox(height: 10), steps!],
         const Spacer(),
+        if (trailing != null) ...[
+          Align(alignment: Alignment.centerRight, child: trailing),
+          const SizedBox(height: 10),
+        ],
         _PromptPill(
           icon: Icons.touch_app_rounded,
           text: instruction,
@@ -1076,6 +1110,193 @@ class _BathHud extends StatelessWidget {
   }
 }
 
+class _SalonHud extends StatelessWidget {
+  const _SalonHud({required this.c});
+  final SimController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = c.groomSteps;
+    final i = c.groomStep.clamp(0, steps.length - 1);
+    final done = c.groomStep >= steps.length || c.groomDone;
+    final (emoji, name, guide) = steps[i];
+    const color = Color(0xFFF08FB0);
+    return _MiniGameHud(
+      icon: '✂️',
+      title: done ? '미용 완성!' : '$emoji $name',
+      subtitle: done
+          ? '거울 속 모습이 마음에 드나요?'
+          : '${i + 1}단계 / ${steps.length}단계 · 베임 ${c.groomNicks}번',
+      progress: done ? 1 : c.groomProgress,
+      color: color,
+      instruction: done
+          ? (c.groomNicks == 0
+                ? '다치지 않고 끝냈어요! 리본도 달았어요 🎀'
+                : '꿈틀댈 땐 손을 떼야 안전해요')
+          : c.groomWiggling
+          ? '⚠️ 꿈틀거려요! 손을 떼고 기다려요'
+          : '$guide (강아지 위를 문지르기)',
+      endLabel: done ? '집으로' : '그만하기',
+      onEnd: c.cancelSalon,
+      trailing: done
+          ? null
+          : HudChip(icon: '🔄', label: '돌려 세우기', onTap: c.salonTurn),
+      steps: PointerInterceptor(
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (var k = 0; k < steps.length; k++)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: k < c.groomStep || done
+                      ? color
+                      : (k == i ? PetColors.hud : const Color(0x66221B2E)),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: k == i && !done ? Colors.white : Colors.transparent,
+                    width: 1.5,
+                  ),
+                ),
+                child: Text(
+                  '${steps[k].$1} ${steps[k].$2}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 실외배변 연습 버튼: 냄새 맡을 때 "멈추기", 볼일 직후 "칭찬하기"
+class _PottyButton extends StatelessWidget {
+  const _PottyButton({required this.c});
+  final SimController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = c.walk!;
+    final (emoji, label, sub, colors, onTap, limit) = switch (w.potty) {
+      PottyPhase.sniffing => (
+        '✋',
+        '멈추기',
+        '기다려 주기',
+        [const Color(0xFFFFC94A), const Color(0xFFE59A12)],
+        c.pottyStop,
+        5.0,
+      ),
+      PottyPhase.praise => (
+        '🍪',
+        '칭찬하기',
+        '지금 바로!',
+        [PetColors.mint, const Color(0xFF2F9E83)],
+        c.pottyPraise,
+        4.0,
+      ),
+      PottyPhase.cleanup => (
+        w.pottyPoop ? '🛍️' : '💦',
+        w.pottyPoop ? '줍기' : '물 뿌리기',
+        w.pottyPoop ? '💩를 탭해요' : '💧를 탭해요',
+        [const Color(0xFF8E7CF0), const Color(0xFF6A55D8)],
+        null,
+        0.0,
+      ),
+      _ => (
+        w.pottyPoop ? '💩' : '💧',
+        '볼일 중',
+        '조용히 기다려요',
+        [const Color(0xFF9AA5B1), const Color(0xFF6B7682)],
+        null,
+        0.0,
+      ),
+    };
+    final left = limit == 0 ? 0.0 : (1 - w.pottyT / limit).clamp(0.0, 1.0);
+    return PointerInterceptor(
+      child: GestureDetector(
+        onTap: onTap,
+        child: SizedBox(
+          width: 104,
+          height: 104,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (limit > 0)
+                SizedBox(
+                  width: 104,
+                  height: 104,
+                  child: CircularProgressIndicator(
+                    value: left,
+                    strokeWidth: 5,
+                    color: Colors.white,
+                    backgroundColor: Colors.white24,
+                  ),
+                ),
+              Container(
+                width: 92,
+                height: 92,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: colors,
+                  ),
+                  border: Border.all(color: Colors.white, width: 3),
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.first.withValues(alpha: 0.7),
+                      blurRadius: onTap == null ? 8 : 24,
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(emoji, style: const TextStyle(fontSize: 22)),
+                    Text(label, style: AppTheme.display(15)),
+                    Text(
+                      sub,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _cleanupLine(WalkResult r) {
+  if (r.skipped) {
+    return r.poop ? '🙈 응가를 치우지 않고 지나갔어요' : '🙈 쉬 자리를 그냥 두고 갔어요';
+  }
+  if (!r.poop) return r.cleaned ? '💦 쉬 자리에 물을 뿌려 정리했어요' : '';
+  final wrong = r.wrongBin > 0 ? ' (잘못 버리려다 ${r.wrongBin}번 멈칫)' : '';
+  return switch (r.disposal) {
+    'bin' => '🛍️ 직접 주워 배변봉투 수거함에 버렸어요$wrong',
+    'home' => '🛍️ 직접 주워 집 종량제 봉투에 버렸어요$wrong',
+    _ => '🛍️ 직접 주웠어요',
+  };
+}
+
 class _WalkResultOverlay extends StatelessWidget {
   const _WalkResultOverlay({required this.c});
   final SimController c;
@@ -1086,7 +1307,7 @@ class _WalkResultOverlay extends StatelessWidget {
     final gains = r.gains.entries
         .where((e) => e.key != Stat.bladder && e.value.abs() >= 1)
         .toList();
-    final peed = (r.gains[Stat.bladder] ?? 0) < -10;
+    final peed = r.relieved;
     return PointerInterceptor(
       child: Container(
         color: Colors.black45,
@@ -1116,6 +1337,61 @@ class _WalkResultOverlay extends StatelessWidget {
                     '${r.minutes}분 산책${peed ? ' · 배변 해결 🚽' : ''}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
+                  if (r.relieved) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      switch (r.praise) {
+                        'perfect' =>
+                          '🚽 실외배변 성공 + 바로 칭찬! 훈련 +${r.pottyGain.round()}',
+                        'late' =>
+                          '🚽 실외배변 성공 · 칭찬이 조금 늦었어요 (+${r.pottyGain.round()})',
+                        _ => '🚽 실외배변은 했지만 칭찬을 놓쳤어요 (+${r.pottyGain.round()})',
+                      },
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: r.praise == 'perfect'
+                            ? PetColors.mint
+                            : PetColors.orangeDeep,
+                      ),
+                    ),
+                    Text(
+                      '실외배변 훈련도 ${c.s.pottyTraining.round()}점 · 훈련될수록 집에서 오래 참아요',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.black54,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _cleanupLine(r),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: r.skipped || r.wrongBin > 0
+                            ? PetColors.orangeDeep
+                            : PetColors.mint,
+                      ),
+                    ),
+                    if (r.poop && !r.skipped)
+                      const Text(
+                        '배변봉투는 재활용이 안 되는 일반쓰레기예요. 반려견 배변봉투 수거함이 없으면 집에 가져가 종량제 봉투에 버려요.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 11.5, color: Colors.black54),
+                      ),
+                  ] else if (r.pottyMissed > 0) ...[
+                    const SizedBox(height: 6),
+                    const Text(
+                      '🚽 볼일 신호를 놓쳤어요. 킁킁대며 맴돌면 멈춰서 기다려 주세요.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: PetColors.orangeDeep,
+                      ),
+                    ),
+                  ],
                   if (r.pullsTotal > 0) ...[
                     const SizedBox(height: 6),
                     Text(

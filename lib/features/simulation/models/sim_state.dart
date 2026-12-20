@@ -33,6 +33,8 @@ class SimState {
     this.neglectHours = 0,
     this.accidents = 0,
     this.walks = 0,
+    this.pottyTraining = 0,
+    this.outdoorPotty = 0,
     this.meals = 0,
     this.pets = 0,
     this.overfeeds = 0,
@@ -86,6 +88,10 @@ class SimState {
   double neglectHours;
   int accidents;
   int walks;
+
+  /// 실외배변 훈련도 (0~100): 높을수록 집에서 오래 참고 실수가 줄어요
+  double pottyTraining;
+  int outdoorPotty;
   int meals;
   int pets;
   int overfeeds;
@@ -180,6 +186,8 @@ class SimState {
     'neglectHours': neglectHours,
     'accidents': accidents,
     'walks': walks,
+    'pottyTraining': pottyTraining,
+    'outdoorPotty': outdoorPotty,
     'meals': meals,
     'pets': pets,
     'overfeeds': overfeeds,
@@ -234,6 +242,8 @@ class SimState {
       neglectHours: d('neglectHours'),
       accidents: i('accidents'),
       walks: i('walks'),
+      pottyTraining: d('pottyTraining'),
+      outdoorPotty: i('outdoorPotty'),
       meals: i('meals'),
       pets: i('pets'),
       overfeeds: i('overfeeds'),

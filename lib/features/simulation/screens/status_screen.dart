@@ -178,6 +178,7 @@ class _Facts extends StatelessWidget {
       ('🦮', '산책', '${s.walks}번'),
       ('🤚', '쓰다듬기', '${s.pets}번'),
       ('💦', '배변 실수', '${s.accidents}번'),
+      ('🚽', '실외배변', '${s.pottyTraining.round()}점'),
     ];
     return Row(
       children: [
