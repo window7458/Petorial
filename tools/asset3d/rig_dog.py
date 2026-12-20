@@ -33,6 +33,17 @@ bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 for o in [o for o in bpy.context.scene.objects if o.type != 'MESH']: bpy.data.objects.remove(o)
 dog.name = 'Dog'
 
+# TRELLIS가 그림자를 바닥판으로 같이 만든 경우가 있어서, 맨 아래의 얇은 면(바닥판·발바닥)은 지운다
+bm = bmesh.new(); bm.from_mesh(dog.data)
+bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+zs = [v.co.z for v in bm.verts]; z0, H0 = min(zs), max(zs) - min(zs)
+kill = [f for f in bm.faces if all(v.co.z < z0 + 0.02 * H0 for v in f.verts)]
+if kill: bmesh.ops.delete(bm, geom=kill, context='FACES')
+loose = [v for v in bm.verts if not v.link_faces]
+if loose: bmesh.ops.delete(bm, geom=loose, context='VERTS')
+bm.to_mesh(dog.data); bm.free()
+print('floor faces removed', len(kill))
+
 def verts():
     return [dog.matrix_world @ v.co for v in dog.data.vertices]
 
@@ -123,10 +134,16 @@ def seg_dist(p, a, b):
     ab = b - a; t = max(0, min(1, (p - a).dot(ab) / ab.length_squared)); return (a + ab * t - p).length
 groups = {n: dog.vertex_groups.new(name=n) for n in BONES if n != 'root'}
 leg_top = spine_z - 0.02 * HEIGHT
+NECK_DIR = (neck_top - chest).normalized()
 for v in dog.data.vertices:
     p = v.co
-    # 머리(귀 포함)는 통째로 머리 뼈에: 머리가 찢어지지 않게
-    if p.y < neck_top.y and p.z > neck_top.z - 0.04 * HEIGHT:
+    # 머리(귀 포함)는 통째로 머리 뼈에 (머리가 찢어지지 않게), 목과의 경계는 부드럽게 섞음
+    # 경계면 = 목 뼈에 수직이고 목 끝(neck_top)을 지나는 면. 그 너머(머리 뒤통수·귀 포함)는 머리
+    band = 0.08 * HEIGHT
+    sd = (p - neck_top).dot(NECK_DIR) / band + 0.5
+    wh = min(1, max(0, sd)) if p.y < chest.y else 0.0
+    wh = wh * wh * (3 - 2 * wh)
+    if wh > 0.995:
         groups['head'].add([v.index], 1.0, 'REPLACE'); continue
     cand = []
     for n, (a, b) in BONES.items():
@@ -139,9 +156,11 @@ for v in dog.data.vertices:
         if n.startswith('tail') and p.y < hip.y: continue
         if n in ('head', 'neck') and p.y > chest.y + 0.05 * HEIGHT: continue
         cand.append((seg_dist(p, a, b), n))
+    if wh > 0.005: cand = [c for c in cand if c[1] != 'head']
     cand.sort(); cand = cand[:2]
     w = [1 / (d + 0.01 * HEIGHT) ** 4 for d, _ in cand]; tot = sum(w)
-    for (d, n), wi in zip(cand, w): groups[n].add([v.index], wi / tot, 'REPLACE')
+    for (d, n), wi in zip(cand, w): groups[n].add([v.index], (1 - wh) * wi / tot if wh > 0.005 else wi / tot, 'REPLACE')
+    if wh > 0.005: groups['head'].add([v.index], wh, 'REPLACE')
 dog.parent = arm
 mod = dog.modifiers.new('Armature', 'ARMATURE'); mod.object = arm
 
