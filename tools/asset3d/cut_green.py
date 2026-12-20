@@ -15,7 +15,9 @@ def cut(path, names, out_dir):
     sizes = ndimage.sum(mask, lab, range(1, n + 1))
     keep = [i + 1 for i, s in enumerate(sizes) if s > 3000]
     boxes = sorted((ndimage.find_objects(lab)[k - 1], k) for k in keep)
-    boxes.sort(key=lambda t: t[0][1].start)
+    # 읽는 순서: 위 줄부터 왼쪽→오른쪽 (2x2 시트면 1 2 / 3 4)
+    rowh = a.shape[0] / 2
+    boxes.sort(key=lambda t: (int(((t[0][0].start + t[0][0].stop) / 2) // rowh), t[0][1].start))
     out = []
     for (sl, k), nm in zip(boxes, names):
         ys, xs = sl; pad = 6
