@@ -199,6 +199,7 @@ class SimController extends ChangeNotifier {
   DateTime _lastSave = DateTime.now();
   StreamSubscription<StageEvent>? _stageSub;
   String _base = 'Idle';
+  String _mood = '';
 
   Stream<SimFeedback> get feedback => _feedback.stream;
   Stream<StageEvent> get stageEvents => stage.events;
@@ -1427,6 +1428,28 @@ class SimController extends ChangeNotifier {
     if (force || base != _base) {
       _base = base;
       stage.call('setBase', [base]);
+    }
+    // 상태에 맞는 표정 (stage.html 의 MOODS). 급한 것부터
+    final mood = s.sleeping
+        ? ''
+        : st[Stat.health] < 40
+        ? 'sad'
+        : st[Stat.fullness] < 25
+        ? 'hungry'
+        : st[Stat.bladder] > 85
+        ? 'flustered'
+        : st[Stat.energy] < 20
+        ? 'sleepy'
+        : st[Stat.happiness] < 15
+        ? 'angry'
+        : st[Stat.happiness] < 30
+        ? 'sulky'
+        : st[Stat.happiness] > 85
+        ? 'smile'
+        : '';
+    if (force || mood != _mood) {
+      _mood = mood;
+      stage.call('setMood', [mood, true]);
     }
   }
 

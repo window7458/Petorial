@@ -10,20 +10,22 @@ NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 
 # 옆모습 주둥이가 양옆 막대로 튀어나온 견종: 코끝에서 뒤로 (거리, 허용 반폭) + 높이 범위 (m)
 MUZZLE = {
-    'shiba': ((0, .016), (.01, .022), (.02, .028), (.03, .031), (.035, .036), (.05, .2)),
+    'shiba': ((0, .015), (.01, .020), (.02, .025), (.03, .0295), (.04, .036), (.05, .2)),
     'corgi': ((0, .012), (.01, .019), (.02, .027), (.03, .030), (.04, .033), (.05, .037), (.062, .043), (.075, .2)),
     'chihuahua': ((0, .011), (.012, .013), (.02, .016), (.03, .021), (.04, .026), (.05, .034), (.06, .041), (.075, .2)),
 }
-MUZZLE_Y = {'shiba': (.30, .347), 'corgi': (.245, .297), 'chihuahua': (.295, .335)}
+MUZZLE_Y = {'shiba': (.298, .3445), 'corgi': (.245, .297), 'chihuahua': (.295, .335)}
+MUZZLE_X = {'shiba': -.0055}      # 코가 가운데에서 벗어난 만큼
 MUZZLE_FLOOR = {'shiba': .305, 'corgi': .268, 'chihuahua': .30}      # 막대 끝이 턱 아래로 늘어지지 않게
-MUZZLE_BRIGHT = {'shiba': 110, 'corgi': 170, 'chihuahua': 140}        # 이보다 어두운 자리(코·입선)는 색을 안 가져옴
+MUZZLE_BRIGHT = {'shiba': 135, 'corgi': 170, 'chihuahua': 140}        # 이보다 어두운 자리(코·입선)는 색을 안 가져옴
 
 def trim_muzzle(pos, uv, idx, name, tex):
     """막대를 주둥이 옆면까지 눌러 넣고, 그 자리 색은 가장 가까운 정상 피부에서 가져옴. src = 새 정점이 온 원래 정점 번호."""
     z, w = np.array(MUZZLE[name]).T; lo, hi = MUZZLE_Y[name]
     lim = np.interp(pos[:, 2].max() - pos[:, 2], z, w)
-    ok = (pos[:, 1] < lo) | (pos[:, 1] > hi) | (np.abs(pos[:, 0]) <= lim)
-    new = pos.copy(); new[~ok, 0] = np.sign(pos[~ok, 0]) * lim[~ok]
+    x0 = MUZZLE_X.get(name, 0); dx = pos[:, 0] - x0
+    ok = (pos[:, 1] < lo) | (pos[:, 1] > hi) | (np.abs(dx) <= lim)
+    new = pos.copy(); new[~ok, 0] = x0 + np.sign(dx[~ok]) * lim[~ok]
     new[~ok, 1] = np.maximum(new[~ok, 1], MUZZLE_FLOOR[name])
     if name == 'chihuahua': new[~ok, 2] = np.minimum(new[~ok, 2], pos[:, 2].max() - .024)   # 막대가 코보다 앞으로 나와 있음
     t = idx.reshape(-1, 3); bad = np.where((~ok)[t].any(1))[0]

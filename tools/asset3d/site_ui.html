@@ -1,0 +1,59 @@
+<style>
+#ui{position:fixed;inset:auto 0 0 0;z-index:5;background:#fff8ec;color:#4b3322;border-radius:22px 22px 0 0;padding:10px 0 12px;box-shadow:0 -6px 22px rgba(80,50,20,.18);font:400 16px/1.35 "Jua",system-ui,sans-serif;touch-action:pan-x}
+#ui .r{display:flex;gap:8px;overflow-x:auto;padding:4px 14px;scrollbar-width:none}
+#ui button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#f1e2cb;color:inherit;font:inherit;cursor:pointer}
+#ui button[aria-pressed=true]{background:#e86f2d;color:#fff}#ui #mood{padding-top:8px;padding-bottom:8px}#ui #mood button{background:#dfeadb}#ui #mood button[aria-pressed=true]{background:#3f7d4b}
+#ui .act button{background:#4b3322;color:#fff}
+#ui button:focus-visible{outline:3px solid #2a6fd6;outline-offset:-3px}
+#tip{margin:2px 16px 4px;min-height:21px}
+#top{position:fixed;left:14px;top:12px;z-index:5;margin:0;font:400 24px/1.1 "Jua",system-ui,sans-serif;color:#4b3322;background:#fff8ecdd;padding:8px 14px;border-radius:16px;pointer-events:none}
+</style>
+<h1 id="top">펫토리얼 <span id="who">시바견</span></h1>
+<div id="ui"><p id="tip" role="status"></p><div class="r act" id="act"></div><div class="r" id="mood"></div><div class="r" id="scn"></div><div class="r" id="brd"></div></div>
+<script>
+{
+const B=[['shiba','시바견'],['jindo','진돗개'],['corgi','웰시코기'],['golden','골든 리트리버'],['maltese','말티즈'],['poodle','토이 푸들'],['shihtzu','시츄'],['bichon','비숑 프리제'],['pomeranian','포메라니안'],['chihuahua','치와와'],['yorkie','요크셔 테리어'],['dachshund','닥스훈트'],['frenchie','프렌치 불도그'],['beagle','비글'],['schnauzer','미니어처 슈나우저'],['spitz','일본 스피츠'],['bordercollie','보더 콜리'],['samoyed','사모예드'],['labrador','래브라도 리트리버'],['mix','믹스견']];
+const LONG=['maltese','poodle','shihtzu','bichon','yorkie','schnauzer'], ALL=['house','stairs','toybox','nosework','sofa','rug','window','lamp','plant','frame'], WALL=['cream','mint','pink','sky'];
+const M=[['','자동'],['smile','웃음'],['happy','행복'],['sad','슬픔'],['angry','화남'],['sulky','삐짐'],['flustered','당황'],['hungry','배고픔'],['sleepy','졸림']];
+const MT={'':'상황에 맞는 표정을 지어요.',smile:'기분이 좋아서 웃어요.',happy:'신나서 혀를 내밀고 폴짝거려요.',sad:'시무룩해요.',angry:'화가 났어요!',sulky:'흥, 삐졌어요.',flustered:'어쩔 줄 몰라요.',hungry:'배고파서 침을 흘려요.',sleepy:'꾸벅꾸벅 졸아요.'};
+let feel='', near=false, breed='shiba', scene='home', wall=0, asleep=false, bowl=0;
+const $=i=>document.getElementById(i), P=()=>window.petory, tip=t=>$('tip').textContent=t;
+const wake=()=>{ if(asleep){asleep=false;P().showProp('zzz',false);P().setBase('Idle');} };
+const S={
+ home:['집','강아지가 알아서 돌아다녀요. 강아지를 눌러 쓰다듬어 보세요.',()=>P().setScene('home'),[
+  ['밥 주기',()=>{wake();clearTimeout(bowl);P().showProp('bowl',true);P().play('Eating',{repetitions:3});bowl=setTimeout(()=>P().showProp('bowl',false),7000);tip('냠냠 먹고 있어요.')}],
+  ['간식 던지기',()=>{wake();P().startTreat();tip('바닥을 누르면 그쪽으로 간식을 던져요.')}],
+  ['재우기',()=>{asleep=true;P().setBase('Sleep');P().showProp('zzz',true);tip('숨숨집으로 자러 가요.')}],['깨우기',()=>{wake();tip('일어났어요.')}],
+  ['벽지 바꾸기',()=>{wall=(wall+1)%4;P().setDecor(ALL,WALL[wall])}]]],
+ yard:['마당','잔디를 누르면 공을 던져요. 강아지가 물어 와요.',()=>{P().setScene('yard');P().startFetch()},[]],
+ walk:['산책','강아지가 줄을 당기면 "줄 짧게"를 눌러 주세요.',()=>{P().setScene('walk');P().startLeash();P().showBins()},[
+  ['줄 짧게',()=>{P().setLeashShort(true);setTimeout(()=>P().setLeashShort(false),1500)}],
+  ['멈추기',()=>P().pauseWalk(true)],['다시 걷기',()=>P().pauseWalk(false)]]],
+ bath:['목욕','강아지를 문질러서 씻겨 주세요.',()=>{P().setScene('bath');P().startBath()},[]],
+ salon:['미용','강아지를 문질러서 빗고 털을 잘라 주세요.',()=>{P().setScene('salon');P().startSalon(LONG.includes(breed))},[['돌려 보기',()=>P().salonTurn()]]]};
+const row=(el,list,cur,fn)=>{ if(!el.children.length) for(const [id,n] of list){const b=document.createElement('button');b.type='button';b.textContent=n;b.dataset.id=id;b.onclick=()=>fn(id);el.append(b);} for(const b of el.children)b.setAttribute('aria-pressed',b.dataset.id===cur); };
+function mood(id){ wake(); if(scene!=='home')go('home'); feel=id; P().setMood(id||null); near=!!id; P().lookFace(near); draw(); tip(MT[id]); }
+function calm(){ feel=''; near=false; P().setMood(null); P().lookFace(false); }
+function go(id){ calm(); wake(); P().showProp('bowl',false); scene=id; draw(); tip(S[id][1]); S[id][2](); }
+function pick(id){ breed=id; draw(); P().setBreed(id); if(scene==='salon')S.salon[2](); }
+function draw(){
+ row($('mood'),M,feel,mood); row($('scn'),Object.entries(S).map(([k,v])=>[k,v[0]]),scene,go); row($('brd'),B,breed,pick);
+ $('who').textContent=B.find(b=>b[0]===breed)[1];
+ $('act').replaceChildren(...S[scene][3].map(([n,f])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>{calm();draw();f()};return b}));
+}
+const BATH=['비누칠하듯 문질러 주세요.','샤워기로 헹궈 주세요.','드라이기로 말려 주세요.'];
+window.PetoryBridge={postMessage(m){const e=JSON.parse(m);
+ if(e.type==='ready'){P().setBreed(breed);P().setDecor(ALL,'cream');tip(S.home[1]);}
+ if(e.type==='tapDog'&&scene==='home'&&!asleep){P().play('Idle_HitReact_Right');tip('기분이 좋대요!');}
+ if(e.type==='treatEaten')tip('간식을 맛있게 먹었어요.');
+ if(e.type==='fetchReturned')tip('공을 '+e.count+'번 물어 왔어요. 또 던져 주세요.');
+ if(e.type==='pull')tip('줄을 당겨요! "줄 짧게"를 눌러 주세요.');
+ if(e.type==='pullResult')tip(e.ok?'잘했어요. 다시 옆에서 걸어요.':'강아지가 끌고 갔어요. 다음엔 줄을 짧게 잡아 보세요.');
+ if(e.type==='bathStep')tip('목욕 '+(e.step+1)+'단계: '+Math.round(e.progress*100)+'%');
+ if(e.type==='groomStep')tip('미용 '+(e.step+1)+'단계: '+Math.round(e.progress*100)+'%');
+ if(e.type==='groomWiggle'&&e.on)tip('강아지가 움직여요! 잠깐 손을 떼 주세요.');
+ if(e.type==='bathDone')tip('목욕이 끝났어요.'); if(e.type==='groomDone')tip('미용이 끝났어요. 예뻐졌어요!');
+}};
+draw();
+}
+</script>
