@@ -177,7 +177,14 @@ class SimController extends ChangeNotifier {
 
   /// 가위·클리퍼로 미는 장모 견종인지 (나머지는 단모·이중모)
   bool get longCoat =>
-      const {'maltese', 'poodle', 'shihtzu', 'bichon'}.contains(s.breedId);
+      const {
+        'maltese',
+        'poodle',
+        'shihtzu',
+        'bichon',
+        'yorkie',
+        'schnauzer',
+      }.contains(s.breedId);
   List<(String, String, String)> get groomSteps =>
       longCoat ? groomStepsLong : groomStepsShort;
 

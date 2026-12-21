@@ -33,12 +33,13 @@ simulation/
 ├─ models/                          상태·지출·준비도 모델
 ├─ stage/                           3D 화면 다리 (웹: iframe, 모바일: WebView)
 ├─ screens/  widgets/  util/
-assets/simulation/stage/stage.html  three.js 장면 + 미니게임 + 강아지(견종 9종)
+assets/simulation/stage/stage.html  three.js 장면 + 미니게임 + 강아지(견종 20종)
 ```
 
 - 시간은 **실제 시간** 기준으로 흐름. 메뉴 → 시간 배속에서 ×60, ×360 으로 빠르게 볼 수 있음.
 - 메뉴 → "돌발 이벤트 바로 보기"로 이벤트를 바로 띄울 수 있음 (테스트·발표용).
-- 강아지: `stage.html` 의 `BREEDS`(9종: 털색·무늬·귀·꼬리·다리·크기)로 코드에서 만든 아기 강아지 + 털 셸 셰이더. 동작은 `ANIMS`. 견종 특성(비용·활동량)은 `data/breeds.dart`.
+- 강아지: `dog_<견종>.glb` 20종 (실사 모델 + 뼈대 + 동작). `glb.js` 로 읽고 `buildRealDog` 가 털 셸을 입힘. 크기·털 길이는 `REAL`, 동작 이름은 `ANIMS`(시간·콜백)와 GLB 클립을 `CLIP` 으로 연결. GLB 를 못 읽으면 `BREEDS` 값으로 만든 도형 강아지가 대신 나옴. 견종 특성(비용·활동량)은 `data/breeds.dart`.
+- 소품·바닥: `prop_*.glb` 는 `useProp` 이 도형 가구 자리에 끼워 넣음, 바닥·벽 사진은 `tex_*.jpg`. 새 GLB 는 `tools/asset3d/pack_app.py` 로 줄여서 이 폴더에 바로(하위 폴더 없이) 넣음 (모바일 서버가 파일 이름만 봄).
 - 장면(집·마당·산책로·욕실)은 `stage.html` 안에서 three.js 도형으로 만듦. 집에서는 강아지가 스스로 돌아다님(`homeWander`).
 - 건강 관련 이벤트(`medical: true`)는 결과 화면에 "진단 아님, 병원 방문" 안내가 자동으로 붙음. 수의사 감수 전 정보라 출처 확인 필요.
 

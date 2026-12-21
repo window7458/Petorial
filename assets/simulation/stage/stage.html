@@ -6,7 +6,8 @@
 <title>Petorial Stage</title>
 <!--
   Petorial 3D 스테이지 (A영역: 입양 전 시뮬레이션)
-  - three.js 로 장면(집·마당·산책로·욕실)과 아기 강아지(견종 9종, 털 셸 셰이더)를 코드로 그림
+  - three.js 로 장면(집·마당·산책로·욕실)과 아기 강아지(견종 20종)를 그림
+  - 강아지 dog_<견종>.glb, 소품 prop_*.glb, 바닥·벽 tex_*.jpg (만드는 법: tools/asset3d). 파일을 못 읽으면 코드로 만든 도형이 대신 나옴
   - 미니게임: 간식 던지기 / 마당 공놀이 / 리드줄 산책 훈련·실외배변 연습 / 욕조 목욕 / 애견 미용(빗질·클리퍼·가위) / 방석에서 잠자기
   - Flutter 웹: iframe + postMessage({petoryCall:[method, ...args]})
   - Flutter 모바일: WebView runJavaScript("petory.method(...)"), 이벤트는 PetoryBridge 채널
@@ -49,6 +50,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { mergeGeometries } from './BufferGeometryUtils.js';
+import { loadGLB } from './glb.js';
 
 // ---------------- 조절값 ----------------
 const CUTE = {
@@ -135,8 +137,18 @@ const wallTex = canvasTex(256, 256, (g, w, h) => {
   }
   noise(g, w, h, 900, ['rgba(255,255,255,.18)', 'rgba(160,130,90,.06)']);
 }, 6, 3);
+let wallId = 'cream';
 function setWallpaper(id) {
-  wallColors = WALLPAPERS[id] || WALLPAPERS.cream;
+  wallId = WALLPAPERS[id] ? id : 'cream';
+  const want = wallId;
+  photo(`wall_${want}`)
+    .then(im => { if (want !== wallId) return; wallTex.dispose(); wallTex.image = im; wallTex.repeat.set(10, 4); wallTex.needsUpdate = true; })
+    .catch(() => { if (want === wallId) drawWallpaper(want); });
+}
+const wallCanvas = wallTex.image;
+function drawWallpaper(id) {
+  wallColors = WALLPAPERS[id];
+  wallTex.dispose(); wallTex.image = wallCanvas; wallTex.repeat.set(6, 3);
   const c = wallTex.image, g = c.getContext('2d'), w = c.width, h = c.height;
   g.clearRect(0, 0, w, h);
   g.fillStyle = wallColors[0]; g.fillRect(0, 0, w, h);
@@ -183,6 +195,20 @@ const skyTex = canvasTex(4, 256, (g, w, h) => {
 });
 skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping;
 
+// 실사 바닥·벽 사진으로 바꾸기 (못 읽으면 위에서 그린 캔버스 무늬 그대로)
+function photo(name) {
+  return new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = fail; im.src = `tex_${name}.jpg`; });
+}
+function photoTex(tex, name, rx, ry) {
+  photo(name).then(im => { tex.dispose(); tex.image = im; tex.repeat.set(rx, ry); tex.needsUpdate = true; }).catch(() => {});
+}
+photoTex(carpetTex, 'floor_wood', 6, 6);
+photoTex(grassTex, 'grass', 50, 50);
+photoTex(yardGrassTex, 'grass', 38, 38);
+photoTex(pathTex, 'path', 1, 57);
+photoTex(bathWallTex, 'bath_tile', 8, 4);
+photoTex(salonFloorTex, 'salon_floor', 5, 5);
+
 const mat = (color, rough = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, ...extra });
 const shadowed = (o) => { o.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); return o; };
 function plane(w, h, m) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.receiveShadow = true; return p; }
@@ -197,10 +223,31 @@ function tree(s = 1) {
   return shadowed(g);
 }
 
+// 도형으로 만든 물건(group)을 실사 GLB 로 바꿈. fit: { w | h | d: 미터 }, 바닥 가운데가 (x, y, z), ry 회전.
+// keep: 남겨 둘 자식(조명 등). 못 읽으면 도형이 그대로 보임.
+async function useProp(group, name, { w, h, d, x = 0, y = 0, z = 0, ry = 0, rx = 0, keep = [], kind } = {}) {
+  try {
+    const { scene: g, meshes } = await loadGLB(`prop_${name}.glb`);
+    const holder = new THREE.Group();
+    g.rotation.set(rx, ry, 0);
+    holder.add(g); holder.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(g, true), size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+    g.position.set(-c.x, -b.min.y, -c.z);
+    holder.scale.setScalar(w ? w / size.x : h ? h / size.y : d / size.z);
+    holder.position.set(x, y, z);
+    for (const o of [...group.children]) if (!keep.includes(o)) group.remove(o);
+    group.add(holder);
+    for (const m of meshes) { m.castShadow = m.receiveShadow = true; if (kind) { m.userData.kind = kind; binParts.push(m); } }
+    return holder;
+  } catch (e) { console.warn('소품 GLB 실패', name, e); return null; }
+}
+
 // ============================================================
 // 집 꾸미기 가구 (상점에서 산 것만 보임)
 // ============================================================
 const furniture = {};
+// GLB 마다 앞면이 다른 쪽을 봐서, 앞이 +Z 를 보게 돌리는 각도
+const FRONT = { sofa: 0, stairs: 0, frame: 0, house: 0, tub: -Math.PI / 2, bin: -Math.PI / 2 };
 const HOUSE_POS = new THREE.Vector3(0.95, 0, -0.85);
 function place(o, p, r) { o.position.set(...p); if (r) o.rotation.set(...r); return o; }
 function box(w, h, d, m, x, y, z) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; }
@@ -215,13 +262,13 @@ function buildFurniture() {
     g.add(box(1.1, 0.34, 0.12, m, 0, 0.36, -0.2));
     g.add(box(0.1, 0.24, 0.5, m, -0.55, 0.28, 0)); g.add(box(0.1, 0.24, 0.5, m, 0.55, 0.28, 0));
     for (const [x, z] of [[-0.5, -0.2], [0.5, -0.2], [-0.5, 0.2], [0.5, 0.2]]) g.add(box(0.04, 0.06, 0.04, leg, x, 0.03, z));
-    add('sofa', g, 0.35, 0, -1.28);
+    add('sofa', g, 0.35, 0, -1.28); useProp(g, 'sofa', { w: 1.15, ry: FRONT.sofa });
   }
   // 강아지 계단 (소파 옆)
   {
     const g = new THREE.Group(), m = mat(0xd8c3a5, 1);
     for (let i = 0; i < 3; i++) g.add(box(0.28, 0.07 * (i + 1), 0.12, m, 0, 0.035 * (i + 1), 0.24 - i * 0.12));
-    add('stairs', g, -0.38, 0, -1.2);
+    add('stairs', g, -0.38, 0, -1.2); useProp(g, 'pet_stairs', { h: 0.26, ry: FRONT.stairs });
   }
   // 액자
   {
@@ -236,7 +283,7 @@ function buildFurniture() {
     art.wrapS = art.wrapT = THREE.ClampToEdgeWrapping;
     const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.28), new THREE.MeshStandardMaterial({ map: art, roughness: 0.9 }));
     pic.position.z = 0.014; g.add(pic);
-    add('frame', g, -0.55, 1.05, -1.585);
+    add('frame', g, -0.55, 1.05, -1.585); useProp(g, 'paw_frame', { h: 0.42, y: -0.21, z: 0.01, ry: FRONT.frame });
   }
   // 화분 (아레카야자: 반려견에게 비교적 안전한 식물)
   {
@@ -251,7 +298,7 @@ function buildFurniture() {
       l.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45);
       g.add(l);
     }
-    add('plant', g, -1.15, 0, -1.25);
+    add('plant', g, -1.15, 0, -1.25); useProp(g, 'areca_palm', { h: 0.8 });
   }
   // 스탠드 조명
   {
@@ -261,7 +308,7 @@ function buildFurniture() {
     const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.18, 0.2, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0xfff1cf, emissive: 0xffd58a, emissiveIntensity: 0.6, side: THREE.DoubleSide }));
     shade.position.y = 1.08; g.add(shade);
     const light = new THREE.PointLight(0xffc982, 1.2, 2.5); light.position.y = 1.0; g.add(light);
-    add('lamp', g, 1.25, 0, -1.25);
+    add('lamp', g, 1.25, 0, -1.25); useProp(g, 'floor_lamp', { h: 1.2, keep: [light] });
   }
   // 동그란 러그
   {
@@ -274,7 +321,7 @@ function buildFurniture() {
     const r = new THREE.Mesh(new THREE.CircleGeometry(0.8, 48), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, transparent: true }));
     r.rotation.x = -Math.PI / 2; r.scale.set(1.25, 0.9, 1);
     const g = new THREE.Group(); g.add(r);
-    add('rug', g, 0, 0.004, -0.1);
+    add('rug', g, 0, 0.004, -0.1); useProp(g, 'rug', { w: 1.9 });
   }
   // 미끄럼 방지 퍼즐매트
   {
@@ -290,7 +337,7 @@ function buildFurniture() {
     g.add(place(new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), mat(0xc9e548, 0.7)), [0.04, 0.19, 0.02]));
     g.add(place(new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.016, 8, 20), mat(0xf27ba0, 0.6)), [-0.06, 0.2, -0.02], [0.4, 0, 0.6]));
     g.add(place(new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.12, 4, 8), mat(0x6fb3e0, 0.6)), [0, 0.22, -0.06], [0.3, 0, 0.8]));
-    add('toybox', g, 1.1, 0, -0.25);
+    add('toybox', g, 1.1, 0, -0.25); useProp(g, 'toy_basket', { h: 0.3 });
   }
   // 노즈워크 매트
   {
@@ -301,7 +348,7 @@ function buildFurniture() {
       const t = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.04, 6), mat(cols[i % cols.length], 1));
       t.position.set(rand(-0.18, 0.18), 0.035, rand(-0.18, 0.18)); g.add(t);
     }
-    add('nosework', g, -1.1, 0, 0.25);
+    add('nosework', g, -1.1, 0, 0.25); useProp(g, 'nosework_mat', { w: 0.5 });
   }
   // 숨숨집 (강아지 집)
   {
@@ -314,7 +361,7 @@ function buildFurniture() {
     g.add(box(W, 0.08, T, wall, 0, H - 0.04, D / 2));
     const r = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.26, 4), roof); r.position.y = H + 0.13; r.rotation.y = Math.PI / 4; g.add(r);
     g.add(box(W - 0.04, 0.03, D - 0.04, mat(0xf3e8ff, 1), 0, 0.015, 0));
-    add('house', g, HOUSE_POS.x, 0, HOUSE_POS.z, -0.5);
+    add('house', g, HOUSE_POS.x, 0, HOUSE_POS.z, -0.5); useProp(g, 'hideout', { h: 0.72, ry: FRONT.house });
   }
   // 창문
   {
@@ -355,6 +402,7 @@ const scenes = {};
   cushion.position.y = 0.035; bed.add(cushion);
   bed.position.copy(BED_POS);
   g.add(shadowed(bed));
+  useProp(bed, 'dog_bed', { w: 0.72 });
   g.add(buildFurniture());
   scenes.home = { group: g, bg: new THREE.Color(0xefe3d1) };
 }
@@ -388,7 +436,7 @@ const signTex = (bg, fg, l1, l2) => {
 };
 const binStation = new THREE.Group();
 const binParts = [];
-function makeBin(kind, color, lid, sign, x) {
+function makeBin(kind, color, lid, sign, x, glb, fit) {
   const b = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.34, 0.18), mat(color, 0.6)); body.position.y = 0.17; b.add(body);
   const top = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.2), mat(lid, 0.5)); top.position.y = 0.36; b.add(top);
@@ -397,9 +445,11 @@ function makeBin(kind, color, lid, sign, x) {
   b.position.set(x, 0, 0); b.rotation.y = -0.35;
   b.traverse(c => { if (c.isMesh) { c.userData.kind = kind; binParts.push(c); c.castShadow = true; } });
   binStation.add(b);
+  sg.userData.kind = kind;
+  useProp(b, glb, { ...fit, keep: [sg], kind }).then(o => { if (o) sg.position.set(0, fit.h + 0.08, 0); });
 }
-makeBin('pet', 0x3fa66b, 0x2c7a4e, signTex('#ffffff', '#2c7a4e', '🐾 반려견', '배변봉투'), 0.5);
-makeBin('recycle', 0x3d7fd1, 0x2a5ea0, signTex('#ffffff', '#2a5ea0', '♻️ 재활용', '분리수거'), 0.8);
+makeBin('pet', 0x3fa66b, 0x2c7a4e, signTex('#ffffff', '#2c7a4e', '🐾 반려견', '배변봉투'), 0.5, 'waste_bin', { h: 0.62, ry: FRONT.bin });
+makeBin('recycle', 0x3d7fd1, 0x2a5ea0, signTex('#ffffff', '#2a5ea0', '♻️ 재활용', '분리수거'), 0.8, 'recycle_bin', { h: 0.46 });
 {
   // 남의 화단 (꽃이 심긴 화분 상자)
   const f = new THREE.Group();
@@ -411,6 +461,7 @@ makeBin('recycle', 0x3d7fd1, 0x2a5ea0, signTex('#ffffff', '#2a5ea0', '♻️ 재
   f.position.set(-0.62, 0, 0.2);
   f.traverse(c => { if (c.isMesh) { c.userData.kind = 'flower'; binParts.push(c); c.castShadow = true; } });
   binStation.add(f);
+  useProp(f, 'flower_bed', { w: 0.55, kind: 'flower' });
 }
 binStation.visible = false;
 {
@@ -450,11 +501,18 @@ let water;
   water = new THREE.Mesh(new THREE.BoxGeometry(W - 2 * T, 0.12, D - 2 * T), new THREE.MeshStandardMaterial({ color: 0x9fd8f0, transparent: true, opacity: 0.45, roughness: 0.1 }));
   water.position.y = T + 0.06; tub.add(water);
   tub.position.set(0, 0, -0.1);
+  useProp(tub, 'dog_bathtub', { d: 0.72, ry: FRONT.tub, keep: [water] }).then(o => { if (o) water.scale.set(0.86, 1, 0.8); });
   g.add(shadowed(tub));
   water.castShadow = false;
   // 수건걸이
   const towel = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 0.02), mat(0xffb3c7, 0.95));
   towel.position.set(0.95, 0.75, -0.73); g.add(towel);
+  // 선반 위 샴푸·수건
+  const rack = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.02, 0.2), mat(0xd9b48c, 0.7)); rack.position.set(-0.22, 0.74, -0.72); g.add(shadowed(rack));
+  const things = new THREE.Group(); things.position.set(-0.22, 0.75, -0.72); g.add(things);
+  useProp(things, 'towel', { w: 0.26, x: -0.14, });
+  const soap = new THREE.Group(); soap.position.copy(things.position); g.add(soap);
+  useProp(soap, 'shampoo', { h: 0.17, x: 0.14, ry: Math.PI / 2 });
   // 욕조 밖 발매트 (말리는 곳)
   const mat2 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.012, 0.5), mat(0xffc9d6, 1));
   mat2.position.set(0, 0.006, BATH_MAT_Z); mat2.receiveShadow = true; g.add(mat2);
@@ -487,11 +545,18 @@ const SALON_FLOOR = -0.62;
   }
   // 선반 위 샴푸·빗
   const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.12), mat(0xd9b48c, 0.7)); shelf.position.set(-0.5, 0.34, -0.83); g.add(shelf);
+  const bottles = new THREE.Group(), tools = new THREE.Group(); g.add(bottles, tools);
   [[0xff9fb7, -0.66], [0x8fd3c7, -0.57], [0xffd36b, -0.48]].forEach(([c, x]) => {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.1, 16), mat(c, 0.35)); b.position.set(x, 0.4, -0.82); g.add(b);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.025, 12), mat(0xffffff, 0.4)); cap.position.set(x, 0.462, -0.82); g.add(cap);
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.1, 16), mat(c, 0.35)); b.position.set(x, 0.4, -0.82); bottles.add(b);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.025, 12), mat(0xffffff, 0.4)); cap.position.set(x, 0.462, -0.82); bottles.add(cap);
   });
-  const comb = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.012, 0.03), mat(0x8a6bd1, 0.5)); comb.position.set(-0.33, 0.356, -0.82); g.add(comb);
+  const comb = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.012, 0.03), mat(0x8a6bd1, 0.5)); comb.position.set(-0.33, 0.356, -0.82); tools.add(comb);
+  useProp(bottles, 'shampoo', { h: 0.13, x: -0.5, y: 0.35, z: -0.83 });
+  useProp(tools, 'slicker_brush', { w: 0.15, x: -0.36, y: 0.35, z: -0.83, ry: Math.PI / 2 });
+  // 테이블 위 클리퍼·가위
+  const clip = new THREE.Group(), snip = new THREE.Group(); g.add(clip, snip);
+  useProp(clip, 'clipper', { d: 0.13, x: 0.33, z: 0.12 });
+  useProp(snip, 'scissors', { d: 0.14, x: 0.26, z: 0.15, ry: Math.PI / 2 });
   shadowed(g);
   floor.castShadow = false; wall.castShadow = false;
   scenes.salon = { group: g, bg: new THREE.Color(0xf7e8ec) };
@@ -510,16 +575,17 @@ const bowl = new THREE.Group();
   bowl.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 40), mat(0xf27ba0, 0.4, { side: THREE.DoubleSide })));
   const food = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.05, 0.02, 32), mat(0x9a5b2e, 0.9)); food.position.y = 0.03; bowl.add(food);
 }
-shadowed(bowl); bowl.visible = false; scene.add(bowl);
-const ball = new THREE.Mesh(new THREE.SphereGeometry(0.038, 32, 24), mat(0xc9e548, 0.7));
-ball.castShadow = true; ball.visible = false; scene.add(ball);
+shadowed(bowl); bowl.visible = false; scene.add(bowl); useProp(bowl, 'food_bowl', { w: 0.19 });
+const ball = new THREE.Group();
+ball.add(new THREE.Mesh(new THREE.SphereGeometry(0.038, 32, 24), mat(0xc9e548, 0.7)));
+shadowed(ball); ball.visible = false; scene.add(ball); useProp(ball, 'tennis_ball', { h: 0.076, y: -0.038 });
 const treat = new THREE.Group();
 {
   const m = mat(0xc9874a, 0.7);
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.07, 12), m); bar.rotation.z = Math.PI / 2; treat.add(bar);
   for (const x of [-0.04, 0.04]) for (const z of [-0.012, 0.012]) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 10), m); k.position.set(x, 0, z); treat.add(k); }
 }
-shadowed(treat); treat.visible = false; scene.add(treat);
+shadowed(treat); treat.visible = false; scene.add(treat); useProp(treat, 'chew_bone', { w: 0.1, y: -0.015 });
 // 리드줄
 const leashMat = new THREE.MeshStandardMaterial({ color: 0xe8574a, roughness: 0.5 });
 const leash = new THREE.Mesh(new THREE.BufferGeometry(), leashMat);
@@ -546,6 +612,28 @@ const BREEDS = {
   shiba:   { coat: 0xd9652f, patch: 0xfff3e4, pattern: 'shiba', fur: 0.011, curl: 0,   ears: 'up',   tail: 'curl',  leg: 1.0,  size: 1.0, fluffy: 1 },
   golden:  { coat: 0xe6b06a, patch: 0xf2cb8f, pattern: 'soft',  fur: 0.016, curl: 0,   ears: 'flop', earLen: 1.05, tail: 'plume', leg: 1.05, size: 1.12, fluffy: 1.05 },
   mix:     { coat: 0x2b221e, patch: 0xc98a4a, pattern: 'tan',   fur: 0.012, curl: 0,   ears: 'mixed', earLen: 1.0, tail: 'plume', leg: 1.0, size: 1.0, fluffy: 1 },
+};
+// 실사 GLB 로만 준비한 견종. 위 칸들은 GLB 를 못 읽을 때 쓰는 도형 강아지 값
+Object.assign(BREEDS, {
+  pomeranian:   { ...BREEDS.shiba,  coat: 0xd98a45, patch: 0xf0c592, pattern: 'soft', fur: 0.026, tail: 'pom', size: 0.85, fluffy: 1.25 },
+  chihuahua:    { ...BREEDS.shiba,  coat: 0xd9b083, patch: 0xf4e6d2, ears: 'big', tail: 'plume', size: 0.85 },
+  yorkie:       { ...BREEDS.mix,    coat: 0x3a3230, patch: 0xc98f52, ears: 'up', fur: 0.018, size: 0.85 },
+  dachshund:    { ...BREEDS.golden, coat: 0x9c4f28, patch: 0xb06a3c, fur: 0.008, leg: 0.62, size: 0.95 },
+  frenchie:     { ...BREEDS.corgi,  coat: 0xcfa878, patch: 0xe2c7a0, pattern: 'soft', fur: 0.007, leg: 0.85, size: 0.95 },
+  beagle:       { ...BREEDS.mix,    coat: 0x6b4128, patch: 0xfaf3e8, pattern: 'shiba', ears: 'flop', earLen: 1.2, fur: 0.009 },
+  schnauzer:    { ...BREEDS.mix,    coat: 0x77736e, patch: 0xc9c5be, ears: 'flop', earLen: 0.8, fur: 0.012 },
+  spitz:        { ...BREEDS.jindo,  coat: 0xfbfaf7, patch: 0xffffff, fur: 0.022, tail: 'plume', size: 1.0, fluffy: 1.15 },
+  bordercollie: { ...BREEDS.mix,    coat: 0x24201f, patch: 0xfaf7f2, pattern: 'corgi', ears: 'flop', earLen: 0.8, fur: 0.018, size: 1.08 },
+  samoyed:      { ...BREEDS.jindo,  coat: 0xfcfaf6, patch: 0xffffff, fur: 0.026, tail: 'plume', size: 1.15, fluffy: 1.2 },
+  labrador:     { ...BREEDS.golden, coat: 0x262220, patch: 0x322c29, fur: 0.008, size: 1.12 },
+});
+// GLB 강아지 (키 0.45m 로 맞춰 저장돼 있음): size=크기 배율, fur=털 길이(m), bow=모델에 이미 머리끈이 있음
+const REAL = {
+  maltese: { size: 0.82, fur: 0.012, bow: true }, poodle: { size: 0.84, fur: 0.009 }, shihtzu: { size: 0.82, fur: 0.012, bow: true }, bichon: { size: 0.82, fur: 0.012 },
+  jindo: { size: 1.02, fur: 0.007 }, corgi: { size: 0.86, fur: 0.006 }, shiba: { size: 0.95, fur: 0.006 }, golden: { size: 1.06, fur: 0.008 },
+  mix: { size: 0.95, fur: 0.006 }, pomeranian: { size: 0.76, fur: 0.014 }, chihuahua: { size: 0.74, fur: 0.003, nose: true }, yorkie: { size: 0.76, fur: 0.009 },
+  dachshund: { size: 0.74, fur: 0.003 }, frenchie: { size: 0.82, fur: 0.003 }, beagle: { size: 0.9, fur: 0.004 }, schnauzer: { size: 0.88, fur: 0.007 },
+  spitz: { size: 0.92, fur: 0.011 }, bordercollie: { size: 1.02, fur: 0.01 }, samoyed: { size: 1.06, fur: 0.014 }, labrador: { size: 1.06, fur: 0.003 },
 };
 let breedId = 'shiba', breed = BREEDS.shiba;
 
@@ -625,8 +713,8 @@ const SPH = (r) => new THREE.SphereGeometry(r, 40, 28);
 
 // ---------------- 털 셸 ----------------
 const SHELLS = 16;
-function furMaterial(layer, len, cell, curl) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+function furMaterial(layer, len, cell, curl, map = null) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: !map, map, roughness: 0.95, metalness: 0 });
   m.userData.layer = layer;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uLayer: { value: layer }, uLen: { value: len }, uDensity: { value: 1 / cell }, uCurl: { value: curl } });
@@ -801,11 +889,102 @@ function buildDog() {
   dog.updateMatrixWorld(true);
 }
 
-function applyBreed(id) {
+// ---------------- 실사 강아지 (GLB + 뼈대) ----------------
+const partOfBone = n => n === 'head' ? 'head' : n.startsWith('leg') ? 'leg' : n.startsWith('tail') ? 'tail' : 'torso';
+function buildRealDog({ scene: model, clips, meshes }, real) {
+  dog.clear();
+  pickables.length = 0; eyelids.length = 0; furShells.length = 0; dogMats.length = 0;
+  dog.position.y = 0;
+  dog.add(model);
+  const mesh = meshes[0], geo = mesh.geometry, pos = geo.attributes.position, n = pos.count;
+  const bones = Object.fromEntries(mesh.skeleton.bones.map(b => [b.name, b]));
+  // 정점마다 어느 부위인지 (가장 많이 따라가는 뼈)
+  const names = mesh.skeleton.bones.map(b => b.name), si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, parts = new Array(n);
+  const box = new THREE.Box3(), nose = new THREE.Vector3(0, 0, -9), crown = new THREE.Vector3(0, -9, 0), v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    let k = 0; for (let c = 1; c < 4; c++) if (sw.getComponent(i, c) > sw.getComponent(i, k)) k = c;
+    parts[i] = partOfBone(names[si.getComponent(i, k)]);
+    if (parts[i] !== 'head') continue;
+    v.fromBufferAttribute(pos, i); box.expandByPoint(v);
+    if (v.z > nose.z) nose.copy(v);
+    if (Math.abs(v.x) < 0.015 && v.y > crown.y) crown.copy(v);
+  }
+  // 털 마스크: 얼굴 앞쪽(눈·코·입)은 사진 그대로 두고, 뒤로 갈수록 털이 길어짐
+  const mask = new Float32Array(n), depth = box.max.z - box.min.z;
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(pos, i);
+    mask[i] = parts[i] === 'head' ? 1 - ss(0.3, 0.55, (v.z - box.min.z) / depth) : parts[i] === 'leg' ? 0.3 + 0.7 * ss(0.03, 0.12, v.y) : 1;
+  }
+  geo.setAttribute('aFurMask', new THREE.BufferAttribute(mask, 1));
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.userData.parts = parts;
+  mesh.frustumCulled = false;
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.2, 0), 1);
+  dogMats.push(mesh.material); pickables.push(mesh);
+  const shells = real.fur <= 0.004 ? 5 : 10;
+  for (let i = 1; i <= shells; i++) {
+    const m = furMaterial(i / shells, real.fur, breed.curl > 0.5 ? 0.005 : 0.0026, breed.curl, mesh.material.map);
+    dogMats.push(m);
+    const s = new THREE.SkinnedMesh(geo, m);
+    s.bind(mesh.skeleton, mesh.bindMatrix); s.frustumCulled = false; s.receiveShadow = true;
+    mesh.parent.add(s); furShells.push(s);
+  }
+  // 코끝·정수리·목줄 자리 (머리와 함께 움직임)
+  const marker = (bone, p) => { const o = new THREE.Object3D(); dog.updateMatrixWorld(true); o.position.copy(bone.worldToLocal(dog.localToWorld(p.clone()))); bone.add(o); return o; };
+  headBone = bones.head;
+  dog.updateMatrixWorld(true);
+  const collar = new THREE.Vector3().setFromMatrixPosition(bones.neck.matrixWorld).lerp(new THREE.Vector3().setFromMatrixPosition(bones.head.matrixWorld), 0.6);
+  neckBone = marker(bones.neck, dog.worldToLocal(collar));
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = Object.fromEntries(clips.map(c => [c.name, mixer.clipAction(c)]));
+  rig = { real: true, head: headBone, nose: marker(headBone, nose), crown: marker(headBone, crown), bow: real.bow, mixer, actions, playing: null, headQ: headBone.quaternion.clone(), tilt: new THREE.Vector3() };
+  if (real.nose) {   // 모델에 코가 뭉개진 견종은 코를 달아 줌
+    const o = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 20, 16), mat(0x2b2220, 0.35)); o.scale.set(1.15, 0.85, 0.8);
+    rig.nose.add(o);
+  }
+  dogReach = nose.z * real.size;
+}
+let dogReach = 0;      // 몸 가운데에서 코끝까지 (m). 0 이면 도형 강아지
+// 동작 이름 → GLB 클립 (없는 것은 비슷한 클립 + 고개 움직임)
+const CLIP = { Idle_2: 'Idle', Idle_2_HeadLow: 'Idle' };
+const TILT = new Set(['Idle', 'Idle_2', 'Idle_2_HeadLow', 'Walk', 'Idle_HitReact_Left', 'Idle_HitReact_Right']);
+const qTilt = new THREE.Quaternion(), qDog = new THREE.Quaternion(), qPar = new THREE.Quaternion(), eTilt = new THREE.Euler();
+function updateRealPose(dt) {
+  const name = CLIP[currentName] || currentName, a = rig.actions[name] || rig.actions.Idle;
+  if (rig.playing !== a) {
+    a.reset().play();
+    a.timeScale = once && ANIMS[currentName].dur < 1.2 ? a.getClip().duration / ANIMS[currentName].dur : 1;
+    if (rig.playing) a.crossFadeFrom(rig.playing, 0.22, false);
+    rig.playing = a;
+  }
+  headBone.quaternion.copy(rig.headQ);
+  rig.mixer.update(dt);
+  rig.headQ.copy(headBone.quaternion);
+  // 두리번·갸웃·시무룩: 클립 위에 고개 각도를 더함
+  const on = TILT.has(currentName) ? 1 : 0, k = 1 - Math.exp(-dt * 8);
+  rig.tilt.x += (pose.hp * on - rig.tilt.x) * k; rig.tilt.y += (pose.hy * on - rig.tilt.y) * k; rig.tilt.z += (pose.hr * on - rig.tilt.z) * k;
+  dog.updateMatrixWorld(true);
+  dog.getWorldQuaternion(qDog); headBone.parent.getWorldQuaternion(qPar).invert().multiply(qDog);
+  qTilt.setFromEuler(eTilt.set(rig.tilt.x, rig.tilt.y, rig.tilt.z));
+  headBone.quaternion.premultiply(qPar.clone().invert().premultiply(qTilt).premultiply(qPar));
+}
+
+let breedJob = 0;
+async function applyBreed(id) {
+  const job = ++breedJob;
   breedId = BREEDS[id] ? id : 'shiba';
-  breed = BREEDS[breedId];
-  buildDog();
+  const next = BREEDS[breedId], real = REAL[breedId];
+  let glb = null;
+  try { glb = await loadGLB(`dog_${breedId}.glb`); } catch (e) { console.warn('강아지 GLB 실패', breedId, e); }
+  if (job !== breedJob) return;      // 그사이 다른 견종을 고름
+  for (const m of dogMats) { if (m.map) m.map.dispose(); m.dispose(); }
+  if (rig && rig.mixer) rig.mixer.stopAllAction();
+  breed = glb ? { ...next, size: real.size } : next;
+  dogReach = 0;
+  if (glb) buildRealDog(glb, real); else buildDog();
   dog.scale.setScalar(breed.size);
+  if (salon.on) growFur();      // 미용 중에 늦게 불러온 경우
+  document.getElementById('loading').classList.add('hide');
 }
 function setWet(w) {
   const k = 1 - 0.38 * w;
@@ -877,6 +1056,7 @@ function updatePose(dt) {
   ANIMS[currentName].pose(animT, target);
   const k = 1 - Math.exp(-dt * 10), ky = 1 - Math.exp(-dt * 22);
   for (const key in target) pose[key] += (target[key] - pose[key]) * (key === 'y' ? ky : k);
+  if (rig.real) { updateRealPose(dt); return; }
 
   const { body, head, ears, legs, tail, eyes, tongue } = rig;
   const breath = Math.sin(clock * (currentName === 'Sleep' ? 1.6 : 2.6)) * 0.012;
@@ -994,7 +1174,7 @@ function treatLanded() {
   const to = treatFly.to; treatFly = null;
   const d = Math.hypot(to.x - dog.position.x, to.z - dog.position.z);
   const dir = new THREE.Vector3(to.x - dog.position.x, 0, to.z - dog.position.z).normalize();
-  const stopAt = d > 0.2 ? new THREE.Vector3(to.x, 0, to.z).addScaledVector(dir, -0.2) : dog.position.clone();
+  const stopAt = d > (dogReach || 0.2) ? new THREE.Vector3(to.x, 0, to.z).addScaledVector(dir, -(dogReach || 0.2)) : dog.position.clone();
   moveTo(stopAt.x, stopAt.z, d > 0.6 ? 1.1 : 0.5, d > 0.6 ? 'Gallop' : 'Walk', () => {
     turnTo(to.x, to.z);
     playOnce('Eating', 2, () => {
@@ -1034,7 +1214,7 @@ function ballLanded() {
   const to = fetch.fly.to; fetch.fly = null;
   fetch.state = 'chasing';
   const dir = new THREE.Vector3(to.x - dog.position.x, 0, to.z - dog.position.z).normalize();
-  const stop = new THREE.Vector3(to.x, 0, to.z).addScaledVector(dir, -0.16);
+  const stop = new THREE.Vector3(to.x, 0, to.z).addScaledVector(dir, -(dogReach || 0.16));
   moveTo(stop.x, stop.z, 1.6, 'Gallop', () => {
     turnTo(to.x, to.z);
     playOnce('Eating', 1, () => {
@@ -1042,7 +1222,7 @@ function ballLanded() {
       moveTo(PLAYER.x, PLAYER.z - 0.3, 1.4, 'Gallop', () => {
         fetch.state = 'drop';
         turnTo(camera.position.x, camera.position.z);
-        ball.position.set(dog.position.x + 0.05, 0.038, dog.position.z + 0.18);
+        ball.position.set(dog.position.x + 0.05, 0.038, dog.position.z + (dogReach ? dogReach + 0.06 : 0.18));
         fetch.count++;
         send('fetchReturned', { count: fetch.count });
         playOnce('Idle_HitReact_Right', 1, () => { fetch.state = 'ready'; showCursor('🎾'); startBase(); });
@@ -1051,6 +1231,7 @@ function ballLanded() {
   });
 }
 function ballMouthPos(out) {
+  if (rig.real) return rig.nose.getWorldPosition(out);
   headBone.getWorldPosition(out);
   const f = new THREE.Vector3(Math.sin(dog.rotation.y), 0, Math.cos(dog.rotation.y));
   return out.addScaledVector(f, 0.11).add(new THREE.Vector3(0, -0.04, 0));
@@ -1113,8 +1294,8 @@ function updateLeash(dt) {
     if (!cleanup.binsNear && binStation.position.z > -2.6) { cleanup.binsNear = true; send('binsNear'); }
     if (binStation.position.z > 2.4) { hideBins(); if (cleanup.carrying) send('binMissed'); }
   }
-  pathTex.offset.y += speed * dt * 0.15;
-  grassTex.offset.y += speed * dt * 0.03;
+  pathTex.offset.y += speed * dt * pathTex.repeat.y / 80;   // 길 길이 80m
+  grassTex.offset.y += speed * dt * grassTex.repeat.y / 80;
   for (const t of walkTrees) { t.position.z += speed * dt; if (t.position.z > 3) t.position.z -= 26; }
   // 리드줄 곡선
   const collar = new THREE.Vector3();
@@ -1322,35 +1503,40 @@ function startSalon(long) {
   Object.assign(salon, { on: true, steps: SALON_STEPS[long ? 'long' : 'short'], step: 0, progress: 0, lastSent: 0, lastCalc: 0, wiggleIn: rand(5, 8), wiggle: 0, nicked: false, nicks: 0 });
   dog.position.set(0, 0, 0); dog.rotation.y = 0.45; faceGoal = 0.45;
   // 지난 미용 뒤로 털이 다시 자라 있어요: 원래 길이로 되돌리고 시작
+  growFur();
+  start('Idle', true);
+  showCursor(salon.steps[0].cursor);
+  send('groomStep', { step: 0, progress: 0 });
+}
+function growFur() {
   for (const m of pickables) {
     const attr = m.geometry.attributes.aFurMask;
     if (!m.userData.mask0) m.userData.mask0 = attr.array.slice();
     else { attr.array.set(m.userData.mask0); attr.needsUpdate = true; }
   }
-  start('Idle', true);
-  showCursor(salon.steps[0].cursor);
-  send('groomStep', { step: 0, progress: 0 });
 }
-function salonTargets(st) { return pickables.filter(m => st.parts.includes(m.userData.part)); }
+// 실사 강아지는 한 덩어리라 정점마다 부위가 있고(parts), 귀는 머리에 포함됨
+const inParts = (m, i, st) => st.parts.includes(m.userData.parts ? m.userData.parts[i] : m.userData.part);
+function salonTargets(st) { return pickables.filter(m => m.userData.parts || st.parts.includes(m.userData.part)); }
 // 다듬은 비율: 대상 부위 정점 중 목표 길이까지 짧아진 비율
 function cutFraction(st) {
   let done = 0, total = 0;
   for (const m of salonTargets(st)) {
     const a = m.geometry.attributes.aFurMask.array;
-    for (let i = 0; i < a.length; i++) { if (m.userData.mask0[i] < 0.3) continue; total++; if (a[i] <= st.to + 0.03) done++; }
+    for (let i = 0; i < a.length; i++) { if (m.userData.mask0[i] < st.to + 0.05 || !inParts(m, i, st)) continue; total++; if (a[i] <= st.to + 0.03) done++; }
   }
   return total ? done / total : 1;
 }
 const vL = new THREE.Vector3(), vV = new THREE.Vector3();
 function cutAt(hit, st, amt) {
   const mesh = hit.object;
-  if (!st.parts.includes(mesh.userData.part)) return 0;
+  if (!mesh.userData.parts && !st.parts.includes(mesh.userData.part)) return 0;
   const geo = mesh.geometry, pos = geo.attributes.position, attr = geo.attributes.aFurMask, a = attr.array;
-  mesh.worldToLocal(vL.copy(hit.point));
+  if (hit.rest) vL.copy(hit.rest); else mesh.worldToLocal(vL.copy(hit.point));
   const r = st.r / breed.size;
   let cut = 0;
   for (let i = 0; i < pos.count; i++) {
-    const cur = a[i]; if (cur <= st.to) continue;
+    const cur = a[i]; if (cur <= st.to || !inParts(mesh, i, st)) continue;
     vV.fromBufferAttribute(pos, i);
     const d = vV.distanceTo(vL); if (d > r) continue;
     const nv = Math.max(st.to, cur - amt * (0.5 + (1 - d / r)));
@@ -1431,7 +1617,9 @@ function addSalonBow() {
   const w2 = new THREE.Mesh(SPH(0.018), bm); w2.scale.set(1.2, 0.8, 0.45); w2.position.x = 0.019; w2.rotation.z = -0.35;
   bow.add(knot, w1, w2);
   bow.position.set(0.05, 0.215, 0.05); bow.rotation.set(-0.35, 0, -0.4); bow.scale.setScalar(1.15);
-  rig.head.add(bow); rig.bow = bow;
+  if (rig.real) { bow.position.set(0, 0, 0); bow.rotation.set(0, 0, 0); bow.scale.setScalar(1.5); rig.crown.add(bow); rig.crown.quaternion.copy(headBone.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(dog.getWorldQuaternion(new THREE.Quaternion()))); }
+  else rig.head.add(bow);
+  rig.bow = bow;
 }
 function updateSalon(dt) {
   if (sceneId === 'salon') updateClips(dt);
@@ -1539,7 +1727,26 @@ function showCursor(e) { cursorEl.textContent = e; cursorEl.style.display = 'blo
 function hideCursor() { cursorEl.style.display = 'none'; }
 function ndc(e) { return new THREE.Vector2(e.clientX / window.innerWidth * 2 - 1, -(e.clientY / window.innerHeight * 2 - 1)); }
 function groundAt(e) { ray.setFromCamera(ndc(e), camera); const p = new THREE.Vector3(); return ray.ray.intersectPlane(groundPlane, p) ? p : null; }
-function dogHit(e) { ray.setFromCamera(ndc(e), camera); return ray.intersectObjects(pickables, false)[0] || null; }
+function dogHit(e) {
+  ray.setFromCamera(ndc(e), camera);
+  return rig && rig.real ? realHit(ray.ray) : ray.intersectObjects(pickables, false)[0] || null;
+}
+// 뼈대로 움직이는 큰 메시는 광선 검사가 무거워서, 솎아 낸 점(2천 개쯤) 중 광선에 스치는 가장 앞의 점을 찾음.
+// rest: 뼈대가 움직이기 전 자리 (미용할 때 그 둘레 털을 깎음)
+const hP = new THREE.Vector3(), hB = new THREE.Vector3();
+function realHit(r) {
+  const mesh = pickables[0], pos = mesh.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 2000));
+  let best = null, near = Infinity;
+  for (let i = 0; i < pos.count; i += step) {
+    mesh.applyBoneTransform(i, hP.fromBufferAttribute(pos, i)).applyMatrix4(mesh.matrixWorld);
+    const t = hB.copy(hP).sub(r.origin).dot(r.direction), off = r.distanceSqToPoint(hP);
+    if (off > 0.0004 || t + off * 60 >= near) continue;
+    near = t + off * 60;
+    best = { object: mesh, distance: t, point: (best ? best.point : new THREE.Vector3()).copy(hP), index: i };
+  }
+  if (best) best.rest = new THREE.Vector3().fromBufferAttribute(pos, best.index);
+  return best;
+}
 
 let down = null, lastMove = null;
 renderer.domElement.addEventListener('pointerdown', e => {
@@ -1607,13 +1814,30 @@ const PROPS = {
   slipper: { el: document.getElementById('prop-slipper'), pos: new THREE.Vector3(-0.2, 0.02, 0.4) },
 };
 const propOn = {};
+// 이모지 대신 실사 소품 (못 읽으면 이모지 그대로)
+const solid = {};
+for (const [key, glb, fit] of [['poop', 'poop', { w: 0.09 }], ['slipper', 'slipper', { w: 0.26 }], ['spot', 'poop', { w: 0.09 }]]) {
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  useProp(g, glb, fit).then(o => { if (o) solid[key] = g; });
+}
+function placeSolids() {
+  for (const k of ['poop', 'slipper']) if (solid[k]) {
+    solid[k].visible = !!propOn[k] && sceneId === 'home'; solid[k].position.copy(PROPS[k].pos).setY(0);
+    PROPS[k].el.style.opacity = 0;
+  }
+  if (solid.spot) {
+    const poop = spot.el.textContent === '💩';
+    solid.spot.visible = spot.on && poop && sceneId === 'walk'; solid.spot.position.copy(spot.pos).setY(0);
+    spot.el.style.opacity = poop ? 0 : 1;
+  }
+}
 let ballWanted = false;
 function showProp(name, on) {
   if (name === 'bowl') {
     bowl.visible = !!on;
     if (on) {
       const f = new THREE.Vector3(Math.sin(dog.rotation.y), 0, Math.cos(dog.rotation.y));
-      bowl.position.copy(dog.position).addScaledVector(f, 0.27); bowl.position.y = 0;
+      bowl.position.copy(dog.position).addScaledVector(f, dogReach ? dogReach + 0.03 : 0.27); bowl.position.y = 0;
       stopMove(); if (mode === 'wander') wanderWait = 4;
     }
     return;
@@ -1703,6 +1927,7 @@ function frame(now) {
 
   updateCamera(dt);
   placeProps();
+  placeSolids();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -1764,10 +1989,10 @@ window.addEventListener('message', e => {
   if (Array.isArray(c) && typeof window.petory[c[0]] === 'function') window.petory[c[0]](...c.slice(1));
 });
 
-applyBreed(breedId);
 applyScene('home');
 startBase();
-document.getElementById('loading').classList.add('hide');
+// 앱이 바로 견종을 알려 주므로 잠깐 기다렸다가, 말이 없으면 기본 견종
+setTimeout(() => { if (!breedJob) applyBreed(breedId); }, 600);
 requestAnimationFrame(frame);
 setTimeout(() => send('ready', { animations: Object.keys(ANIMS) }), 0);
 </script>
