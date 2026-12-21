@@ -6,16 +6,24 @@
 #ui .act button{background:#4b3322;color:#fff}
 #ui button:focus-visible{outline:3px solid #2a6fd6;outline-offset:-3px}
 #tip{margin:2px 16px 4px;min-height:21px}
+#ui #fold{display:block;width:calc(100% - 28px);margin:0 14px 4px;min-height:44px;background:#f1e2cb;touch-action:none}
+#ui.off .r{display:none}#ui.off{padding-bottom:8px}
+/* 가로로 넓은 화면(PC·눕힌 폰): 오른쪽 세로 창 */
+@media (min-aspect-ratio:1/1){
+ #ui{inset:0 0 0 auto;width:min(340px,42vw);border-radius:22px 0 0 22px;padding:12px 0;overflow-y:auto;touch-action:pan-y}
+ #ui .r{flex-wrap:wrap;overflow:visible;padding:8px 14px}
+ #ui.off{inset:auto auto 14px 14px;width:260px;border-radius:22px;padding:10px 0 8px}
+}
 #top{position:fixed;left:14px;top:12px;z-index:5;margin:0;font:400 24px/1.1 "Jua",system-ui,sans-serif;color:#4b3322;background:#fff8ecdd;padding:8px 14px;border-radius:16px;pointer-events:none}
 </style>
 <h1 id="top">펫토리얼 <span id="who">시바견</span></h1>
-<div id="ui"><p id="tip" role="status"></p><div class="r act" id="act"></div><div class="r" id="mood"></div><div class="r" id="scn"></div><div class="r" id="brd"></div></div>
+<div id="ui"><button type="button" id="fold" aria-expanded="true">버튼 내리기 ▼</button><p id="tip" role="status"></p><div class="r act" id="act"></div><div class="r" id="mood"></div><div class="r" id="scn"></div><div class="r" id="brd"></div></div>
 <script>
 {
 const B=[['shiba','시바견'],['jindo','진돗개'],['corgi','웰시코기'],['golden','골든 리트리버'],['maltese','말티즈'],['poodle','토이 푸들'],['shihtzu','시츄'],['bichon','비숑 프리제'],['pomeranian','포메라니안'],['chihuahua','치와와'],['yorkie','요크셔 테리어'],['dachshund','닥스훈트'],['frenchie','프렌치 불도그'],['beagle','비글'],['schnauzer','미니어처 슈나우저'],['spitz','일본 스피츠'],['bordercollie','보더 콜리'],['samoyed','사모예드'],['labrador','래브라도 리트리버'],['mix','믹스견']];
 const LONG=['maltese','poodle','shihtzu','bichon','yorkie','schnauzer'], ALL=['house','stairs','toybox','nosework','sofa','rug','window','lamp','plant','frame'], WALL=['cream','mint','pink','sky'];
 const M=[['','자동'],['smile','웃음'],['happy','행복'],['sad','슬픔'],['angry','화남'],['sulky','삐짐'],['flustered','당황'],['hungry','배고픔'],['sleepy','졸림']];
-const MT={'':'상황에 맞는 표정을 지어요.',smile:'기분이 좋아서 웃어요.',happy:'신나서 혀를 내밀고 폴짝거려요.',sad:'시무룩해요.',angry:'화가 났어요!',sulky:'흥, 삐졌어요.',flustered:'어쩔 줄 몰라요.',hungry:'배고파서 침을 흘려요.',sleepy:'꾸벅꾸벅 졸아요.'};
+const MT={'':'상황에 맞는 표정을 지어요.',smile:'기분이 좋아서 웃어요.',happy:'신나서 입을 활짝 벌리고 헥헥거려요.',sad:'시무룩해요.',angry:'이빨을 드러내고 으르렁거려요!',sulky:'흥, 고개를 돌리고 곁눈질해요.',flustered:'귀를 젖히고 눈을 굴려요.',hungry:'입맛을 다시며 침을 흘려요.',sleepy:'꾸벅꾸벅 졸다가 하품해요.'};
 let feel='', near=false, breed='shiba', scene='home', wall=0, asleep=false, bowl=0;
 const $=i=>document.getElementById(i), P=()=>window.petory, tip=t=>$('tip').textContent=t;
 const wake=()=>{ if(asleep){asleep=false;P().showProp('zzz',false);P().setBase('Idle');} };
@@ -23,7 +31,7 @@ const S={
  home:['집','강아지가 알아서 돌아다녀요. 강아지를 눌러 쓰다듬어 보세요.',()=>P().setScene('home'),[
   ['밥 주기',()=>{wake();clearTimeout(bowl);P().showProp('bowl',true);P().play('Eating',{repetitions:3});bowl=setTimeout(()=>P().showProp('bowl',false),7000);tip('냠냠 먹고 있어요.')}],
   ['간식 던지기',()=>{wake();P().startTreat();tip('바닥을 누르면 그쪽으로 간식을 던져요.')}],
-  ['재우기',()=>{asleep=true;P().setBase('Sleep');P().showProp('zzz',true);tip('숨숨집으로 자러 가요.')}],['깨우기',()=>{wake();tip('일어났어요.')}],
+  ['재우기',()=>{asleep=true;P().setBase('Sleep');P().showProp('zzz',true);tip('방석에 올라가서 몸을 말고 자요.')}],['깨우기',()=>{wake();tip('일어났어요.')}],
   ['벽지 바꾸기',()=>{wall=(wall+1)%4;P().setDecor(ALL,WALL[wall])}]]],
  yard:['마당','잔디를 누르면 공을 던져요. 강아지가 물어 와요.',()=>{P().setScene('yard');P().startFetch()},[]],
  walk:['산책','강아지가 줄을 당기면 "줄 짧게"를 눌러 주세요.',()=>{P().setScene('walk');P().startLeash();P().showBins()},[
@@ -43,7 +51,7 @@ function draw(){
 }
 const BATH=['비누칠하듯 문질러 주세요.','샤워기로 헹궈 주세요.','드라이기로 말려 주세요.'];
 window.PetoryBridge={postMessage(m){const e=JSON.parse(m);
- if(e.type==='ready'){P().setBreed(breed);P().setDecor(ALL,'cream');tip(S.home[1]);}
+ if(e.type==='ready'){__inset();P().setBreed(breed);P().setDecor(ALL,'cream');tip(S.home[1]);}
  if(e.type==='tapDog'&&scene==='home'&&!asleep){P().play('Idle_HitReact_Right');tip('기분이 좋대요!');}
  if(e.type==='treatEaten')tip('간식을 맛있게 먹었어요.');
  if(e.type==='fetchReturned')tip('공을 '+e.count+'번 물어 왔어요. 또 던져 주세요.');
@@ -55,5 +63,15 @@ window.PetoryBridge={postMessage(m){const e=JSON.parse(m);
  if(e.type==='bathDone')tip('목욕이 끝났어요.'); if(e.type==='groomDone')tip('미용이 끝났어요. 예뻐졌어요!');
 }};
 draw();
+// 버튼 창 접기·펴기: 누르거나 위아래로 밀기. 남은 자리에 강아지와 손이 다 보이게 화면을 맞춤
+const ui=$('ui'), fb=$('fold');
+function inset(){ if(!P()||!P().setInset)return; const r=ui.getBoundingClientRect(), wide=innerWidth>=innerHeight, off=ui.classList.contains('off');
+ P().setInset(wide&&!off?innerWidth-r.left:0, wide?0:innerHeight-r.top-12); }
+function fold(off){ ui.classList.toggle('off',off); fb.textContent=off?'버튼 올리기 ▲':'버튼 내리기 ▼'; fb.setAttribute('aria-expanded',!off); inset(); }
+let y0=0, slid=false;
+fb.onpointerdown=e=>{y0=e.clientY;slid=false;fb.setPointerCapture(e.pointerId)};
+fb.onpointermove=e=>{ if(!slid&&e.buttons&&Math.abs(e.clientY-y0)>24){slid=true;fold(e.clientY>y0);} };
+fb.onclick=()=>{ if(slid){slid=false;return;} fold(!ui.classList.contains('off')); };
+new ResizeObserver(inset).observe(ui); addEventListener('resize',inset); window.__inset=inset;
 }
 </script>

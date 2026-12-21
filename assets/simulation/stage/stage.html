@@ -335,6 +335,26 @@ async function useProp(group, name, { w, h, d, x = 0, y = 0, z = 0, ry = 0, rx =
 const furniture = {};
 // GLB 마다 앞면이 다른 쪽을 봐서, 앞이 +Z 를 보게 돌리는 각도
 const FRONT = { sofa: 0, stairs: 0, frame: 0, house: 0, tub: -Math.PI / 2, bin: -Math.PI / 2 };
+let bedNode = null;
+// 방석 윗면 높이: 가운데로 광선을 쏴서 잼 (한 번 재고 기억)
+function bedTop() {
+  const u = bedNode.userData, key = bedNode.children.length + ':' + bedNode.children[0].uuid + bedNode.scale.x;
+  if (u.key !== key) { u.key = key; bedNode.updateWorldMatrix(true, true); const c = new THREE.Raycaster(new THREE.Vector3(BED_POS.x, 1, BED_POS.z), new THREE.Vector3(0, -1, 0)).intersectObject(bedNode, true)[0]; u.top = c ? c.point.y - 0.006 : 0.06; }
+  return u.top;
+}
+// 카펫 높이: 그 자리에 카펫이 있으면 윗면, 없으면 0. 8cm 칸마다 한 번 재고 기억
+let rugNode = null, rugKey = ''; const rugMap = new Map(), rugRay = new THREE.Raycaster();
+function rugTop(x, z) {
+  if (!rugNode || !rugNode.visible || !rugNode.parent) return 0;
+  const key = rugNode.children[0].uuid; if (key !== rugKey) { rugKey = key; rugMap.clear(); }
+  let top = 0;
+  for (const [ox, oz] of [[0, 0], [0.1, 0.12], [-0.1, 0.12], [0.1, -0.12], [-0.1, -0.12]]) {      // 네 발 자리 중 가장 높은 곳
+    const i = Math.round((x + ox) / 0.08), k = Math.round((z + oz) / 0.08), id = i + ',' + k;
+    if (!rugMap.has(id)) { rugNode.updateWorldMatrix(true, true); rugRay.set(new THREE.Vector3(i * 0.08, 1, k * 0.08), new THREE.Vector3(0, -1, 0)); const h = rugRay.intersectObject(rugNode, true)[0]; rugMap.set(id, h ? h.point.y : 0); }
+    top = Math.max(top, rugMap.get(id));
+  }
+  return top;
+}
 const HOUSE_POS = new THREE.Vector3(0.95, 0, -0.85);
 function place(o, p, r) { o.position.set(...p); if (r) o.rotation.set(...r); return o; }
 function box(w, h, d, m, x, y, z) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; }
@@ -408,7 +428,7 @@ function buildFurniture() {
     const r = new THREE.Mesh(new THREE.CircleGeometry(0.8, 48), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, transparent: true }));
     r.rotation.x = -Math.PI / 2; r.scale.set(1.25, 0.9, 1);
     const g = new THREE.Group(); g.add(r);
-    add('rug', g, 0, 0.004, -0.1); useProp(g, 'rug', { w: 1.9 });
+    add('rug', g, 0, 0.004, -0.1); useProp(g, 'rug', { w: 1.9 }); rugNode = g;
   }
   // 미끄럼 방지 퍼즐매트
   {
@@ -487,7 +507,7 @@ const scenes = {};
   rim.rotation.x = Math.PI / 2; rim.position.y = 0.07; bed.add(rim);
   const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.26, 0.06, 40), mat(0xf3e8ff, 0.95));
   cushion.position.y = 0.035; bed.add(cushion);
-  bed.position.copy(BED_POS);
+  bed.position.copy(BED_POS); bedNode = bed;
   g.add(shadowed(bed));
   useProp(bed, 'dog_bed', { w: 0.72 });
   g.add(buildFurniture());
@@ -760,26 +780,26 @@ const REAL = {
 };
 // 얼굴: eyes=[왼눈 x,y, 오른눈 x,y] r=눈 반지름 mouth=[x,y] ear=선 귀가 시작되는 높이 (모두 m, 앞에서 본 자리)
 const FACE = {
-  shiba: { eyes: [-0.03, 0.37, 0.0265, 0.37], r: 0.0105, mouth: [-0.0015, 0.317], ear: 0.425 },
+  shiba: { eyes: [-0.03, 0.37, 0.0265, 0.37], r: 0.0105, mouth: [-0.0015, 0.317], jl: 0.042, jw: 0.036, ear: 0.425 },
   jindo: { eyes: [-0.03, 0.368, 0.024, 0.368], r: 0.0090, mouth: [-0.007, 0.3195], ear: 0.42 },
-  corgi: { eyes: [-0.03, 0.333, 0.03, 0.333], r: 0.0100, mouth: [0.0, 0.272], ear: 0.39 },
+  corgi: { eyes: [-0.03, 0.333, 0.03, 0.333], r: 0.0100, mouth: [0.0, 0.272], jl: 0.046, ear: 0.39 },
   golden: { eyes: [-0.028, 0.3975, 0.028, 0.3975], r: 0.0085, mouth: [0.0, 0.343] },
-  maltese: { eyes: [-0.033, 0.359, 0.023, 0.359], r: 0.0090, mouth: [-0.005, 0.319] },
-  poodle: { eyes: [-0.059, 0.395, -0.004, 0.39], r: 0.0075, mouth: [-0.061, 0.334] },
-  shihtzu: { eyes: [0.0085, 0.347, 0.06, 0.3565], r: 0.0090, mouth: [0.0475, 0.316] },
-  bichon: { eyes: [-0.0265, 0.375, 0.045, 0.379], r: 0.0080, mouth: [0.029, 0.324] },
-  pomeranian: { eyes: [-0.025, 0.37, 0.0265, 0.37], r: 0.0085, mouth: [0.0, 0.325] },
-  chihuahua: { eyes: [-0.023, 0.349, 0.0345, 0.349], r: 0.0100, mouth: [0.0, 0.302], ear: 0.41 },
-  yorkie: { eyes: [-0.03, 0.355, 0.03, 0.355], r: 0.0085, mouth: [0.0, 0.3], ear: 0.42 },
+  maltese: { eyes: [-0.033, 0.359, 0.023, 0.359], r: 0.0090, mouth: [-0.005, 0.319], jl: 0.034, jw: 0.026 },
+  poodle: { eyes: [-0.059, 0.395, -0.004, 0.39], r: 0.0075, mouth: [-0.061, 0.334], jl: 0.045, jw: 0.03 },
+  shihtzu: { eyes: [0.0085, 0.347, 0.06, 0.3565], r: 0.0090, mouth: [0.0475, 0.316], jl: 0.03, jw: 0.026 },
+  bichon: { eyes: [-0.0265, 0.375, 0.045, 0.379], r: 0.0080, mouth: [0.029, 0.324], jl: 0.034, jw: 0.026 },
+  pomeranian: { eyes: [-0.025, 0.37, 0.0265, 0.37], r: 0.0085, mouth: [0.0, 0.325], jl: 0.034, jw: 0.026 },
+  chihuahua: { eyes: [-0.023, 0.349, 0.0345, 0.349], r: 0.0100, mouth: [0.0, 0.302], jl: 0.038, jw: 0.03, ear: 0.41 },
+  yorkie: { eyes: [-0.03, 0.355, 0.03, 0.355], r: 0.0085, mouth: [0.0, 0.3], jl: 0.036, jw: 0.028, ear: 0.42 },
   dachshund: { eyes: [-0.0385, 0.386, 0.033, 0.386], r: 0.0110, mouth: [0.0, 0.31] },
-  frenchie: { eyes: [-0.041, 0.331, 0.039, 0.331], r: 0.0100, mouth: [0.0, 0.271], ear: 0.405 },
+  frenchie: { eyes: [-0.041, 0.331, 0.039, 0.331], r: 0.0100, mouth: [0.0, 0.271], jl: 0.034, jw: 0.036, ear: 0.405 },
   beagle: { eyes: [-0.029, 0.3915, 0.028, 0.3915], r: 0.0100, mouth: [0.0, 0.328] },
-  schnauzer: { eyes: [-0.0385, 0.39, 0.0175, 0.39], r: 0.0085, mouth: [-0.01, 0.335] },
+  schnauzer: { eyes: [-0.0385, 0.39, 0.0175, 0.39], r: 0.0085, mouth: [-0.01, 0.335], jw: 0.03 },
   spitz: { eyes: [-0.027, 0.365, 0.025, 0.365], r: 0.0085, mouth: [0.0, 0.311], ear: 0.425 },
   bordercollie: { eyes: [-0.025, 0.388, 0.032, 0.388], r: 0.0085, mouth: [0.005, 0.3315] },
   samoyed: { eyes: [-0.025, 0.3575, 0.0235, 0.3575], r: 0.0075, mouth: [0.0, 0.313], ear: 0.43 },
-  labrador: { eyes: [-0.025, 0.406, 0.024, 0.406], r: 0.0085, mouth: [0.0, 0.354] },
-  mix: { eyes: [-0.032, 0.386, 0.028, 0.386], r: 0.0085, mouth: [0.001, 0.318] },
+  labrador: { eyes: [-0.025, 0.406, 0.024, 0.406], r: 0.0085, mouth: [0.0, 0.354], jw: 0.03 },
+  mix: { eyes: [-0.032, 0.386, 0.028, 0.386], r: 0.0085, mouth: [0.001, 0.318], jw: 0.032 },
 };
 let breedId = 'shiba', breed = BREEDS.shiba;
 
@@ -865,8 +885,8 @@ function furMaterial(layer, len, cell, curl, map = null, face = null) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uLayer: { value: layer }, uLen: { value: len }, uDensity: { value: 1 / cell }, uCurl: { value: curl } }, face || {});
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', (face ? '#include <common>\nuniform float uEar;\nuniform float uEarY;' : '#include <common>') + '\nattribute float aFurMask;\nuniform float uLayer;\nuniform float uLen;\nvarying vec3 vFurPos;\nvarying float vMask;')
-      .replace('#include <begin_vertex>', 'vec3 transformed = position + normal * uLen * uLayer * aFurMask;\ntransformed.y -= uLen * uLayer * uLayer * 0.3 * aFurMask;\nvFurPos = position;\nvMask = aFurMask;' + (face ? EAR_GLSL : ''));
+      .replace('#include <common>', (face ? '#include <common>' + FACE_DECL : '#include <common>') + '\nattribute float aFurMask;\nuniform float uLayer;\nuniform float uLen;\nvarying vec3 vFurPos;\nvarying float vMask;')
+      .replace('#include <begin_vertex>', 'vec3 transformed = position + normal * uLen * uLayer * aFurMask;\ntransformed.y -= uLen * uLayer * uLayer * 0.3 * aFurMask;\nvFurPos = position;\nvMask = aFurMask;' + (face ? FACE_GLSL : ''));
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uLayer;\nuniform float uDensity;\nuniform float uCurl;\nvarying vec3 vFurPos;\nvarying float vMask;\nfloat fh(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }')
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -1036,10 +1056,78 @@ function buildDog() {
 }
 
 // ---------------- 실사 강아지 (GLB + 뼈대) ----------------
-// 표정: 눈동자·눈꺼풀·벌린 입은 모델 표면에 셰이더로 그리고, 선 귀는 뒤로 눕히고, 혀는 작은 메시로 붙임.
-const EAR_GLSL = `
-        { float w = smoothstep(uEarY, uEarY + 0.03, position.y) * smoothstep(0.022, 0.045, abs(position.x)) * step(0.0, position.z) * uEar;
-          transformed += vec3(sign(position.x) * 0.02, -0.022, -0.035) * w * smoothstep(uEarY, 0.46, position.y); }`;
+// 표정: 턱·입꼬리·윗입술·눈썹·귀는 정점을 실제로 움직이고, 눈알·눈꺼풀·입안·이빨은 셰이더로 칠함. 혀는 따로 만든 메시.
+const FACE_DECL = `
+uniform float uEar; uniform float uEarY; uniform float uFlop; uniform float uJaw; uniform float uJL; uniform float uJW; uniform float uSmile; uniform float uSnarl; uniform float uBrow; uniform float uER;
+uniform vec3 uMC; uniform vec3 uEC[2]; uniform vec3 uEV[2]; uniform vec3 uEU[2];
+#define LIP 0.0018
+float lipW(float x) { return smoothstep(uJW, uJW * 0.5, abs(x)); }
+float lipLine(vec3 p) { float d = clamp(uMC.z - p.z, 0.0, uJL); return uMC.y + 0.1 * d; }`;
+const FACE_GLSL = `
+        { vec3 r0 = position, mv = vec3(0.0);
+          float w = smoothstep(uEarY, uEarY + 0.03, r0.y) * smoothstep(0.022, 0.045, abs(r0.x)) * step(0.0, r0.z) * uEar;
+          mv += vec3(sign(r0.x) * 0.024, -0.024, -0.05) * w * smoothstep(uEarY - 0.01, 0.47, r0.y);
+          mv += vec3(0.0, -0.004, -0.022) * uEar * uFlop * smoothstep(0.045, 0.075, abs(r0.x - uMC.x)) * smoothstep(uMC.y - 0.05, uMC.y + 0.02, r0.y) * smoothstep(uMC.z - 0.16, uMC.z - 0.09, r0.z);
+          float yl = lipLine(r0), d = r0.z - (uMC.z - uJL), sx = r0.x - uMC.x, fr = smoothstep(0.0, 0.012, d);
+          // 아래턱: 입꼬리(경첩)를 축으로 돌아 내려감
+          float below = smoothstep(LIP, -LIP, r0.y - yl) * smoothstep(0.055, 0.04, abs(sx)) * smoothstep(uMC.y - 0.07, uMC.y - 0.032, r0.y) * step(0.0, d);
+          vec2 h = vec2(uMC.y + 0.1 * uJL, uMC.z - uJL), q = r0.yz - h; float J = uJaw * mix(lipW(sx), 1.0, smoothstep(0.0, -0.022, r0.y - yl) * 0.4), c = cos(J), n = sin(J);
+          mv.yz += (vec2(q.x * c - q.y * n, q.x * n + q.y * c) - q) * below;
+          // 입꼬리: + 뒤로·위로 당김 / - 아래로
+          float side = smoothstep(0.006, 0.02, abs(sx)), cx = (d - uJL * 0.3) / 0.017, cy = (r0.y - yl) / 0.016;
+          mv += vec3(sign(sx) * 0.0035 * max(uSmile, 0.0), 0.0085 * uSmile, -0.004 * uSmile) * side * exp(-cx * cx - cy * cy);
+          // 으르렁: 윗입술이 들리고 콧등이 뭉침
+          float up = smoothstep(-LIP, LIP, r0.y - yl);
+          mv += vec3(0.0, 0.0075, -0.001) * uSnarl * up * fr * exp(-pow((r0.y - yl) / 0.013, 2.0)) * lipW(sx);
+          // 눈썹 안쪽: + 올림(걱정) / - 내리고 모음(화남)
+          for (int i = 0; i < 2; i++) {
+            float o = i == 0 ? 1.0 : -1.0;
+            vec3 b = r0 - (uEC[i] + uEV[i] * uER * 1.7 + uEU[i] * uER * 0.75 * o);
+            float g = exp(-dot(b, b) / (uER * uER * 1.5));
+            mv += (uEV[i] * uBrow * 0.0055 + normalize(cross(uEU[i], uEV[i])) * abs(uBrow) * 0.003 + uEU[i] * o * min(uBrow, 0.0) * -0.003) * g;
+          }
+          transformed += mv; }`;
+// 얼굴 둘레의 면을 잘게 나눔 (입이 벌어질 자리와 눈썹이 부드럽게 휘도록). 가운데점으로 고르므로 이음매가 벌어지지 않음
+function refineFace(geo, f) {
+  const names = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'], src = names.map(k => geo.attributes[k]);
+  const data = src.map(a => { const o = []; for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) o.push(a.getComponent(i, c)); return o; });
+  let idx = Array.from(geo.index.array); const P = data[0];
+  let mz = -9; for (let i = 0; i < P.length; i += 3) if (Math.hypot(P[i] - f.mouth[0], P[i + 1] - f.mouth[1]) < 0.012) mz = Math.max(mz, P[i + 2]);
+  const JL = f.jl || 0.05, spots = [[f.eyes[0], f.eyes[1]], [f.eyes[2], f.eyes[3]]];
+  const want = (a, b) => {
+    const x = (P[a * 3] + P[b * 3]) / 2, y = (P[a * 3 + 1] + P[b * 3 + 1]) / 2, z = (P[a * 3 + 2] + P[b * 3 + 2]) / 2, L = Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
+    if (z < mz - 0.09) return false;
+    const line = f.mouth[1] + 0.1 * clamp(mz - z, 0, JL), mouth = z > mz - JL - 0.012 && Math.abs(x - f.mouth[0]) < 0.055, dy = Math.abs(y - line);
+    if (mouth && dy < L / 2 + 0.003) return L > 0.0019;
+    if (mouth && dy < 0.03) return L > 0.006;
+    return L > 0.005 && spots.some(e => Math.hypot(x - e[0], y - e[1]) < f.r * 3);
+  };
+  for (let pass = 0; pass < 6; pass++) {
+    const mid = new Map(), out = []; let did = 0;
+    const cutEdge = (a, b) => {
+      if (!want(a, b)) return -1;
+      const key = a < b ? a * 1e6 + b : b * 1e6 + a; if (mid.has(key)) return mid.get(key);
+      const n = P.length / 3; did++;
+      for (const k of [0, 1, 2]) { const c = src[k].itemSize, v = []; for (let i = 0; i < c; i++) v.push((data[k][a * c + i] + data[k][b * c + i]) / 2); if (k === 1) { const l = Math.hypot(...v) || 1; for (let i = 0; i < 3; i++) v[i] /= l; } data[k].push(...v); }
+      const w = new Map(); for (const o of [a, b]) for (let i = 0; i < 4; i++) { const j = data[3][o * 4 + i]; w.set(j, (w.get(j) || 0) + data[4][o * 4 + i] / 2); }
+      const top = [...w].sort((p, q) => q[1] - p[1]).slice(0, 4), sum = top.reduce((t, p) => t + p[1], 0); while (top.length < 4) top.push([0, 0]);
+      for (const t of top) { data[3].push(t[0]); data[4].push(t[1] / sum); }
+      mid.set(key, n); return n;
+    };
+    for (let i = 0; i < idx.length; i += 3) {
+      const v = [idx[i], idx[i + 1], idx[i + 2]], m = [cutEdge(v[0], v[1]), cutEdge(v[1], v[2]), cutEdge(v[2], v[0])], n = m.filter(x => x >= 0).length;
+      if (!n) out.push(...v);
+      else if (n === 3) out.push(v[0], m[0], m[2], m[0], v[1], m[1], m[2], m[1], v[2], m[0], m[1], m[2]);
+      else {
+        const s = n === 1 ? m.findIndex(x => x >= 0) : (m.findIndex(x => x < 0) + 1) % 3, a = v[s], b = v[(s + 1) % 3], c = v[(s + 2) % 3], p = m[s], q = m[(s + 1) % 3];
+        if (n === 1) out.push(a, p, c, p, b, c); else out.push(a, p, c, p, b, q, p, q, c);
+      }
+    }
+    idx = out; if (!did) break;
+  }
+  names.forEach((k, i) => geo.setAttribute(k, new THREE.BufferAttribute(k === 'skinIndex' ? new Uint16Array(data[i]) : new Float32Array(data[i]), src[i].itemSize)));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+}
 function faceUniforms(geo, map, f) {
   const v3 = () => new THREE.Vector3(), pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
   const probe = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()), rc = new THREE.Raycaster();
@@ -1055,25 +1143,27 @@ function faceUniforms(geo, map, f) {
     return { C, U, V, N };
   };
   const eyes = [frame(f.eyes[0], f.eyes[1], f.r), frame(f.eyes[2], f.eyes[3], f.r)], mouth = frame(f.mouth[0], f.mouth[1], 0.01);
-  // 눈꺼풀 색: 눈 둘레 털색의 가운데값
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-  const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(map.image, 0, 0, 256, 256);
-  const px = g.getImageData(0, 0, 256, 256).data, cols = [];
-  for (const e of eyes) for (let i = 0; i < pos.count; i++) {
-    p.fromBufferAttribute(pos, i).sub(e.C); const d = p.length();
-    if (d < f.r * 1.5 || d > f.r * 2.6 || p.dot(e.V) < 0) continue;
-    const k = (Math.min(255, uv.getY(i) * 256 | 0) * 256 + Math.min(255, uv.getX(i) * 256 | 0)) * 4;
-    cols.push([px[k], px[k + 1], px[k + 2]]);
+  // 눈꺼풀 색: 눈 둘레 8방향의 털색 (가운데값). 감은 눈이 주변 털과 이어져 보이게
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(map.image, 0, 0, 512, 512);
+  const px = g.getImageData(0, 0, 512, 512).data, ring = [];
+  for (const e of eyes) {
+    const cols = Array.from({ length: 8 }, () => []), all = [];
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i).sub(e.C); const d = p.length();
+      if (d < f.r * 1.55 || d > f.r * 2.7) continue;
+      const k = (Math.min(511, uv.getY(i) * 512 | 0) * 512 + Math.min(511, uv.getX(i) * 512 | 0)) * 4, c = [px[k], px[k + 1], px[k + 2]];
+      cols[((Math.round(Math.atan2(p.dot(e.V), p.dot(e.U)) / (Math.PI / 4)) % 8) + 8) % 8].push(c); all.push(c);
+    }
+    const med = l => { l.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]); return l[l.length * 0.6 | 0]; }, base = all.length ? med(all) : [200, 170, 140];
+    for (const l of cols) { const c = l.length > 2 ? med(l) : base; ring.push(new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace)); }
   }
-  cols.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]);
-  const c = cols[cols.length >> 1] || [200, 170, 140], lid = new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace);
   return {
     eyes, mouth,
     u: {
-      uEC: { value: eyes.map(e => e.C) }, uEU: { value: eyes.map(e => e.U) }, uEV: { value: eyes.map(e => e.V) }, uER: { value: f.r }, uLidCol: { value: lid },
-      uMC: { value: mouth.C }, uMU: { value: mouth.U }, uMV: { value: mouth.V },
-      uUp: { value: 0 }, uLow: { value: 0 }, uSad: { value: 0 }, uPupil: { value: 1 }, uSmile: { value: 0 }, uBlush: { value: 0 }, uWide: { value: 1 }, uLook: { value: new THREE.Vector2() }, uMouth: { value: 0 },
-      uEar: { value: 0 }, uEarY: { value: f.ear || 9 },
+      uEC: { value: eyes.map(e => e.C) }, uEU: { value: eyes.map(e => e.U) }, uEV: { value: eyes.map(e => e.V) }, uER: { value: f.r }, uRing: { value: ring }, uMC: { value: mouth.C },
+      uUp: { value: 0 }, uLow: { value: 0 }, uSad: { value: 0 }, uPupil: { value: 1 }, uWide: { value: 1 }, uWhite: { value: 0 }, uLook: { value: new THREE.Vector2() },
+      uJaw: { value: 0 }, uJL: { value: f.jl || 0.05 }, uJW: { value: f.jw || 0.042 }, uSmile: { value: 0 }, uSnarl: { value: 0 }, uBrow: { value: 0 }, uEar: { value: 0 }, uEarY: { value: f.ear || 9 }, uFlop: { value: f.ear ? 0 : 1 },
     },
   };
 }
@@ -1081,73 +1171,103 @@ function faceMaterial(m, u) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform float uEar;\nuniform float uEarY;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;' + EAR_GLSL);
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;' + FACE_DECL)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;' + FACE_GLSL);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vRest;
-        uniform vec3 uEC[2]; uniform vec3 uEU[2]; uniform vec3 uEV[2]; uniform float uER; uniform vec3 uLidCol;
-        uniform vec3 uMC; uniform vec3 uMU; uniform vec3 uMV;
-        uniform float uUp; uniform float uLow; uniform float uSad; uniform float uWide; uniform vec2 uLook; uniform float uMouth; uniform float uPupil; uniform float uSmile; uniform float uBlush;
+        varying vec3 vRest;${FACE_DECL}
+        uniform vec3 uRing[16]; uniform float uUp; uniform float uLow; uniform float uSad; uniform float uWide; uniform vec2 uLook; uniform float uPupil; uniform float uWhite;
         float gEye = 0.0;
-        void paintEye(inout vec3 col, vec3 C, vec3 U, vec3 V, float outer) {
+        float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        vec3 lidAt(int e, vec2 p) {       // 둘레 8방향 털색을 이어 칠함 + 털결
+          float a = atan(p.y, p.x) / 0.785398 + 8.0, f = fract(a); int k0 = int(mod(floor(a), 8.0)), k1 = int(mod(floor(a) + 1.0, 8.0));
+          vec3 avg = (uRing[e * 8] + uRing[e * 8 + 2] + uRing[e * 8 + 4] + uRing[e * 8 + 6]) * 0.25;
+          vec3 c = mix(avg, mix(uRing[e * 8 + k0], uRing[e * 8 + k1], f), smoothstep(0.1, 1.5, length(p)));
+          float s = h2(floor(vec2(p.x * 15.0 + p.y * 3.0, p.y * 3.5 + h2(vec2(floor(p.x * 15.0 + p.y * 3.0), 1.0)))));
+          return c * (0.86 + 0.24 * s);
+        }
+        void paintEye(inout vec3 col, int e, vec3 C, vec3 U, vec3 V, float outer) {
           vec3 d = vRest - C;
           if (dot(d, d) > uER * uER * 9.0) return;
           vec2 p = vec2(dot(d, U), dot(d, V)) / (uER * uWide);
           float r = length(p * vec2(0.94, 1.04)), aa = fwidth(r) * 1.2 + 0.02;
           // 눈꺼풀 바탕 (원래 사진 눈을 덮음)
-          vec3 lid = diffuse * uLidCol * (0.86 + 0.14 * smoothstep(-0.6, 1.0, p.y));
+          vec3 lid = diffuse * lidAt(e, p) * (1.0 - 0.16 * exp(-pow((p.y - 0.15) * 2.0, 2.0)));
           // 눈알: 검은 테 → 갈색 홍채 → 눈동자 → 반짝임
           vec2 g = p - uLook;
           float gr = length(g);
-          vec3 eye = mix(vec3(0.075, 0.028, 0.012), vec3(0.16, 0.065, 0.022), smoothstep(0.3, -0.8, p.y));
-          eye = mix(eye, vec3(0.006), 1.0 - smoothstep(0.48 * uPupil, 0.48 * uPupil + 0.08, gr));
-          eye = mix(eye, vec3(0.008, 0.005, 0.004), smoothstep(0.74, 0.9, r));
-          eye += vec3(1.1) * (1.0 - smoothstep(0.15, 0.22, length(p - vec2(0.27, 0.36))));
-          eye += vec3(0.4) * (1.0 - smoothstep(0.06, 0.12, length(p - vec2(-0.3, -0.34))));
-          float yu = mix(1.25, -0.3, uUp) + 0.4 * p.x * p.x * uUp - abs(uSad) * 0.5 - uSad * 0.62 * p.x * outer;
+          vec3 eye = mix(vec3(0.03, 0.013, 0.007), vec3(0.085, 0.036, 0.016), smoothstep(0.25, -0.9, p.y));
+          eye = mix(eye, vec3(0.006), 1.0 - smoothstep(0.42 * uPupil, 0.42 * uPupil + 0.26, gr));
+          eye = mix(eye, vec3(0.62, 0.56, 0.5), smoothstep(0.72, 0.8, gr) * uWhite);      // 흰자
+          eye = mix(eye, vec3(0.008, 0.005, 0.004), smoothstep(0.8, 0.93, r));
+          eye += vec3(1.1) * (1.0 - smoothstep(0.2, 0.29, length((p - vec2(0.25, 0.34)) * vec2(1.0, 1.12))));
+          eye += vec3(0.32) * (1.0 - smoothstep(0.08, 0.17, length(p - vec2(-0.28, -0.36))))
+               + vec3(0.075, 0.05, 0.035) * smoothstep(-0.25, -0.75, p.y) * (1.0 - smoothstep(0.55, 0.85, r));
+          float yu = mix(1.25, -0.3, uUp) + mix(-0.42, 0.34, uUp) * p.x * p.x - abs(uSad) * 0.5 - uSad * 0.62 * p.x * outer;
           float yl = mix(-1.25, 0.42, uLow) - 0.85 * p.x * p.x * uLow;
           float open = smoothstep(-aa, aa, yu - p.y) * smoothstep(-aa, aa, p.y - yl);
           float inside = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
           float shutAny = clamp(uUp + uLow + abs(uSad), 0.0, 1.0);
-          col = mix(col, lid, (1.0 - smoothstep(1.0, 1.45, r)) * max(shutAny, 0.0));
-          float line = max((1.0 - smoothstep(0.06, 0.06 + aa * 2.0, abs(p.y - yu))) * step(yl, yu + 0.02) * step(0.02, uUp + abs(uSad)),
-                           (1.0 - smoothstep(0.07, 0.07 + aa * 2.0, abs(p.y - yl))) * step(0.02, uLow));
+          col = mix(col, lid, (1.0 - smoothstep(1.0, 1.6, r)) * smoothstep(0.0, 0.3, shutAny));
+          float line = max((1.0 - smoothstep(0.05, 0.13 + aa * 2.0, abs(p.y - yu))) * step(yl, yu + 0.02) * step(0.02, uUp + abs(uSad)),
+                           (1.0 - smoothstep(0.04, 0.1 + aa * 2.0, abs(p.y - yl))) * step(0.02, uLow));
           col = mix(col, diffuse * eye, open * inside);
           col = mix(col, diffuse * vec3(0.012, 0.007, 0.005), line * (1.0 - smoothstep(0.95, 1.08, r)));
           gEye = max(gEye, open * inside);
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        paintEye(diffuseColor.rgb, uEC[0], uEU[0], uEV[0], -1.0);
-        paintEye(diffuseColor.rgb, uEC[1], uEU[1], uEV[1], 1.0);
-        // 볼 발그레: 눈 바깥쪽 아래
-        for (int i = 0; i < 2; i++) {
-          vec3 c = vRest - uEC[i];
-          vec2 q = vec2(dot(c, uEU[i]) - (i == 0 ? -1.0 : 1.0) * uER * 0.9, dot(c, uEV[i]) + uER * 2.1) / (uER * 1.5);
-          if (dot(c, c) < uER * uER * 20.0) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.05, 0.5, 0.5) + diffuse * vec3(0.12, 0.0, 0.01), uBlush * 0.75 * smoothstep(0.02, 0.25, dot(uLidCol, vec3(0.33))) * exp(-dot(q, q) * 1.8));
-        }
-        // 입꼬리 선: + 올라감, - 내려감
-        if (abs(uSmile) > 0.02) {
-          vec3 d = vRest - uMC;
-          vec2 q = vec2(dot(d, uMU), dot(d, uMV)) / 0.02;
-          if (dot(d, d) < 0.0016) {
-            float y = uSmile * (0.62 * q.x * q.x - 0.2), w = fwidth(q.y) + 0.05;
-            float l = (1.0 - smoothstep(w * 0.7, w * 1.7, abs(q.y - y))) * (1.0 - smoothstep(0.92, 1.05, abs(q.x)));
-            diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.02, 0.009, 0.007), l * min(1.0, abs(uSmile) * 1.4));
+        paintEye(diffuseColor.rgb, 0, uEC[0], uEU[0], uEV[0], -1.0);
+        paintEye(diffuseColor.rgb, 1, uEC[1], uEU[1], uEV[1], 1.0);
+        { // 벌어진 입: 늘어난 입술선 띠를 입안으로 칠함. v = -1(아랫입술) ~ 1(윗입술)
+          float d = vRest.z - (uMC.z - uJL), sx = vRest.x - uMC.x, v = (vRest.y - lipLine(vRest)) / LIP;
+          float gap = (max(0.0, sin(uJaw)) * max(d, 0.0) + uSnarl * 0.0075 * smoothstep(0.0, 0.012, d)) * lipW(sx);      // 실제로 벌어진 높이 (m)
+          if (gap > 0.0008 && d > 0.0 && abs(sx) < 0.05 && abs(v) < 3.5) {
+            float av = fwidth(v) + 0.02, in_ = smoothstep(1.0 + av, 1.0 - av, abs(v));
+            float along = abs(sx) + (uMC.z - vRest.z) * 0.9, top = (1.0 - v) * 0.5 * gap, bot = (1.0 + v) * 0.5 * gap;
+            vec3 cave = mix(vec3(0.085, 0.017, 0.019), vec3(0.012, 0.003, 0.004), smoothstep(0.0, 0.009, top) * smoothstep(0.0, 0.007, bot));
+            float k = along / 0.0036, tooth = 1.0 - pow(abs(fract(k) * 2.0 - 1.0), 2.5), fang = 1.0 - smoothstep(0.0, 0.0026, abs(along - 0.0125));
+            float len = mix(0.0022 * tooth, 0.0072 * fang, step(0.02, fang)) * smoothstep(0.034, 0.026, along), low = 0.0015 * tooth * smoothstep(0.03, 0.022, along);
+            float show = clamp(uSnarl, 0.0, 1.0);      // 이빨은 으르렁거릴 때만
+            cave = mix(cave, vec3(0.27, 0.075, 0.085), smoothstep(0.004, 0.011, gap) * (1.0 - show) * smoothstep(0.62, 0.42, (1.0 + v) * 0.5) * smoothstep(0.024, 0.014, along) * 0.9);      // 입안의 혀
+            vec3 ivory = vec3(0.78, 0.72, 0.6) * (0.75 + 0.25 * tooth);
+            cave = mix(cave, ivory, smoothstep(0.0004, -0.0002, top - len) * show); cave = mix(cave, ivory * 0.85, smoothstep(0.0004, -0.0002, bot - low) * show);
+            cave *= mix(0.3, 1.0, max(show, smoothstep(0.03, 0.2, dot(uRing[2] + uRing[10], vec3(0.1667)))));      // 까만 개는 입안도 어둡게
+            float lip = smoothstep(3.2, 1.0, abs(v)) * smoothstep(0.001, 0.004, gap);
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.02, 0.013, 0.012), lip * 0.85);
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * cave, in_);
           }
         }
-        if (uMouth > 0.01) {
-          vec3 d = vRest - uMC;
-          vec2 q = vec2(dot(d, uMU) / 0.017, dot(d, uMV) / 0.017);
-          if (dot(d, d) < 0.0016 && abs(q.x) < 1.0) {
-            float lo = -uMouth * 0.95 * sqrt(1.0 - q.x * q.x), hi = 0.12 * (1.0 - q.x * q.x);
-            float in_ = smoothstep(lo - 0.05, lo + 0.05, q.y) * smoothstep(hi + 0.05, hi - 0.05, q.y);
-            diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * mix(vec3(0.05, 0.008, 0.01), vec3(0.2, 0.03, 0.04), smoothstep(0.0, -1.0, q.y)), in_);
-          }
+        { // 콧등 주름 (으르렁)
+          vec3 w = vRest - uMC; float z = w.z + uJL * 0.75;
+          float m = uSnarl * smoothstep(0.02, 0.03, w.y) * smoothstep(0.062, 0.045, w.y) * smoothstep(0.024, 0.008, abs(w.x)) * smoothstep(-0.02, 0.0, z);
+          diffuseColor.rgb *= 1.0 - 0.4 * m * smoothstep(0.35, 1.0, sin((w.y + abs(w.x) * 0.55) * 900.0));
         }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.1, gEye);');
   };
   m.customProgramCacheKey = () => 'real-face';
+}
+// 혀: 입안에서 나와 아랫입술을 넘어 휘는 납작한 띠. bendTongue 로 매 프레임 모양을 바꿈 (늘어뜨림 ↔ 코 핥기)
+const TW = 10, TL = 18;
+function tongueGeo() {
+  const g = new THREE.BufferGeometry(), idx = [], N = TW * 2;
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((TL + 1) * N * 3), 3));
+  for (let i = 0; i < TL; i++) for (let k = 0; k < N; k++) { const a = i * N + k, b = i * N + (k + 1) % N; idx.push(a, b, a + N, b, b + N, a + N); }
+  g.setIndex(idx); return g;
+}
+function bendTongue(mesh, out, lick) {
+  const p = mesh.geometry.attributes.position, N = TW * 2; let y = 0.001, z = -0.02, a = 0;
+  const len = 0.02 + 0.026 * out, st = len / TL;
+  for (let i = 0; i <= TL; i++) {
+    const t = i / TL, edge = clamp((z + 0.004) / 0.01, 0, 1);
+    a = THREE.MathUtils.lerp(-1.45, 1.75, lick) * edge * edge;                      // 입술을 지나면 아래로(헐떡임) 또는 위로(핥기) 휨
+    if (i) { y += Math.sin(a) * st; z += Math.cos(a) * st; }
+    const w = 0.0078 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, t - 0.55) / 0.45, 2.4))) * (0.85 + 0.2 * t), h = 0.0017 * (1 - 0.35 * t);
+    for (let k = 0; k < N; k++) {
+      const q = k / N * Math.PI * 2, x = Math.cos(q) * w, e = Math.sin(q) * h - 0.0011 * Math.exp(-Math.pow(x / 0.0016, 2)) * (Math.sin(q) > 0 ? 1 : 0) + Math.abs(x) * 0.12;
+      p.setXYZ(i * N + k, x, y + Math.cos(a) * e, z - Math.sin(a) * e);
+    }
+  }
+  p.needsUpdate = true; mesh.geometry.computeVertexNormals();
 }
 const partOfBone = n => n === 'head' ? 'head' : n.startsWith('leg') ? 'leg' : n.startsWith('tail') ? 'tail' : 'torso';
 function buildRealDog({ scene: model, clips, meshes }, real) {
@@ -1155,7 +1275,9 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
   pickables.length = 0; eyelids.length = 0; furShells.length = 0; dogMats.length = 0;
   dog.position.y = 0;
   dog.add(model);
-  const mesh = meshes[0], geo = mesh.geometry, pos = geo.attributes.position, n = pos.count;
+  const mesh = meshes[0], geo = mesh.geometry;
+  if (FACE[breedId]) refineFace(geo, FACE[breedId]);
+  const pos = geo.attributes.position, n = pos.count;
   const bones = Object.fromEntries(mesh.skeleton.bones.map(b => [b.name, b]));
   // 정점마다 어느 부위인지 (가장 많이 따라가는 뼈)
   const names = mesh.skeleton.bones.map(b => b.name), si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, parts = new Array(n);
@@ -1179,7 +1301,7 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
     faceMaterial(mesh.material, face.u);
     for (let i = 0; i < n; i++) {      // 눈·입 둘레는 털을 짧게
       v.fromBufferAttribute(pos, i);
-      for (const [c, r] of [[face.eyes[0].C, FACE[breedId].r * 1.7], [face.eyes[1].C, FACE[breedId].r * 1.7], [face.mouth.C, 0.02]]) mask[i] *= ss(r, r * 1.6, v.distanceTo(c));
+      for (const [c, r] of [[face.eyes[0].C, FACE[breedId].r * 1.7], [face.eyes[1].C, FACE[breedId].r * 1.7], [face.mouth.C, 0.026]]) mask[i] *= ss(r, r * 1.6, v.distanceTo(c));
     }
   }
   geo.setAttribute('aFurMask', new THREE.BufferAttribute(mask, 1));
@@ -1190,7 +1312,7 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
   dogMats.push(mesh.material); pickables.push(mesh);
   const shells = real.fur <= 0.004 ? 5 : 10;
   for (let i = 1; i <= shells; i++) {
-    const m = furMaterial(i / shells, real.fur, breed.curl > 0.5 ? 0.005 : 0.0026, breed.curl, mesh.material.map, face && { uEar: face.u.uEar, uEarY: face.u.uEarY });
+    const m = furMaterial(i / shells, real.fur, breed.curl > 0.5 ? 0.005 : 0.0026, breed.curl, mesh.material.map, face && face.u);
     dogMats.push(m);
     const s = new THREE.SkinnedMesh(geo, m);
     s.bind(mesh.skeleton, mesh.bindMatrix); s.frustumCulled = false; s.receiveShadow = true;
@@ -1202,18 +1324,20 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
   dog.updateMatrixWorld(true);
   const collar = new THREE.Vector3().setFromMatrixPosition(bones.neck.matrixWorld).lerp(new THREE.Vector3().setFromMatrixPosition(bones.head.matrixWorld), 0.6);
   neckBone = marker(bones.neck, dog.worldToLocal(collar));
+  for (const b of mesh.skeleton.bones) { b.userData.rest = b.quaternion.clone(); b.userData.clip = b.quaternion.clone(); }
+  // 배 높이: 앞뒤 다리 사이 몸통의 가장 낮은 곳
+  let belly = 9; const hipZ = dog.worldToLocal(new THREE.Vector3().setFromMatrixPosition(bones.hips.matrixWorld)).z, chestZ = dog.worldToLocal(new THREE.Vector3().setFromMatrixPosition(bones.neck.matrixWorld)).z;
+  for (let i = 0; i < n; i++) if (parts[i] === 'torso' && Math.abs(pos.getZ(i) - (hipZ + chestZ) / 2) < 0.04) belly = Math.min(belly, pos.getY(i));
   const mixer = new THREE.AnimationMixer(model);
   const actions = Object.fromEntries(clips.map(c => [c.name, mixer.clipAction(c)]));
-  rig = { real: true, model, head: headBone, nose: marker(headBone, nose), crown: marker(headBone, crown), bow: real.bow, mixer, actions, playing: null, headQ: headBone.quaternion.clone(), tilt: new THREE.Vector3() };
+  rig = { real: true, model, head: headBone, nose: marker(headBone, nose), crown: marker(headBone, crown), bow: real.bow, mixer, actions, playing: null, bones: mesh.skeleton.bones, bone: bones, curl: 0, belly, tilt: new THREE.Vector3() };
   if (face) {
-    const o = marker(headBone, face.mouth.C), pink = new THREE.MeshStandardMaterial({ color: 0xe8828c, roughness: 0.4 });
+    const o = marker(headBone, face.mouth.C), pink = new THREE.MeshStandardMaterial({ color: 0xd9707c, roughness: 0.38, side: THREE.DoubleSide });
     o.quaternion.copy(headBone.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(dog.getWorldQuaternion(new THREE.Quaternion())));
-    const t = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), pink); t.castShadow = true;
-    t.scale.set(0.0078, 0.0135, 0.0028); t.position.set(0, -0.0105, 0.0015); t.rotation.x = -0.12;
-    o.add(t); o.visible = false;
+    const tip = new THREE.Mesh(tongueGeo(), pink); tip.castShadow = true; tip.frustumCulled = false; o.add(tip); o.visible = false;
     const drool = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 12, 10), new THREE.MeshStandardMaterial({ color: 0xd8f0ff, roughness: 0.05, transparent: true, opacity: 0.8 }));
     const dr = new THREE.Object3D(); dr.position.copy(o.position); dr.quaternion.copy(o.quaternion); headBone.add(dr); dr.add(drool); dr.visible = false;
-    rig.face = { u: face.u, tongue: o, drool: dr, drop: drool, look: new THREE.Vector2(), lookAt: 0 };
+    rig.face = { u: face.u, tongue: o, tip, home: o.position.clone(), q: o.quaternion.clone(), flat: (FACE[breedId].jl || 0.05) / 0.05, drool: dr, drop: drool, look: new THREE.Vector2(), lookAt: 0 };
   }
   if (real.nose) {   // 모델에 코가 뭉개진 견종은 코를 달아 줌
     const o = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 20, 16), mat(0x2b2220, 0.35)); o.scale.set(1.15, 0.85, 0.8);
@@ -1223,22 +1347,23 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
 }
 let dogReach = 0;      // 몸 가운데에서 코끝까지 (m). 0 이면 도형 강아지
 // 동작 이름 → GLB 클립 (없는 것은 비슷한 클립 + 고개 움직임)
-const CLIP = { Idle_2: 'Idle', Idle_2_HeadLow: 'Idle' };
+const CLIP = { Idle_2: 'Idle', Idle_2_HeadLow: 'Idle', Sleep: 'Idle' };
 const TILT = new Set(['Idle', 'Idle_2', 'Idle_2_HeadLow', 'Walk', 'Idle_HitReact_Left', 'Idle_HitReact_Right']);
 const qTilt = new THREE.Quaternion(), qDog = new THREE.Quaternion(), qPar = new THREE.Quaternion(), eTilt = new THREE.Euler();
 // 상황에 맞는 표정. mood 를 정해 두면 그 표정으로 고정 (petory.setMood)
 let mood = null, moodSoft = false;
 const MOODS = {
-  smile:     { up: 0.45, low: 1, smile: 1, blush: 0.5 },                                   // 웃음: 눈웃음 + 입꼬리
-  happy:     { up: 0.45, low: 1, mouth: 1, blush: 0.6, hop: 1 },                            // 행복: 눈웃음 + 혀 내밀고 폴짝
-  sad:       { up: 0.15, sad: 1, smile: -1, ear: 1, hp: 0.2, look: [0, -0.2] },             // 슬픔: 처진 눈, 처진 귀, 고개 숙임
-  angry:     { up: 0.12, sad: -1.15, smile: -1, ear: 0.7, pupil: 0.75, look: [0, 0], hp: 0.06, tremble: 0.5, mark: '💢' },
-  sulky:     { up: 0.48, sad: -0.45, smile: -0.8, ear: 0.5, look: [0.34, 0.05], hy: 0.55, hr: -0.12, mark: '💨' },   // 삐짐: 고개 돌리고 흘겨보기
-  flustered: { wide: 1.25, pupil: 0.55, dart: 1, mouth: 0.4, blush: 1, ear: 0.45, tremble: 1, mark: '💦' },          // 당황: 눈동자가 흔들림
-  hungry:    { up: 0.08, sad: 0.5, mouth: 0.75, drool: 1, look: [0, 0.26], hp: -0.1, mark: '🍖' },                   // 배고픔: 올려다보며 침 흘림
-  sleepy:    { up: 0.74, ear: 0.3, nod: 1, mark: '💤' },                                    // 졸림: 꾸벅꾸벅
-  surprise:  { wide: 1.25, mouth: 0.45, pupil: 0.85, look: [0, 0] },
-  pant:      { mouth: 0.9 },
+  calm:      { up: 0.03, sad: 0.2, brow: 0.45, smile: 0.35 },                                         // 평소: 순한 강아지 눈
+  smile:     { up: 0.2, low: 0.45, sad: 0.16, brow: 0.35, jaw: 0.17, smile: 1, ear: 0.25 },                                   // 웃음: 눈을 가늘게, 입꼬리를 당겨 살짝 벌림
+  happy:     { up: 0.12, low: 0.45, sad: 0.16, brow: 0.45, jaw: 0.44, smile: 1, tongue: 1, ear: 0.35, hop: 1, hp: -0.06 },       // 행복: 활짝 벌리고 헥헥
+  sad:       { up: 0.16, sad: 0.75, brow: 1, smile: -0.8, ear: 1, hp: 0.26, look: [0, 0.24], white: 0.7 }, // 슬픔: 고개 숙이고 올려다봄
+  angry:     { up: 0.2, sad: -1, brow: -1, snarl: 1, jaw: 0.1, ear: 1, pupil: 0.85, look: [0, 0.04], hp: 0.14, tremble: 0.45 },   // 화남: 이빨을 드러내고 으르렁
+  sulky:     { up: 0.42, sad: -0.3, brow: -0.4, smile: -0.6, ear: 0.8, look: [-0.42, 0.04], white: 1, hy: 0.62, hp: 0.12, hr: 0.05 }, // 삐짐: 고개를 돌리고 곁눈질
+  flustered: { up: 0.02, sad: 0.3, brow: 0.8, wide: 1.06, pupil: 0.8, dart: 1, white: 1, ear: 1, jaw: 0.07, lick: 1, hp: 0.06, tremble: 0.5 },  // 당황: 귀를 젖히고 눈을 굴리며 입술을 핥음
+  hungry:    { up: 0.02, sad: 0.3, brow: 0.8, jaw: 0.2, lick: 1, drool: 1, look: [0, 0.2], hp: -0.1, hr: 0.14 },   // 배고픔: 올려다보며 입맛 다심
+  sleepy:    { up: 0.62, sad: 0.2, brow: 0.3, ear: 0.5, nod: 1, yawn: 1 },                                                   // 졸림: 꾸벅꾸벅 + 하품
+  surprise:  { wide: 1.08, brow: 0.8, jaw: 0.14, pupil: 0.9, look: [0, 0] },
+  pant:      { up: 0.03, sad: 0.16, brow: 0.4, jaw: 0.34, tongue: 1, smile: 0.6 },
   enjoy:     { up: 1, ear: 0.4, smile: 0.8 },
 };
 function moodNow() {
@@ -1248,39 +1373,64 @@ function moodNow() {
   if (currentName.startsWith('Idle_HitReact') || currentName === 'Wiggle') return MOODS.happy;
   if (currentName === 'Eating' || currentName === 'Sniff') return { up: 0.4 };
   if (currentName === 'Squat') return { up: 0.35, ear: 0.6 };
-  if (currentName === 'Attack') return { mouth: 0.8 };
+  if (currentName === 'Attack') return { jaw: 0.4 };
   if (mode === 'treat') return { wide: 1.15 };
-  if (mode === 'bath') return bath.out ? MOODS.enjoy : { up: 0.1, sad: 0.7, ear: 0.8 };
+  if (mode === 'bath') return bath.out ? MOODS.enjoy : { up: 0.12, sad: 0.6, brow: 0.8, ear: 0.8 };
   if (mode === 'salon') return { up: 0.3 };
   if (mode === 'walk' || mode === 'fetch') return MOODS.pant;
-  return {};
+  return MOODS.calm;
 }
 // 머리 위 감정 표시
 const markEl = document.getElementById('prop-mark');
 function setMark(t) { if (markEl.textContent !== t) markEl.textContent = t; markEl.classList.toggle('on', !!t); }
+const tv = new THREE.Vector3();
 function updateFace(dt) {
   const f = rig.face; if (!f) return;
   const u = f.u, m = moodNow(), k = 1 - Math.exp(-dt * 9), to = (x, v) => { x.value += ((v || 0) - x.value) * k; };
   f.up = (f.up || 0) + ((m.up || 0) - (f.up || 0)) * k;
   const closing = blinkT >= 0 && !(m.low > 0.5) ? Math.sin(Math.min(1, blinkT / 0.12) * Math.PI / 2) : 0;
   u.uUp.value = Math.max(f.up, closing);
-  to(u.uLow, m.low); to(u.uSad, m.sad); to(u.uMouth, m.mouth); to(u.uEar, m.ear); to(u.uWide, m.wide || 1);
-  to(u.uSmile, m.smile); to(u.uBlush, m.blush); to(u.uPupil, m.pupil || 1);
+  // 하품: 7초마다 크게 벌리며 눈을 감음 / 핥기: 2초마다 혀가 코로
+  const yawn = m.yawn ? Math.max(0, Math.sin(clock * 0.9)) ** 6 : 0, lick = m.lick ? Math.max(0, Math.sin(clock * 3)) ** 2 : 0, tongue = Math.max(m.tongue || 0, lick, yawn * 0.35);
+  if (yawn > 0.05) u.uUp.value = Math.max(u.uUp.value, Math.min(1, yawn * 1.6));
+  to(u.uLow, m.low); to(u.uSad, m.sad); to(u.uEar, (m.ear || 0) + yawn * 0.5); to(u.uWide, m.wide || 1); to(u.uPupil, m.pupil || 1); to(u.uWhite, m.white);
+  to(u.uJaw, (m.jaw || 0) + yawn * 0.62 + lick * 0.08 + (m.tongue ? Math.sin(clock * 15) * 0.035 : 0)); to(u.uSmile, m.smile); to(u.uSnarl, (m.snarl || 0) * (1 + 0.12 * Math.sin(clock * 21))); to(u.uBrow, m.brow);
   const h = f.head || (f.head = { hp: 0, hy: 0, hr: 0 });
-  h.hp += ((m.hp || 0) + (m.nod ? Math.max(0, Math.sin(clock * 1.3)) * 0.28 : 0) - h.hp) * k;
+  h.hp += ((m.hp || 0) + (m.nod ? Math.max(0, Math.sin(clock * 0.9 + Math.PI)) * 0.3 - yawn * 0.22 : 0) - h.hp) * k;
   h.hy += ((m.hy || 0) - h.hy) * k; h.hr += ((m.hr || 0) - h.hr) * k;
   f.shake = m.tremble ? Math.sin(clock * 38) * 0.012 * m.tremble : 0;
   f.hop = m.hop && !move && !once && currentName !== 'Sleep' ? Math.max(0, Math.sin(clock * 7)) * 0.022 : 0;
   f.drool.visible = !!m.drool;
-  if (m.drool) { const c = (clock * 0.7) % 1; f.drop.position.set(0.012, -0.006 - c * c * 0.06, 0.004); f.drop.scale.set(1, 1 + c * 0.8, 1); }
-  setMark(m.mark && mood && m === MOODS[mood] ? m.mark : '');
+  if (m.drool) { const c = (clock * 0.7) % 1; f.drop.position.set(0.012, -0.008 - Math.sin(u.uJaw.value) * u.uJL.value - c * c * 0.05, 0.002); f.drop.scale.set(1, 1 + c * 0.8, 1); }
   if (m.look) { f.look.set(m.look[0], m.look[1]); f.lookAt = clock + 0.3; }
   else if (m.dart) { if (clock > f.lookAt) { f.lookAt = clock + 0.22; f.look.set(rand(-0.36, 0.36), rand(-0.12, 0.12)); } }
   else if (clock > f.lookAt) { f.lookAt = clock + rand(1.2, 3.5); f.look.set(Math.random() < 0.5 ? 0 : rand(-0.22, 0.22), rand(-0.1, 0.1)); }
   u.uLook.value.lerp(f.look, 1 - Math.exp(-dt * 16));
-  const open = u.uMouth.value;
-  f.tongue.visible = open > 0.55;
-  f.tongue.scale.set(1, (open - 0.35) * 1.5 * (1 + Math.sin(clock * 15) * 0.12), 1);
+  // 혀는 아래턱을 따라감
+  f.out = (f.out || 0) + (tongue - (f.out || 0)) * k; f.lick = (f.lick || 0) + ((m.lick ? 1 : 0) - (f.lick || 0)) * k;
+  f.tongue.visible = f.out > 0.08 && u.uJaw.value > 0.04;
+  if (f.tongue.visible) {
+    const J = u.uJaw.value, L = u.uJL.value;
+    f.tongue.position.copy(tv.set(0, -Math.sin(J) * L * 0.93 * (1 - f.lick * 0.35), -(1 - Math.cos(J)) * L - 0.0065).applyQuaternion(f.q)).add(f.home);
+    bendTongue(f.tip, f.out * f.flat * (1 + (m.tongue ? Math.sin(clock * 15) * 0.08 : 0)), f.lick); f.tongue.scale.setScalar(0.75 + 0.25 * f.flat);
+  }
+}
+// 웅크리고 자기: 다리를 접고, 허리·목을 둥글게 말고, 꼬리로 감쌈. 각도는 강아지 기준 (x 숙임, y 옆으로)
+const CURL = [['hips', 0, -0.35, 0], ['chest', 0.05, 0.75, 0], ['neck', 0.62, 0.6, 0], ['head', 0.12, 0.55, 0.12], ['tail1', 0, -0.95, 0], ['tail2', 0, -0.7, 0],
+['leg_FL_up', -1.1, 0.15, 0], ['leg_FR_up', -1.1, 0.15, 0], ['leg_FL_low', -0.3, 0, 0], ['leg_FR_low', -0.3, 0, 0], ['leg_BL_up', -1.1, 0, 0], ['leg_BR_up', -1.1, 0, 0], ['leg_BL_low', 0.1, 0, 0], ['leg_BR_low', 0.1, 0, 0]];
+const cuA = new THREE.Vector3(), cuB = new THREE.Vector3();
+function curlUp(k) {
+  for (const b of rig.bones) b.quaternion.slerp(b.userData.rest, k);
+  dog.updateMatrixWorld(true); dog.getWorldQuaternion(qDog);
+  for (const [n, x, y, z] of CURL) {
+    const b = rig.bone[n]; if (!b) continue;
+    b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(qPar).invert().multiply(qDog);
+    qTilt.setFromEuler(eTilt.set(x * k, y * k, z * k)); b.quaternion.premultiply(qPar.clone().invert().premultiply(qTilt).premultiply(qPar));
+  }
+  dog.updateMatrixWorld(true);
+  dog.worldToLocal(cuA.setFromMatrixPosition(rig.bone.hips.matrixWorld)); dog.worldToLocal(rig.nose.getWorldPosition(cuB)); cuA.add(cuB).multiplyScalar(0.5);
+  const breath = Math.sin(clock * 1.6) * 0.002;
+  rig.model.position.set(-cuA.x * k, (-rig.belly + 0.002 + breath) * k, -cuA.z * k);
 }
 function updateRealPose(dt) {
   updateFace(dt);
@@ -1291,10 +1441,12 @@ function updateRealPose(dt) {
     if (rig.playing) a.crossFadeFrom(rig.playing, 0.22, false);
     rig.playing = a;
   }
-  headBone.quaternion.copy(rig.headQ);
-  if (rig.face) rig.model.position.y = rig.face.hop || 0;
+  for (const b of rig.bones) b.quaternion.copy(b.userData.clip);
   rig.mixer.update(dt);
-  rig.headQ.copy(headBone.quaternion);
+  for (const b of rig.bones) b.userData.clip.copy(b.quaternion);
+  rig.curl += ((currentName === 'Sleep' ? 1 : 0) - rig.curl) * (1 - Math.exp(-dt * 3));
+  rig.model.position.set(0, rig.face ? rig.face.hop || 0 : 0, 0);
+  if (rig.curl > 0.002) curlUp(rig.curl);
   // 두리번·갸웃·시무룩: 클립 위에 고개 각도를 더함
   const on = TILT.has(currentName) ? 1 : 0, k = 1 - Math.exp(-dt * 8);
   const fh = rig.face && rig.face.head ? rig.face.head : { hp: 0, hy: 0, hr: 0 }, calm = mood && mood !== 'happy' ? 0.35 : 1;
@@ -1319,6 +1471,7 @@ async function applyBreed(id) {
   dogReach = 0;
   if (glb) buildRealDog(glb, real); else buildDog();
   dog.scale.setScalar(breed.size);
+  bedNode.scale.setScalar(Math.max(0.85, breed.size * 1.06));
   if (salon.on) growFur();      // 미용 중에 늦게 불러온 경우
   document.getElementById('loading').classList.add('hide');
 }
@@ -1479,9 +1632,9 @@ function homeWander(dt) {
 function goSleep() {
   setMode('sleep');
   showProp('zzz', false);
-  const spot = hasHouse() ? HOUSE_POS : BED_POS;
+  const spot = BED_POS;
   moveTo(spot.x, spot.z, 0.28, 'Walk', () => {
-    faceGoal = hasHouse() ? -0.5 : Math.atan2(-spot.x, 1.2 - spot.z);
+    faceGoal = -0.5;
     start('Sleep', true);
     showProp('zzz', true);
   });
@@ -1642,7 +1795,7 @@ function updateLeash(dt) {
   const half = Math.tan(camera.fov * Math.PI / 360) * 0.7, tall = camera.aspect < 1;
   L.reach = (L.reach || 0) + ((L.pulling ? 1 : (L.short ? -0.6 : 0)) - (L.reach || 0)) * (1 - Math.exp(-dt * 7));
   const bob = stopped ? 0 : Math.sin(clock * 5.2) * 0.006;
-  hand.position.set(Math.min(0.26, half * camera.aspect * 0.52), -half * (tall ? 0.16 : 0.5) + bob, -0.7 - L.reach * 0.09).applyMatrix4(camera.matrixWorld);
+  hand.position.set(Math.max(Math.min(0.26, half * camera.aspect * 0.52), half * camera.aspect - 0.17), -half * (tall ? 0.2 : 0.42) + bob, -0.7 - L.reach * 0.09).applyMatrix4(camera.matrixWorld);
   if (L.pulling) hand.position.x += Math.sin(clock * 31) * 0.0025;
   hand.quaternion.copy(camera.quaternion).multiply(hq.setFromEuler(he.set(-0.02 - L.reach * 0.1, 0.42, 0.22)));
   hand.updateMatrixWorld(true);
@@ -2019,7 +2172,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let camGoal = null, faceCam = false;
 const fcP = new THREE.Vector3(), fcL = new THREE.Vector3();
 function cameraFor() {
-  const portrait = window.innerWidth / window.innerHeight < 1;
+  const portrait = viewW() / viewH() < 1;
   const p = new THREE.Vector3(), l = new THREE.Vector3();
   let fov = 34;
   if (sceneId === 'walk') {
@@ -2042,18 +2195,22 @@ function cameraFor() {
     const d = dog.position;
     p.set(0.12 + d.x * 0.55, portrait ? 0.62 : 0.52, (portrait ? 2.1 : 1.8) + d.z * 0.35);
     l.set(d.x * 0.75, portrait ? 0.08 : 0.18, d.z * 0.6);
+    if (mode === 'sleep' && currentName === 'Sleep') { p.set(d.x + 0.22, 0.72, d.z + (portrait ? 1.35 : 1.25)); l.set(d.x, 0.1, d.z); }
   }
   return { p, l, fov };
 }
+// 버튼 창이 가리는 만큼(px) 빼고 남은 자리에 장면을 맞춤 (petory.setInset)
+let insR = 0, insB = 0;
+function viewW() { return Math.max(120, window.innerWidth - insR); }
+function viewH() { return Math.max(120, window.innerHeight - insB); }
+function project() { camera.aspect = viewW() / viewH(); camera.fov = cameraFor().fov; camera.setViewOffset(viewW(), viewH(), 0, 0, window.innerWidth, window.innerHeight); }
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
-  camera.aspect = w / h;
+  project();
   const c = cameraFor();
-  camera.fov = c.fov;
   camPos.copy(c.p); camLook.copy(c.l);
   camera.position.copy(camPos); camera.lookAt(camLook);
-  camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
 function updateCamera(dt) {
@@ -2223,7 +2380,7 @@ function placeProps() {
   for (const k in PROPS) {
     if (!propOn[k]) continue;
     const p = PROPS[k];
-    if (p.pos) tmp.copy(p.pos); else tmp.copy(dog.position).add(new THREE.Vector3(0.12, 0.5, 0.1));
+    if (p.pos) tmp.copy(p.pos); else tmp.copy(dog.position).add(new THREE.Vector3(0.12, currentName === 'Sleep' ? 0.3 : 0.5, 0.1));
     tmp.project(camera);
     const x = (tmp.x + 1) / 2 * window.innerWidth, y = (1 - tmp.y) / 2 * window.innerHeight;
     p.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -70%)`;
@@ -2259,7 +2416,8 @@ function frame(now) {
 
   // 몸 낮추기 (잠잘 때) + 욕조 안 높이
   const hopping = updateHop(dt);
-  const baseY = mode === 'bath' && !bath.out ? 0.06 : 0;
+  const onBed = sceneId === 'home' && Math.hypot(dog.position.x - BED_POS.x, dog.position.z - BED_POS.z) < 0.34 * bedNode.scale.x;
+  const baseY = mode === 'bath' && !bath.out ? 0.06 : onBed ? bedTop() : sceneId === 'home' ? rugTop(dog.position.x, dog.position.z) : 0;
   if (!hopping) dog.position.y += ((baseY - lower) - dog.position.y) * (1 - Math.exp(-dt * 4));
 
   // 간식 날아가기
@@ -2310,6 +2468,8 @@ window.petory = {
   setScene: (id) => applyScene(id),
   setDecor: (ids, wallpaper) => { setDecor(ids); setWallpaper(wallpaper || 'cream'); },
   setBreed: (id) => applyBreed(id),
+  // 화면 오른쪽·아래를 가린 창의 크기 (px). 강아지와 손이 그 뒤로 숨지 않게 함
+  setInset: (right, bottom) => { insR = right || 0; insB = bottom || 0; project(); },
   showProp: (name, on) => showProp(name, on),
   // 표정: smile happy sad angry sulky flustered hungry sleepy surprise / null 이면 상황에 맞게 자동
   // soft=true 면 집에서 가만히 있을 때만 (먹거나 쓰다듬는 동안은 그 동작 표정)
