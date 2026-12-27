@@ -9,19 +9,19 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  static const primary = Color(0xFF9068E8);
-  static const primaryDark = Color(0xFF714BC8);
-  static const primaryLight = Color(0xFFEEE7FF);
+  static const primary = Color(0xffff572b);
+  static const primaryDark = Color(0xffb53511);
+  static const primaryLight = Color(0xffffeee9);
 
-  static const background = Color(0xFFFFFCF8);
+  static const background = Color(0xffffffff);
   static const surface = Color(0xFFFFFFFF);
 
   static const peach = Color(0xFFFFD9B8);
   static const mint = Color(0xFFBDEBD1);
 
-  static const textPrimary = Color(0xFF29243A);
-  static const textSecondary = Color(0xFF817B8E);
-  static const border = Color(0xFFEAE5EF);
+  static const textPrimary = Color(0xff161618);
+  static const textSecondary = Color(0xff69696e);
+  static const border = Color(0xffefeff1);
 
   static const success = Color(0xFF58B98A);
   static const warning = Color(0xFFE8A451);

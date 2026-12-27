@@ -1,3 +1,4 @@
+import '../features/prep/prep_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -158,6 +159,10 @@ GoRouter createRouter(AppState appState,
       GoRoute(
           path: Routes.hospital, builder: (_, __) => const HospitalScreen()),
       GoRoute(path: Routes.cost, builder: (_, __) => const CostLedgerScreen()),
+      GoRoute(
+          path: '/pre/prep',
+          builder: (_, __) => const PrepScreen(),
+          routes: prepRoutes),
       _modeShell(AppMode.preAdoption, simulationTabs),
       _modeShell(AppMode.postAdoption, tutorialTabs),
     ],

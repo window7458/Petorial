@@ -12,7 +12,7 @@ class PetorialLogo extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.pets_rounded, size: size, color: AppColors.primary),
+          PetorialMark(size: size),
           SizedBox(width: size * 0.2),
           Text('Petorial',
               style: TextStyle(
@@ -21,4 +21,19 @@ class PetorialLogo extends StatelessWidget {
                   color: AppColors.textPrimary)),
         ],
       );
+}
+
+class PetorialMark extends StatelessWidget {
+  const PetorialMark({super.key, required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: Transform.scale(
+      scale: 1.48,
+      child: Image.asset('assets/welcome/factorial.png',
+          excludeFromSemantics: true, filterQuality: FilterQuality.high),
+    ),
+  );
 }

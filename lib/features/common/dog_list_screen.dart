@@ -27,7 +27,13 @@ class DogListScreen extends StatelessWidget {
               _DogTile(
                 dog: d,
                 active: d.id == active?.id,
-                onSelect: () => state.selectDog(d.id),
+                onSelect: () async {
+                  final target =
+                      d.isVirtual ? AppMode.preAdoption : AppMode.postAdoption;
+                  if (target != state.mode) await state.setMode(target);
+                  await state.selectDog(d.id);
+                  if (context.mounted) context.go(target.homePath);
+                },
                 onEdit: () => context.push('/dogs/${d.id}/edit'),
               ),
               const SizedBox(height: 10),
@@ -102,8 +108,8 @@ class _DogTile extends StatelessWidget {
                   if (active) ...[
                     const SizedBox(width: 6),
                     Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: c.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(6),
@@ -125,7 +131,8 @@ class _DogTile extends StatelessWidget {
           IconButton(
             tooltip: '수정',
             onPressed: onEdit,
-            icon: const Icon(Icons.edit_outlined, color: AppColors.textSecondary),
+            icon:
+                const Icon(Icons.edit_outlined, color: AppColors.textSecondary),
           ),
         ],
       ),

@@ -11,8 +11,8 @@ enum AppMode {
   postAdoption;
 
   String get label => switch (this) {
-        AppMode.preAdoption => '입양 전',
-        AppMode.postAdoption => '입양 후',
+        AppMode.preAdoption => '가상 양육',
+        AppMode.postAdoption => '우리 집',
       };
 
   String get title => switch (this) {
@@ -34,7 +34,7 @@ enum AppMode {
   /// 마지막 공통 탭 이름
   String get myTabLabel => switch (this) {
         AppMode.preAdoption => '마이',
-        AppMode.postAdoption => '마이펫',
+        AppMode.postAdoption => '마이',
       };
 
   String get myTabPath => switch (this) {

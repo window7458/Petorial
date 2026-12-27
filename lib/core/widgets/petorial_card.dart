@@ -19,7 +19,7 @@ class PetorialCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final Color? color;
 
-  /// 선택된 카드는 보라 테두리
+  /// 선택된 카드는 주황 테두리
   final bool selected;
 
   @override
@@ -31,7 +31,6 @@ class PetorialCard extends StatelessWidget {
         border: Border.all(
             color: selected ? AppColors.primary : AppColors.border,
             width: selected ? 1.5 : 1),
-        boxShadow: AppShadows.soft,
       ),
       child: Material(
         type: MaterialType.transparency,

@@ -64,7 +64,8 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         hintStyle: AppTextStyles.bodySecondary,
         border: OutlineInputBorder(
             borderRadius: AppRadius.button,
@@ -85,20 +86,26 @@ class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surface,
-        indicatorColor: AppColors.primaryLight,
-        labelTextStyle: WidgetStateProperty.resolveWith((s) => AppTextStyles.caption.copyWith(
-              color: s.contains(WidgetState.selected)
-                  ? AppColors.primary
-                  : AppColors.textSecondary,
-            )),
+        indicatorColor: Colors.transparent,
+        labelTextStyle: WidgetStateProperty.resolveWith(
+            (s) => AppTextStyles.caption.copyWith(
+                  fontFamily: AppTextStyles.fontFamily,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: s.contains(WidgetState.selected)
+                      ? AppColors.primary
+                      : AppColors.textPrimary,
+                )),
         iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
               color: s.contains(WidgetState.selected)
                   ? AppColors.primary
-                  : AppColors.textSecondary,
+                  : AppColors.textPrimary,
             )),
       ),
-      dividerTheme: const DividerThemeData(color: AppColors.border, thickness: 1),
-      snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+      dividerTheme:
+          const DividerThemeData(color: AppColors.border, thickness: 1),
+      snackBarTheme:
+          const SnackBarThemeData(behavior: SnackBarBehavior.floating),
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),

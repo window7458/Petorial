@@ -31,6 +31,29 @@ Future<void> _settle(WidgetTester tester) async {
 void main() {
   setUpAll(() => initializeDateFormatting('ko'));
 
+  testWidgets('오늘 할 일은 반려견별로 저장하고 다시 열면 체크 상태를 복원한다', (tester) async {
+    final store = MemoryStore({
+      'core.onboardingDone': 'true',
+      'core.mode': 'postAdoption',
+      'core.profile': '{"nickname":"승원"}',
+      'core.dogs': '[{"id":"dub","name":"두부","breed":"말티푸","isVirtual":false}]'
+    });
+    await _pumpApp(tester, store, initial: '/post/home');
+    await tester.ensureVisible(find.text('아침 식사'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('아침 식사'));
+    await tester.pumpAndSettle();
+    expect(store.getJson('tutorial.daily.dub')?['checked'], [0]);
+    await tester.tap(find.text('가이드').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('홈').last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.text('아침 식사')).style?.decoration,
+        TextDecoration.lineThrough);
+    await tester.tap(find.text('아침 식사'));
+    await tester.pumpAndSettle();
+    expect(store.getJson('tutorial.daily.dub')?['checked'], isEmpty);
+  });
   testWidgets('첫 진입: 온보딩 → 모드 선택 → 프로필 → 입양 전 홈 → 마이 → 실전 전환', (tester) async {
     final store = MemoryStore();
     await _pumpApp(tester, store);
@@ -54,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 입양 전 홈 + 하단 탭
-    for (final t in ['우리 집', '기록', '준비', '마이']) {
+    for (final t in ['홈', '양육비', '리포트', '마이']) {
       expect(find.text(t), findsWidgets);
     }
 
@@ -101,12 +124,15 @@ void main() {
     expect(find.text('초코'), findsWidgets);
 
     // 실전으로 넘어가기
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('graduate')), 150,
+        scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('graduate')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('넘어가기'));
     await tester.pumpAndSettle();
 
-    for (final t in ['홈', '로드맵', '가이드', '마이펫']) {
+    for (final t in ['홈', '로드맵', '가이드', '마이']) {
       expect(find.text(t), findsWidgets);
     }
     expect(store.getString('core.mode'), 'postAdoption');
@@ -121,9 +147,9 @@ void main() {
     await _pumpApp(tester, store, initial: '/pre/home');
 
     // 입양 후 모드라 /pre 는 /post/home 으로 보내져요
-    expect(find.text('마이펫'), findsOneWidget);
+    expect(find.text('마이'), findsOneWidget);
 
-    await tester.tap(find.text('마이펫'));
+    await tester.tap(find.text('마이'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('알림'));
     await tester.pumpAndSettle();
@@ -158,12 +184,19 @@ void main() {
     await tester.tap(find.text('말티즈').last);
     await tester.pumpAndSettle();
     await press('dog-save');
-    expect(find.text('첫 만남의 들판'), findsOneWidget);
+    expect(find.text('맞이할 준비'), findsOneWidget);
     expect(store.getJsonList('core.dogs').last['name'], '두부');
-    await tester.tap(find.byTooltip('홈으로 돌아가기'));
+    await tester.tap(find.text('홈').last);
     await tester.pumpAndSettle();
-    await press('mode-postAdoption');
-    expect(find.text('첫 만남의 들판'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('world-preAdoption')));
+    await _settle(tester);
+    expect(find.text('로드맵'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('world-postAdoption')));
+    await tester.pumpAndSettle();
+    expect(find.text('두부의 하루'), findsOneWidget);
+    await tester.tap(find.text('로드맵').last);
+    await tester.pumpAndSettle();
+    expect(find.text('맞이할 준비'), findsOneWidget);
     expect(store.getJsonList('core.dogs'), hasLength(2));
   });
   testWidgets('첫 실행에서 입양 후 선택 시 보호자 정보 다음 반려견을 등록한다', (tester) async {
@@ -179,6 +212,6 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('nickname')), '승원');
     await tester.tap(find.byKey(const ValueKey('profile-save')));
     await tester.pumpAndSettle();
-    expect(find.text('첫 주 로드맵 보기'), findsOneWidget);
+    expect(find.text('양육 로드맵 보기'), findsOneWidget);
   });
 }

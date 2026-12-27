@@ -8,7 +8,8 @@ import '../../core/widgets/widgets.dart';
 
 /// 스플래시. 잠깐 로고를 보여 주고 상태에 맞는 첫 화면으로 보내요.
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key, this.delay = const Duration(milliseconds: 1200)});
+  const SplashScreen(
+      {super.key, this.delay = const Duration(milliseconds: 1200)});
 
   final Duration delay;
 
@@ -24,7 +25,9 @@ class _SplashScreenState extends State<SplashScreen> {
       if (!mounted) return;
       final s = context.read<AppState>();
       // 아직 설정이 덜 됐으면 라우터의 redirect가 알맞은 단계로 보내요.
-      context.go(s.onboardingDone ? '/mode' : '/onboarding');
+      context.go(s.isSetupComplete
+          ? s.mode!.homePath
+          : (s.onboardingDone ? '/profile/setup' : '/onboarding'));
     });
   }
 
