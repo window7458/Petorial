@@ -56,7 +56,16 @@ assets/simulation/stage/stage.html  three.js 장면 + 미니게임 + 강아지(�
 - 움직임: 몸이 보는 쪽으로만 걷고(크게 돌 땐 제자리에서 발을 떼며 돎), 속도는 서서히 붙고 도착 전에 줄어듦. 걷기·달리기 클립의 제 속도를 GLB 에서 재서(`measureGait`) 실제 속도에 맞춰 빠르기를 바꾸므로 발이 미끄러지지 않음. 같은 이동 안에서 속도에 따라 걷기 ↔ 달리기. 고개가 갈 쪽·공·간식·보호자를 먼저 봄(`gazeTarget`, `lookFx`), 꼬리는 기분에 따라 빠르기·폭·높이가 바뀜(`bodyFx`). 산책길 빠르기도 강아지 다리 길이에 맞춤.
 - 까만 개(래브라도·믹스·보더 콜리 등): 눈 둘레 털색으로 까만 정도(`uDark`)를 재서 털 윤기, 비스듬한 면의 은은한 테두리 빛, 눈 아래 물기, 주둥이·눈썹 둘레 명암을 조금 더함(그린 무늬 없음).
 - 테스트용: `petory.debugState()` (욕구·동작·걸음 빠르기 등 지금 상태), `petory.debugTurn(각도)`.
-- 소리: `petory.setSound(true)` (기본 끔). 파일 없이 Web Audio 로 만든 발소리·헥헥·먹는 소리·몸 털 때 펄럭·하품·잘 때 숨소리·조를 때 작은 낑낑.
+- 소리: `petory.setSound(true)` (기본 끔). 짖기·낑낑·으르렁·하울링·씹기·찢기·천둥은 `snd_*.mp3` (공개 녹음에서 배운 소리, `tools/asset3d/sound/`), 발소리·킁킁은 Web Audio.
+  견종마다 `VOICE` 에서 짖는 종류(큰 개 bark, 작은 개 yap)·높낮이·크기·버릇(비글·사모예드 하울링, 프렌치 불도그·시츄 콧소리)을 정함. `petory.bark(횟수)`, `petory.voice('whine'|'growl'|'howl'|'bark')`.
+- 말썽 상황: `petory.trouble('nip'|'slipper'|'tissue'|'sofa'|'accident'|'doorbell'|'zoomies'|'guard'|'alone'|'thunder')` → `{type:'trouble', kind}`.
+  사용자가 고른 대처를 `petory.resolve('good'|'bad'|'ignore')` 로 알려 주면 강아지가 반응하고 `{type:'troubleEnd', kind, how}` 가 옴. 그냥 끝낼 때는 `petory.endTrouble()`.
+  저절로 생기지는 않으니 앱에서 때를 정해 부르면 됨. 질문·선택지·설명·출처와 습관 계산은 `tools/asset3d/site_ui.html` 의 `T`, `habit` 참고 (설명은 `data/kb/chatbot` 자료, 수의사 감수 전).
+- 공 물기: 던진 공은 턱 사이(`ballMouthPos`)에 물려 오고, 돌아와서 놓으면 굴러감. 공 크기는 견종 입 크기에 맞춤(`ballR`). 으르렁은 `uSnarl` 로 윗입술을 들고 윗니 메시(`rig.face.teeth`)를 보임.
+- 배경 빛: 장면마다 주변 반사(`ENV` 실내·욕실/미용실·공원), 닿는 그림자(`under`, `corner`, `dogShade`), 나뭇잎 햇빛 얼룩(`dapple`), 흔들리는 잔디(`lawn`). 느린 폰에서는 `lawn` 의 포기 수를 줄이면 됨.
+- 우리 집 사진 방: `petory.setRoom({src, rect:[왼,위,오른,아래], eye:[x,y]})` (0~1, 뒷벽 네모와 눈높이 점), `null` 이면 원래 방.
+  사진 한 장을 바닥·벽·천장 상자에 되비추는 방식이라 가구는 입체가 아님. 진짜 입체로 하려면 아이폰 라이다 스캔(RoomPlan) 같은 게 필요함.
+- 흰 개 털에 남은 검은 얼룩 지우기: `python tools/asset3d/face/clean_white.py bichon`.
 - 건강 관련 이벤트(`medical: true`)는 결과 화면에 "진단 아님, 병원 방문" 안내가 자동으로 붙음. 수의사 감수 전 정보라 출처 확인 필요.
 
 ## B영역(공통)과 맞출 것

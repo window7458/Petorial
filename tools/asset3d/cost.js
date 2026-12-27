@@ -51,6 +51,7 @@ const PetCost = (() => {
   const treat = id => { sim(id).treats++; return add(id, 'treat', '간식 1개', AVG.treat / 30 / TREATS_PER_DAY); };
   const groom = id => add(id, 'groom', TRIM.has(id) ? '전체 미용' : '빗질·부분 미용', TRIM.has(id) ? groomWon(kgOf(id)) : groomWon(kgOf(id)) / 2);
   const visit = (id, list, label) => { const kg = kgOf(id), won = list.reduce((t, k) => t + vet(k, kg), 0); add(id, 'vet', label, won); return won; };
+  const buy = (id, cat, name, w) => add(id, cat, name, w);      // 망가진 물건·탈취제처럼 따로 산 것 (값은 화면에서 '가정'이라고 적음)
   // n일 보내기: 아직 안 준 끼니와 그날그날 드는 돈을 채움
   const pass = (id, n = 1) => {
     const s = sim(id), kg = kgOf(id), from = s.total, sum = { food: 0, treat: 0, goods: 0, groom: 0, vet: 0 };
@@ -78,5 +79,5 @@ const PetCost = (() => {
     food: () => { const { kg, price, bag } = S.real; if (!kg || !price || !bag) return null; const g = gramsPerDay(kg); return { g, meal: g / S.set.meals, wonMeal: g / 1000 * price / bag / S.set.meals, wonMonth: g / 1000 * price / bag * 30, days: Math.floor(bag * 1000 / g) }; },
   };
   const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
-  return { load, save, SRC, VET, AVG, CAT, TRIM, get set() { return S.set; }, setOpt: o => { Object.assign(S.set, o); save(); }, kgOf, plan, firstYear, sim, meal, treat, groom, visit, pass, resetSim, real, vet, won, today, gramsPerDay };
+  return { load, save, SRC, VET, AVG, CAT, TRIM, get set() { return S.set; }, setOpt: o => { Object.assign(S.set, o); save(); }, kgOf, plan, firstYear, sim, meal, treat, groom, visit, buy, pass, resetSim, real, vet, won, today, gramsPerDay };
 })();
