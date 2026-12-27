@@ -7,6 +7,9 @@ import '../core/data/local_store.dart';
 import '../core/services/device_notifier.dart';
 import '../core/state/app_state.dart';
 import '../core/state/notification_center.dart';
+import '../features/simulation/controller/sim_controller.dart';
+import '../features/simulation/data/sim_storage.dart';
+import '../features/simulation/sim_link.dart';
 import '../features/tutorial/tutorial_progress.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
@@ -37,6 +40,8 @@ class _PetorialAppState extends State<PetorialApp> {
   late final AppState _app;
   late final NotificationCenter _notifications;
   late final TutorialProgress _tutorial;
+  late final SimController _sim;
+  late final SimLink _simLink;
   late final GoRouter _router;
 
   @override
@@ -46,6 +51,8 @@ class _PetorialAppState extends State<PetorialApp> {
     _tutorial = TutorialProgress(widget.store);
     _notifications = NotificationCenter(widget.store, widget.device,
         settings: _app.settings, tick: widget.notificationTicker);
+    _sim = SimController(storage: SimStorage(widget.store));
+    _simLink = SimLink(_app, _sim, _notifications);
     _router = createRouter(_app, initialLocation: widget.initialLocation);
 
     // 알림을 누르면 그 경로로 이동
@@ -60,6 +67,8 @@ class _PetorialAppState extends State<PetorialApp> {
   @override
   void dispose() {
     _router.dispose();
+    _simLink.dispose();
+    _sim.dispose();
     _notifications.dispose();
     _tutorial.dispose();
     _app.dispose();
@@ -73,7 +82,7 @@ class _PetorialAppState extends State<PetorialApp> {
         ChangeNotifierProvider.value(value: _app),
         ChangeNotifierProvider.value(value: _notifications),
         ChangeNotifierProvider.value(value: _tutorial),
-        // A·C 상태는 여기에 추가 (예: ChangeNotifierProvider(create: (_) => SimulationState(widget.store)))
+        ChangeNotifierProvider.value(value: _sim),
       ],
       child: MaterialApp.router(
         title: 'Petorial',

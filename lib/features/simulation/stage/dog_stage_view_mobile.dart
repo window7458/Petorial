@@ -30,6 +30,8 @@ class _DogStageViewState extends State<DogStageView> {
   }
 
   Future<void> _init() async {
+    // 테스트처럼 웹뷰가 없는 환경에서는 배경만 보여요
+    if (WebViewPlatform.instance == null) return;
     final url = await _StageServer.start();
     final c = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -94,6 +96,7 @@ class _StageServer {
     if (name.endsWith('.js')) {
       return ContentType('text', 'javascript', charset: 'utf-8');
     }
+    if (name.endsWith('.mp3')) return ContentType('audio', 'mpeg');
     if (name.endsWith('.jpg')) return ContentType('image', 'jpeg');
     if (name.endsWith('.png')) return ContentType('image', 'png');
     if (name.endsWith('.glb')) return ContentType('model', 'gltf-binary');

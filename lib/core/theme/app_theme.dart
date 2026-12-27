@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-/// 펫토리얼 기본 색. (공통 디자인 시스템은 B영역에서 확정 예정 — 임시값)
+import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_text_styles.dart';
+
+/// 시뮬레이션 화면에서 쓰는 색 이름. 값은 앱 공통 디자인 토큰을 따라가요.
 class PetColors {
-  static const orange = Color(0xFFF59E3B);
-  static const orangeDeep = Color(0xFFE07B1A);
-  static const cream = Color(0xFFFFF6E9);
-  static const brown = Color(0xFF4A3426);
-  static const purple = Color(0xFF8B6CF0);
-  static const mint = Color(0xFF4CC3A5);
+  PetColors._();
+
+  static const orange = AppColors.primary;
+  static const orangeDeep = AppColors.primaryDark;
+  static const cream = AppColors.background;
+  static const brown = AppColors.textPrimary;
+  static const purple = AppColors.primary;
+  static const mint = AppColors.success;
   static const pink = Color(0xFFFF6F91);
 
   /// 게임 HUD 패널 (반투명 어두운 남색)
@@ -17,37 +21,19 @@ class PetColors {
 }
 
 class AppTheme {
-  static ThemeData light() {
-    final base = ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: PetColors.orange,
-        surface: PetColors.cream,
-      ),
-      scaffoldBackgroundColor: PetColors.cream,
-    );
-    return base.copyWith(
-      textTheme: GoogleFonts.notoSansKrTextTheme(base.textTheme)
-          .apply(bodyColor: PetColors.brown, displayColor: PetColors.brown),
-      appBarTheme: AppBarTheme(
-        backgroundColor: PetColors.cream,
-        foregroundColor: PetColors.brown,
-        elevation: 0,
-        centerTitle: true,
-        titleTextStyle: display(20, color: PetColors.brown),
-      ),
-    );
-  }
+  AppTheme._();
 
-  /// 게임 느낌 제목용 둥근 글꼴
+  /// 시뮬레이션 화면의 제목 글자
   static TextStyle display(
     double size, {
     Color color = Colors.white,
     FontWeight? weight,
-  }) => GoogleFonts.jua(
-    fontSize: size,
-    color: color,
-    fontWeight: weight,
-    height: 1.15,
-  );
+  }) =>
+      TextStyle(
+        fontFamily: AppTextStyles.fontFamily,
+        fontSize: size,
+        color: color,
+        fontWeight: weight ?? FontWeight.w800,
+        height: 1.25,
+      );
 }

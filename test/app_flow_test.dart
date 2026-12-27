@@ -19,6 +19,15 @@ Future<void> _pumpApp(WidgetTester tester, MemoryStore store,
   await tester.pumpAndSettle();
 }
 
+/// 3D 화면은 계속 움직여서 pumpAndSettle 대신 정해진 시간만 돌려요.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 8; i++) {
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump(const Duration(milliseconds: 150));
+  }
+}
+
 void main() {
   setUpAll(() => initializeDateFormatting('ko'));
 
@@ -51,7 +60,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 입양 전 홈 + 하단 탭
-    for (final t in ['우리 집', '체험', '준비', '마이']) {
+    for (final t in ['우리 집', '기록', '준비', '마이']) {
       expect(find.text(t), findsWidgets);
     }
 
@@ -61,21 +70,35 @@ void main() {
     expect(find.text('주영'), findsOneWidget);
     expect(find.byKey(const ValueKey('graduate')), findsOneWidget);
 
-    // 가상 강아지 만들기
-    await tester.tap(find.text('가상 강아지를 만들어 보세요'));
-    await tester.pumpAndSettle();
-    expect(find.text('가상 강아지 만들기'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('dog-name')), '초코');
-    await tester.ensureVisible(find.byType(DropdownButton<String>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButton<String>), warnIfMissed: true);
+    // 견종 찾기: 질문 5개 → 추천 → 이름 → 시작
+    await tester.tap(find.text('나와 맞는 강아지를 찾아보세요'));
+    await _settle(tester);
+    for (final a in ['walk-0.6', 'shed-none', 'groom-high', 'noise-mid', 'family-none']) {
+      await tester.tap(find.byKey(ValueKey('match-$a')));
+      await _settle(tester);
+    }
+    await tester.ensureVisible(find.byKey(const ValueKey('match-result-1')));
+    await tester.tap(find.byKey(const ValueKey('match-result-1')));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('breed-start')));
+    await _settle(tester);
+    await tester.enterText(find.byKey(const ValueKey('pup-name')), '초코');
     await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('푸들').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('dog-save')));
-    await tester.pumpAndSettle();
-    expect(find.text('초코'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pup-start')));
+    await _settle(tester);
+
+    // 프로필의 강아지와 3D 강아지가 같은 아이예요
+    final dog = store.getJsonList('core.dogs').single;
+    final sim = store.getJson('sim.state')!;
+    expect(dog['name'], '초코');
+    expect(sim['name'], '초코');
+    expect(sim['breed'], dog['breed']);
+    expect(find.text('우리 집'), findsWidgets);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('마이').last);
+    await _settle(tester);
+    expect(find.text('초코'), findsWidgets);
 
     // 실전으로 넘어가기
     await tester.tap(find.byKey(const ValueKey('graduate')));

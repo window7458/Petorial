@@ -30,6 +30,8 @@ class DogAvatar extends StatelessWidget {
         gaplessPlayback: true,
         errorBuilder: (_, __, ___) => _icon(fg),
       );
+    } else if (virtual && breedPhotoOf(dog!.breed) != null) {
+      inner = Image.asset(breedPhotoOf(dog!.breed)!, fit: BoxFit.cover);
     } else {
       inner = _icon(fg);
     }

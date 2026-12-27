@@ -47,7 +47,7 @@ class ActivityBanner extends StatelessWidget {
     required this.title,
     required this.subtitle,
   });
-  final String icon;
+  final IconData icon;
   final String title;
   final String subtitle;
 
@@ -69,23 +69,30 @@ class ActivityBanner extends StatelessWidget {
                 colors: [PetColors.orange, PetColors.orangeDeep],
               ),
             ),
-            child: Text(icon, style: const TextStyle(fontSize: 20)),
+            child: Icon(icon, size: 21, color: Colors.white),
           ),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(title, style: AppTheme.display(19)),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.display(17),
                 ),
-              ),
-            ],
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -103,7 +110,7 @@ class HudChip extends StatelessWidget {
     this.color = Colors.white,
   });
   final String label;
-  final String? icon;
+  final IconData? icon;
   final VoidCallback? onTap;
   final Color color;
 
@@ -122,7 +129,7 @@ class HudChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) ...[
-                  Text(icon!, style: const TextStyle(fontSize: 14)),
+                  Icon(icon, size: 16, color: color),
                   const SizedBox(width: 6),
                 ],
                 Text(
@@ -206,14 +213,14 @@ class BondHearts extends StatelessWidget {
               v >= i + 1
                   ? Icons.favorite
                   : v >= i + 0.5
-                  ? Icons.favorite
-                  : Icons.favorite_border,
+                      ? Icons.favorite
+                      : Icons.favorite_border,
               size: size,
               color: v >= i + 1
                   ? PetColors.pink
                   : v >= i + 0.5
-                  ? PetColors.pink.withOpacity(0.5)
-                  : Colors.white38,
+                      ? PetColors.pink.withOpacity(0.5)
+                      : Colors.white38,
             ),
           ),
       ],
@@ -242,7 +249,7 @@ class StatGauge extends StatelessWidget {
       children: [
         SizedBox(
           width: 20,
-          child: Text(stat.emoji, style: const TextStyle(fontSize: 13)),
+          child: Icon(stat.icon, size: 15, color: stat.color),
         ),
         const SizedBox(width: 2),
         Expanded(

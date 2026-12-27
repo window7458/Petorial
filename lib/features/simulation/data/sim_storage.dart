@@ -1,34 +1,24 @@
-import 'dart:convert';
-
-import 'package:shared_preferences/shared_preferences.dart';
-
+import '../../../core/data/local_store.dart';
 import '../models/sim_state.dart';
 
-/// 시뮬레이션 상태를 기기에 저장 (shared_preferences).
-/// 나중에 Supabase/Firebase 로 바꿀 때 이 클래스만 교체하면 됨.
+/// 시뮬레이션 상태를 앱 공통 저장소에 저장해요.
+/// 그래서 설정의 "데이터 초기화·내보내기"에 같이 잡혀요.
 class SimStorage {
-  static const _key = 'petorial.simulation.v1';
+  SimStorage(this._store);
 
-  Future<SimState?> load() async {
-    final p = await SharedPreferences.getInstance();
-    final raw = p.getString(_key);
-    if (raw == null) return null;
+  static const key = 'sim.state';
+  final LocalStore _store;
+
+  SimState? load() {
+    final j = _store.getJson(key);
+    if (j == null) return null;
     try {
-      return SimState.fromJson(
-        (jsonDecode(raw) as Map).cast<String, dynamic>(),
-      );
+      return SimState.fromJson(j);
     } catch (_) {
       return null;
     }
   }
 
-  Future<void> save(SimState s) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_key, jsonEncode(s.toJson()));
-  }
-
-  Future<void> clear() async {
-    final p = await SharedPreferences.getInstance();
-    await p.remove(_key);
-  }
+  Future<void> save(SimState s) => _store.setJson(key, s.toJson());
+  Future<void> clear() => _store.remove(key);
 }

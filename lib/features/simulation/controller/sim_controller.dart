@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../cost/pet_cost.dart';
 import '../data/breed_profiles.dart';
 import '../data/breeds.dart';
 import '../data/event_scenes.dart';
@@ -214,7 +215,9 @@ const speedOptions = [
 
 /// A영역 핵심 로직: 시간 흐름, 돌봄 행동, 돌발 이벤트, 비용.
 class SimController extends ChangeNotifier {
-  SimController({SimStorage? storage}) : _storage = storage ?? SimStorage();
+  SimController({required SimStorage storage}) : _storage = storage {
+    _init();
+  }
 
   final SimStorage _storage;
   final stage = DogStageController();
@@ -290,9 +293,9 @@ class SimController extends ChangeNotifier {
   // 시작 / 저장
   // ------------------------------------------------------------------
 
-  Future<void> init() async {
+  void _init() {
     final now = DateTime.now();
-    s = await _storage.load() ?? SimState.fresh(now);
+    s = _storage.load() ?? SimState.fresh(now);
     s.lastBrush ??= s.simNow;
     s.lastBrainPlay ??= s.simNow;
     if (s.breedId == 'mix' && s.mixTraits == null) _setupMix();
@@ -302,11 +305,62 @@ class SimController extends ChangeNotifier {
       if (!s.placed.contains('sofa')) s.placed.add('sofa');
     }
     _stageSub = stage.events.listen(_onStage);
-    _catchUp(now);
     loaded = true;
+  }
+
+  /// 강아지와 함께 사는 중인지 (견종을 정했고 입양 전 모드일 때만 시간이 흘러요)
+  bool get living => _ticker != null;
+
+  /// 입양 전 모드로 들어왔을 때. [catchUp]이면 앱을 꺼 둔 동안의 시간도 흘러요
+  /// (다른 모드에 있던 시간은 흐르지 않은 걸로 해요).
+  void resume({bool catchUp = false}) {
+    if (living || !s.breedChosen) return;
+    final now = DateTime.now();
+    if (catchUp) {
+      _catchUp(now);
+    } else {
+      s.lastRealUpdate = now;
+    }
     _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
+  }
+
+  void pause() {
+    if (!living) return;
+    _ticker?.cancel();
+    _ticker = null;
+    save();
+  }
+
+  /// 고른 강아지와 처음부터 시작해요. 견종은 그 뒤로 바뀌지 않아요.
+  Future<void> adopt({required String breedId, required String name}) async {
+    final b = breedById(breedId);
+    s = SimState.fresh(DateTime.now(), name: name)
+      ..breedId = b.id
+      ..breed = b.name;
+    await reset(name: name);
+    stage.call('setBreed', [b.id]);
+    pause();
+    resume();
     notifyListeners();
   }
+
+  /// 강아지를 지웠을 때: 고르기 전 상태로
+  Future<void> clear() async {
+    pause();
+    s = SimState.fresh(DateTime.now());
+    walk = null;
+    pendingEvent = null;
+    chosen = null;
+    mode = SimMode.home;
+    await _storage.clear();
+    notifyListeners();
+  }
+
+  /// 지금처럼 두면 몇 시간 뒤에 배고프고, 쉬가 마려운지 (알림 예약용)
+  ({double hungry, double potty}) get hoursUntilNeed => (
+        hungry: max(0, (s.stats[Stat.fullness] - 25) / 7),
+        potty: max(0, (85 - s.stats[Stat.bladder]) / 10),
+      );
 
   Future<void> save() async {
     _lastSave = DateTime.now();
@@ -319,7 +373,15 @@ class SimController extends ChangeNotifier {
     s = SimState.fresh(DateTime.now(), name: name ?? s.dogName)
       ..breedId = keepBreed
       ..breed = keepName
-      ..breedChosen = true;
+      ..breedChosen = true
+      ..lastBrush = DateTime.now()
+      ..lastBrainPlay = DateTime.now()
+      ..owned = ['sofa']
+      ..placed = ['sofa'];
+    if (keepBreed == 'mix') _setupMix();
+    lastWalk = null;
+    treatAiming = false;
+    mannersOpen = false;
     mode = SimMode.home;
     walk = null;
     pendingEvent = null;
@@ -328,6 +390,9 @@ class SimController extends ChangeNotifier {
     stage
       ..setScene('home')
       ..hideAllProps();
+    _syncDecor();
+    _syncMess();
+    stage.call('setSick', [null]);
     _syncStage(force: true);
     await save();
     notifyListeners();
@@ -389,7 +454,7 @@ class SimController extends ChangeNotifier {
       h >= 24 ? '${(h / 24).toStringAsFixed(1)}일' : '${h.round()}시간';
 
   void _tick() {
-    if (!loaded) return;
+    if (!loaded || !living) return;
     final now = DateTime.now();
     final realSec = now.difference(s.lastRealUpdate).inMilliseconds / 1000;
     if (realSec > 120) {
@@ -757,7 +822,11 @@ class SimController extends ChangeNotifier {
     _gain({Stat.fullness: 35, Stat.happiness: 4, Stat.bladder: 8});
     if (st[Stat.fullness] > 95) s.obesity = min(100, s.obesity + 4);
     _touch();
-    _spend(ExpenseCategory.food, '사료 1회분', breed.mealCost);
+    _spend(
+      ExpenseCategory.food,
+      '사료 ${PetCost.mealGrams(s.breedId)}g',
+      PetCost.mealWon(s.breedId),
+    );
     stage.showProp('bowl', true);
     stage.play('Eating', repetitions: 3);
     _log('🍖', '밥을 먹었어요');

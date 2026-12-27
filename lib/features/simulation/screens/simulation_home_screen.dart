@@ -12,16 +12,14 @@ import '../util/format.dart';
 import '../widgets/event_card.dart';
 import '../widgets/feedback_layer.dart';
 import '../widgets/hud.dart';
-import 'breed_picker_screen.dart';
 import 'manners_lesson.dart';
 import 'sim_menu_sheet.dart';
 
 /// A영역 메인: "우리 집" 3D 화면 + 게임 HUD.
 class SimulationHomeScreen extends StatefulWidget {
-  const SimulationHomeScreen({super.key, this.controller});
+  const SimulationHomeScreen({super.key, required this.controller});
 
-  /// 외부(B영역 앱 셸)에서 주입할 수 있게 열어 둠. 없으면 직접 생성.
-  final SimController? controller;
+  final SimController controller;
 
   @override
   State<SimulationHomeScreen> createState() => _SimulationHomeScreenState();
@@ -29,14 +27,13 @@ class SimulationHomeScreen extends StatefulWidget {
 
 class _SimulationHomeScreenState extends State<SimulationHomeScreen>
     with WidgetsBindingObserver {
-  late final SimController c = widget.controller ?? SimController();
+  SimController get c => widget.controller;
   bool _awayShown = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    c.init();
   }
 
   @override
@@ -50,7 +47,7 @@ class _SimulationHomeScreenState extends State<SimulationHomeScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    if (widget.controller == null) c.dispose();
+    c.save();
     super.dispose();
   }
 
@@ -115,21 +112,7 @@ class _SimulationHomeScreenState extends State<SimulationHomeScreen>
     );
   }
 
-  bool _pickerShown = false;
   void _maybeShowAway() {
-    // 처음 시작: 견종 고르기
-    if (!_pickerShown && !c.s.breedChosen) {
-      _pickerShown = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => BreedPickerScreen(c: c, firstTime: true),
-          ),
-        );
-      });
-      return;
-    }
     if (_awayShown || c.awaySummary == null) return;
     _awayShown = true;
     final msg = c.awaySummary!;
@@ -181,13 +164,18 @@ class _HomeHud extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ActivityBanner(
-              icon: s.sleeping ? '💤' : '🏠',
-              title: c.activityTitle,
-              subtitle:
-                  'Day ${s.day} · ${formatClock(s.simNow)}${s.isNight ? ' 🌙' : ''}',
+            Expanded(
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: ActivityBanner(
+                  icon: s.sleeping ? Icons.bedtime_rounded : Icons.home_rounded,
+                  title: c.activityTitle,
+                  subtitle:
+                      'Day ${s.day} · ${formatClock(s.simNow)}${s.isNight ? ' 🌙' : ''}',
+                ),
+              ),
             ),
-            const Spacer(),
+            const SizedBox(width: 8),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -195,11 +183,10 @@ class _HomeHud extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     HudChip(
-                      icon: '💰',
+                      icon: Icons.account_balance_wallet_rounded,
                       label: formatWon(s.wallet),
-                      color: s.wallet < 0
-                          ? const Color(0xFFFF8A80)
-                          : Colors.white,
+                      color:
+                          s.wallet < 0 ? const Color(0xFFFF8A80) : Colors.white,
                       onTap: () => openSimPage(context, c, SimPage.cost),
                     ),
                     const SizedBox(width: 8),
@@ -209,24 +196,15 @@ class _HomeHud extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                HudChip(
-                  icon: s.speed == 1 ? '⏱️' : '⏩',
-                  label: s.speed == 1 ? '실제 시간' : '×${s.speed.round()}',
-                  onTap: () => showSpeedPicker(context, c),
-                ),
-                const SizedBox(height: 8),
-                HudChip(
-                  icon: '🎯',
-                  label: '준비도 ${c.readiness.total}%',
-                  onTap: () => openSimPage(context, c, SimPage.readiness),
-                ),
-                const SizedBox(height: 8),
-                HudChip(
-                  icon: '🛋️',
-                  label: '집 꾸미기',
-                  onTap: () => openSimPage(context, c, SimPage.shop),
-                ),
+                // 준비도·꾸미기는 메뉴와 기록 탭에 있어요. 배속은 바꿨을 때만 알려줘요.
+                if (s.speed != 1) ...[
+                  const SizedBox(height: 8),
+                  HudChip(
+                    icon: Icons.fast_forward_rounded,
+                    label: '×${s.speed.round()}',
+                    onTap: () => showSpeedPicker(context, c),
+                  ),
+                ],
               ],
             ),
           ],
@@ -483,21 +461,21 @@ class _ActionDock extends StatelessWidget {
     final s = c.s;
     final st = s.stats;
     final buttons = <Widget>[
-      if (c.hasMess) _ActionBtn('🧻', '치우기', c.cleanUp, alert: true),
+      if (c.hasMess) _ActionBtn(Icons.cleaning_services_rounded, '치우기', c.cleanUp, alert: true),
       if (st[Stat.health] < 60)
-        _ActionBtn('🏥', '병원', () => _confirmVet(context), alert: true),
-      _ActionBtn('🍖', '밥', c.feed, alert: st[Stat.fullness] < 25),
-      _ActionBtn('🦴', '간식', c.giveTreat),
-      _ActionBtn('🎾', '놀이', c.playBall, alert: st[Stat.happiness] < 30),
-      _ActionBtn('🦮', '산책', c.startWalk, alert: st[Stat.bladder] > 80),
+        _ActionBtn(Icons.local_hospital_rounded, '병원', () => _confirmVet(context), alert: true),
+      _ActionBtn(Icons.restaurant_rounded, '밥', c.feed, alert: st[Stat.fullness] < 25),
+      _ActionBtn(Icons.cookie_rounded, '간식', c.giveTreat),
+      _ActionBtn(Icons.sports_baseball_rounded, '놀이', c.playBall, alert: st[Stat.happiness] < 30),
+      _ActionBtn(Icons.directions_walk_rounded, '산책', c.startWalk, alert: st[Stat.bladder] > 80),
       _ActionBtn(
-        '🫧',
+        Icons.bathtub_rounded,
         '씻기',
         () => _washSheet(context),
         alert: st[Stat.cleanliness] < 30,
       ),
       _ActionBtn(
-        s.sleeping ? '☀️' : '💤',
+        s.sleeping ? Icons.wb_sunny_rounded : Icons.bedtime_rounded,
         s.sleeping ? '깨우기' : '재우기',
         c.toggleSleep,
         alert: !s.sleeping && st[Stat.energy] < 20,
@@ -529,12 +507,12 @@ class _ActionDock extends StatelessWidget {
         child: _SheetBody(
           title: '어떻게 씻겨 줄까요?',
           children: [
-            _SheetOption('🪮', '빗질하기', '무료 · 털 엉킴 방지, 교감 +', () {
+            _SheetOption(Icons.brush_rounded, '빗질하기', '무료 · 털 엉킴 방지, 교감 +', () {
               Navigator.pop(ctx);
               c.brush();
             }),
             _SheetOption(
-              '🛁',
+              Icons.bathtub_rounded,
               '욕조에서 목욕시키기',
               '₩300 · 직접 적시고 거품 내고 헹궈요 (2~4주 간격)',
               () {
@@ -543,7 +521,7 @@ class _ActionDock extends StatelessWidget {
               },
             ),
             _SheetOption(
-              '✂️',
+              Icons.content_cut_rounded,
               '애견 미용실 (직접 해 보기)',
               '${formatWon(c.breed.salonCost)} · ${c.longCoat ? '빗질·클리퍼·가위' : '죽은 털 빗기·위생 미용'} 체험 (${c.breed.name} 기준)',
               () {
@@ -565,7 +543,7 @@ class _ActionDock extends StatelessWidget {
         child: _SheetBody(
           title: '동물병원에 갈까요?',
           children: [
-            _SheetOption('🏥', '진료 받기', '약 ₩48,000 · 건강이 크게 회복돼요', () {
+            _SheetOption(Icons.local_hospital_rounded, '진료 받기', '약 ₩48,000 · 건강이 크게 회복돼요', () {
               Navigator.pop(ctx);
               c.vetCheckup();
             }),
@@ -584,8 +562,8 @@ class _ActionDock extends StatelessWidget {
 }
 
 class _ActionBtn extends StatelessWidget {
-  const _ActionBtn(this.emoji, this.label, this.onTap, {this.alert = false});
-  final String emoji;
+  const _ActionBtn(this.icon, this.label, this.onTap, {this.alert = false});
+  final IconData icon;
   final String label;
   final VoidCallback onTap;
   final bool alert;
@@ -617,7 +595,7 @@ class _ActionBtn extends StatelessWidget {
                         width: alert ? 2 : 1,
                       ),
                     ),
-                    child: Text(emoji, style: const TextStyle(fontSize: 22)),
+                    child: Icon(icon, size: 23, color: Colors.white),
                   ),
                   if (alert)
                     const Positioned(
@@ -691,8 +669,8 @@ class _SheetBody extends StatelessWidget {
 }
 
 class _SheetOption extends StatelessWidget {
-  const _SheetOption(this.emoji, this.title, this.sub, this.onTap);
-  final String emoji;
+  const _SheetOption(this.icon, this.title, this.sub, this.onTap);
+  final IconData icon;
   final String title;
   final String sub;
   final VoidCallback onTap;
@@ -708,7 +686,7 @@ class _SheetOption extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          leading: Text(emoji, style: const TextStyle(fontSize: 28)),
+          leading: Icon(icon, size: 28, color: PetColors.orange),
           title: Text(
             title,
             style: const TextStyle(fontWeight: FontWeight.w800),
@@ -796,7 +774,7 @@ class _WalkHud extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            HudChip(icon: '🏠', label: '집으로', onTap: c.finishWalk),
+            HudChip(icon: Icons.home_rounded, label: '집으로', onTap: c.finishWalk),
           ],
         ),
         const Spacer(),
@@ -849,7 +827,7 @@ class _WalkHud extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   HudChip(
-                    icon: '🙈',
+                    icon: Icons.visibility_off_rounded,
                     label: '그냥 가기',
                     onTap: c.pottySkipCleanup,
                   ),
@@ -882,46 +860,49 @@ class _MeetPanel extends StatelessWidget {
       List<(String, String, VoidCallback)> btns,
     ) = switch (m.phase) {
       MeetPhase.spotted => (
-        '🐕 앞에서 강아지가 와요',
-        '5m쯤 떨어져 있을 때 멈추고, 상대 보호자에게 먼저 물어요.',
-        [('✋', '멈추고 "인사해도 될까요?"', c.meetAsk), ('🚶', '인사 없이 지나가기', c.meetSkip)],
-      ),
+          '🐕 앞에서 강아지가 와요',
+          '5m쯤 떨어져 있을 때 멈추고, 상대 보호자에게 먼저 물어요.',
+          [
+            ('✋', '멈추고 "인사해도 될까요?"', c.meetAsk),
+            ('🚶', '인사 없이 지나가기', c.meetSkip)
+          ],
+        ),
       MeetPhase.asking => ('🙋 "인사해도 될까요?"', '상대 보호자의 대답을 기다려요…', const []),
       MeetPhase.reading => (
-        '👀 상대 강아지 신호 읽기',
-        '${m.sig.emoji} ${m.look}',
-        [
-          ('🐾', '다가가기', () => c.meetRead(true)),
-          ('↔️', '거리 두고 지나가기', () => c.meetRead(false)),
-        ],
-      ),
+          '👀 상대 강아지 신호 읽기',
+          '${m.sig.emoji} ${m.look}',
+          [
+            ('🐾', '다가가기', () => c.meetRead(true)),
+            ('↔️', '거리 두고 지나가기', () => c.meetRead(false)),
+          ],
+        ),
       MeetPhase.how => (
-        '↪️ 어떻게 다가갈까요?',
-        '줄은 짧게 잡되 당기지 않고, 엉키지 않게 해요.',
-        [
-          ('↪️', '반원 그리며 옆쪽으로', () => c.meetHow(true)),
-          ('⬆️', '정면으로 곧장', () => c.meetHow(false)),
-        ],
-      ),
+          '↪️ 어떻게 다가갈까요?',
+          '줄은 짧게 잡되 당기지 않고, 엉키지 않게 해요.',
+          [
+            ('↪️', '반원 그리며 옆쪽으로', () => c.meetHow(true)),
+            ('⬆️', '정면으로 곧장', () => c.meetHow(false)),
+          ],
+        ),
       MeetPhase.approaching => ('🐾 다가가는 중…', '줄은 느슨하게!', const []),
       MeetPhase.sniffing => (
-        '👃 냄새 인사 ${m.t.toStringAsFixed(1)}초',
-        m.second ? '조금만 더 맡고 다시 불러요.' : '엉덩이·옆구리 냄새를 3초쯤 맡게 한 뒤 밝게 불러요.',
-        [('👋', '"가자!"', c.meetGo)],
-      ),
+          '👃 냄새 인사 ${m.t.toStringAsFixed(1)}초',
+          m.second ? '조금만 더 맡고 다시 불러요.' : '엉덩이·옆구리 냄새를 3초쯤 맡게 한 뒤 밝게 불러요.',
+          [('👋', '"가자!"', c.meetGo)],
+        ),
       MeetPhase.again => (
-        '🔁 다시 인사할까요?',
-        '${m.again.emoji} ${m.againLook}',
-        [
-          ('🐾', '조금 더 인사', () => c.meetAgain(true)),
-          ('👋', '인사 끝내기', () => c.meetAgain(false)),
-        ],
-      ),
+          '🔁 다시 인사할까요?',
+          '${m.again.emoji} ${m.againLook}',
+          [
+            ('🐾', '조금 더 인사', () => c.meetAgain(true)),
+            ('👋', '인사 끝내기', () => c.meetAgain(false)),
+          ],
+        ),
       MeetPhase.warned => (
-        '💢 으르렁!',
-        '혼내지 말고 조용히 거리를 벌려요. 손은 개들 사이에 넣지 않아요.',
-        const [],
-      ),
+          '💢 으르렁!',
+          '혼내지 말고 조용히 거리를 벌려요. 손은 개들 사이에 넣지 않아요.',
+          const [],
+        ),
       _ => ('🐾', '', const []),
     };
     return PointerInterceptor(
@@ -957,8 +938,8 @@ class _MeetPanel extends StatelessWidget {
                     color: m.t < 1.5
                         ? Colors.white54
                         : m.t < 4.5
-                        ? PetColors.mint
-                        : const Color(0xFFFF8A7A),
+                            ? PetColors.mint
+                            : const Color(0xFFFF8A7A),
                   ),
                 ),
               ],
@@ -1023,13 +1004,14 @@ class _LeashButton extends StatelessWidget {
               colors: alert
                   ? [const Color(0xFFFF5A5A), const Color(0xFFD83A3A)]
                   : on
-                  ? [const Color(0xFFFF8A5C), PetColors.orangeDeep]
-                  : [PetColors.orange, PetColors.orangeDeep],
+                      ? [const Color(0xFFFF8A5C), PetColors.orangeDeep]
+                      : [PetColors.orange, PetColors.orangeDeep],
             ),
             border: Border.all(color: Colors.white, width: 3),
             boxShadow: [
               BoxShadow(
-                color: (alert ? Colors.redAccent : PetColors.orange).withOpacity(on || alert ? 0.7 : 0.35),
+                color: (alert ? Colors.redAccent : PetColors.orange)
+                    .withOpacity(on || alert ? 0.7 : 0.35),
                 blurRadius: on || alert ? 24 : 10,
               ),
             ],
@@ -1145,7 +1127,7 @@ class _MiniGameHud extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            HudChip(icon: '🏠', label: endLabel, onTap: onEnd),
+            HudChip(icon: Icons.home_rounded, label: endLabel, onTap: onEnd),
           ],
         ),
         if (steps != null) ...[const SizedBox(height: 10), steps!],
@@ -1262,16 +1244,16 @@ class _SalonHud extends StatelessWidget {
       color: color,
       instruction: done
           ? (c.groomNicks == 0
-                ? '다치지 않고 끝냈어요! 리본도 달았어요 🎀'
-                : '꿈틀댈 땐 손을 떼야 안전해요')
+              ? '다치지 않고 끝냈어요! 리본도 달았어요 🎀'
+              : '꿈틀댈 땐 손을 떼야 안전해요')
           : c.groomWiggling
-          ? '⚠️ 꿈틀거려요! 손을 떼고 기다려요'
-          : '$guide (강아지 위를 문지르기)',
+              ? '⚠️ 꿈틀거려요! 손을 떼고 기다려요'
+              : '$guide (강아지 위를 문지르기)',
       endLabel: done ? '집으로' : '그만하기',
       onEnd: c.cancelSalon,
       trailing: done
           ? null
-          : HudChip(icon: '🔄', label: '돌려 세우기', onTap: c.salonTurn),
+          : HudChip(icon: Icons.rotate_right_rounded, label: '돌려 세우기', onTap: c.salonTurn),
       steps: PointerInterceptor(
         child: Wrap(
           alignment: WrapAlignment.center,
@@ -1320,37 +1302,37 @@ class _PottyButton extends StatelessWidget {
     final w = c.walk!;
     final (emoji, label, sub, colors, onTap, limit) = switch (w.potty) {
       PottyPhase.sniffing => (
-        '✋',
-        '멈추기',
-        '기다려 주기',
-        [const Color(0xFFFFC94A), const Color(0xFFE59A12)],
-        c.pottyStop,
-        5.0,
-      ),
+          '✋',
+          '멈추기',
+          '기다려 주기',
+          [const Color(0xFFFFC94A), const Color(0xFFE59A12)],
+          c.pottyStop,
+          5.0,
+        ),
       PottyPhase.praise => (
-        '🍪',
-        '칭찬하기',
-        '지금 바로!',
-        [PetColors.mint, const Color(0xFF2F9E83)],
-        c.pottyPraise,
-        4.0,
-      ),
+          '🍪',
+          '칭찬하기',
+          '지금 바로!',
+          [PetColors.mint, const Color(0xFF2F9E83)],
+          c.pottyPraise,
+          4.0,
+        ),
       PottyPhase.cleanup => (
-        w.pottyPoop ? '🛍️' : '💦',
-        w.pottyPoop ? '줍기' : '물 뿌리기',
-        w.pottyPoop ? '💩를 탭해요' : '💧를 탭해요',
-        [const Color(0xFF8E7CF0), const Color(0xFF6A55D8)],
-        null,
-        0.0,
-      ),
+          w.pottyPoop ? '🛍️' : '💦',
+          w.pottyPoop ? '줍기' : '물 뿌리기',
+          w.pottyPoop ? '💩를 탭해요' : '💧를 탭해요',
+          [const Color(0xFF8E7CF0), const Color(0xFF6A55D8)],
+          null,
+          0.0,
+        ),
       _ => (
-        w.pottyPoop ? '💩' : '💧',
-        '볼일 중',
-        '조용히 기다려요',
-        [const Color(0xFF9AA5B1), const Color(0xFF6B7682)],
-        null,
-        0.0,
-      ),
+          w.pottyPoop ? '💩' : '💧',
+          '볼일 중',
+          '조용히 기다려요',
+          [const Color(0xFF9AA5B1), const Color(0xFF6B7682)],
+          null,
+          0.0,
+        ),
     };
     final left = limit == 0 ? 0.0 : (1 - w.pottyT / limit).clamp(0.0, 1.0);
     return PointerInterceptor(

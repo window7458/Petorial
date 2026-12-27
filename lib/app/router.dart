@@ -14,6 +14,10 @@ import '../features/common/onboarding_screen.dart';
 import '../features/common/profile_setup_screen.dart';
 import '../features/common/settings_screen.dart';
 import '../features/common/splash_screen.dart';
+import '../features/care/care_chat_screen.dart';
+import '../features/care/hospital_screen.dart';
+import '../features/cost/cost_ledger_screen.dart';
+import '../features/match/match_screen.dart';
 import '../features/simulation/simulation_tabs.dart';
 import '../features/tutorial/tutorial_tabs.dart';
 
@@ -32,6 +36,14 @@ class Routes {
   static String dogEdit(String id) => '/dogs/$id/edit';
   static const notifications = '/notifications';
   static const settings = '/settings';
+
+  /// 나와 맞는 견종 찾기 → 이름 짓기 → 가상 강아지와 시작
+  static const match = '/match';
+
+  /// 두 모드가 같이 쓰는 도구
+  static const chat = '/chat';
+  static const hospital = '/hospital';
+  static const cost = '/cost';
 }
 
 /// 첫 진입 단계: 온보딩 → 모드 선택 → 프로필. 끝나지 않은 단계가 있으면 그 화면으로 보내요.
@@ -118,8 +130,10 @@ GoRouter createRouter(AppState appState, {String initialLocation = Routes.splash
       GoRoute(path: Routes.dogs, builder: (_, __) => const DogListScreen()),
       GoRoute(
         path: Routes.dogNew,
-        builder: (_, s) =>
-            DogFormScreen(virtual: s.uri.queryParameters['virtual'] == '1'),
+        // 가상 강아지는 견종 찾기에서만 만들어요
+        redirect: (_, s) =>
+            s.uri.queryParameters['virtual'] == '1' ? Routes.match : null,
+        builder: (_, __) => const DogFormScreen(),
       ),
       GoRoute(
         path: '/dogs/:id/edit',
@@ -129,6 +143,14 @@ GoRouter createRouter(AppState appState, {String initialLocation = Routes.splash
           path: Routes.notifications,
           builder: (_, __) => const NotificationCenterScreen()),
       GoRoute(path: Routes.settings, builder: (_, __) => const SettingsScreen()),
+      GoRoute(path: Routes.match, builder: (_, __) => const MatchScreen()),
+      GoRoute(
+        path: Routes.chat,
+        builder: (_, s) =>
+            CareChatScreen(question: s.uri.queryParameters['q']),
+      ),
+      GoRoute(path: Routes.hospital, builder: (_, __) => const HospitalScreen()),
+      GoRoute(path: Routes.cost, builder: (_, __) => const CostLedgerScreen()),
       _modeShell(AppMode.preAdoption, simulationTabs),
       _modeShell(AppMode.postAdoption, tutorialTabs),
     ],

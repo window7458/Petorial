@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
+import 'package:provider/provider.dart';
 
+import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../controller/sim_controller.dart';
-import 'breed_picker_screen.dart';
 import 'care_log_screen.dart';
 import 'cost_report_screen.dart';
 import 'readiness_screen.dart';
 import 'shop_screen.dart';
 import 'status_screen.dart';
 
-enum SimPage { status, cost, readiness, log, shop, breed }
+/// 발표·시험용 메뉴. 평소 앱에서는 안 보여요.
+/// 켜기: flutter run --dart-define=DEMO_TOOLS=true
+const _devTools = bool.fromEnvironment('DEMO_TOOLS');
+
+enum SimPage { status, cost, readiness, log, shop }
 
 void openSimPage(BuildContext context, SimController c, SimPage page) {
   final Widget screen = switch (page) {
@@ -19,7 +24,6 @@ void openSimPage(BuildContext context, SimController c, SimPage page) {
     SimPage.readiness => ReadinessScreen(c: c),
     SimPage.log => CareLogScreen(c: c),
     SimPage.shop => ShopScreen(c: c),
-    SimPage.breed => BreedPickerScreen(c: c),
   };
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 }
@@ -71,15 +75,6 @@ void showSimMenu(BuildContext context, SimController c) {
                 const SizedBox(height: 10),
                 const Divider(),
                 ListTile(
-                  leading: const Icon(Icons.pets_rounded),
-                  title: const Text('견종 바꾸기'),
-                  subtitle: Text(c.breed.name),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    openSimPage(context, c, SimPage.breed);
-                  },
-                ),
-                ListTile(
                   leading: const Icon(Icons.edit_rounded),
                   title: const Text('강아지 이름 바꾸기'),
                   onTap: () {
@@ -103,6 +98,7 @@ void showSimMenu(BuildContext context, SimController c) {
                     showSpeedPicker(context, c);
                   },
                 ),
+                if (_devTools) ...[
                 ListTile(
                   leading: const Icon(Icons.bolt_rounded),
                   title: const Text('돌발 이벤트 바로 보기'),
@@ -121,6 +117,7 @@ void showSimMenu(BuildContext context, SimController c) {
                     c.addTestMoney();
                   },
                 ),
+                ],
                 ListTile(
                   leading: const Icon(
                     Icons.restart_alt_rounded,
@@ -226,7 +223,14 @@ Future<void> _rename(BuildContext context, SimController c) async {
       ),
     ),
   );
-  if (name != null) c.rename(name);
+  final n = name?.trim() ?? '';
+  if (n.isEmpty) return;
+  c.rename(n);
+  if (!context.mounted) return;
+  // 앱 전체에서 같은 이름을 쓰도록 강아지 프로필도 바꿔요
+  final state = context.read<AppState>();
+  final dog = state.virtualDogs.firstOrNull;
+  if (dog != null) await state.updateDog(dog.copyWith(name: n));
 }
 
 Future<void> _confirmReset(BuildContext context, SimController c) async {
@@ -236,7 +240,7 @@ Future<void> _confirmReset(BuildContext context, SimController c) async {
       child: AlertDialog(
         backgroundColor: PetColors.cream,
         title: const Text('처음부터 다시 할까요?'),
-        content: const Text('상태, 지출, 기록이 모두 초기화돼요.'),
+        content: Text('${c.s.dogName}와(과) 지낸 상태, 지출, 기록이 모두 지워져요. 견종은 그대로예요.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),

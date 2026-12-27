@@ -2,18 +2,19 @@ import 'package:flutter/material.dart';
 
 /// 강아지 상태 수치 종류. 모두 0~100.
 enum Stat {
-  fullness('포만감', '🍖', Color(0xFFF5A54A)),
-  happiness('기분', '😊', Color(0xFFF27BA0)),
-  cleanliness('청결', '🫧', Color(0xFF5BB8F0)),
-  energy('체력', '⚡', Color(0xFF6CCB6F)),
-  bladder('배변', '🚽', Color(0xFFE0B03C)),
-  health('건강', '❤️‍🩹', Color(0xFFE5675C)),
-  bond('친밀도', '💗', Color(0xFFFF6F91));
+  fullness('포만감', '🍖', Color(0xFFF5A54A), Icons.restaurant_rounded),
+  happiness('기분', '😊', Color(0xFFF27BA0), Icons.sentiment_satisfied_alt_rounded),
+  cleanliness('청결', '🫧', Color(0xFF5BB8F0), Icons.water_drop_rounded),
+  energy('체력', '⚡', Color(0xFF6CCB6F), Icons.bolt_rounded),
+  bladder('배변', '🚽', Color(0xFFE0B03C), Icons.wc_rounded),
+  health('건강', '❤️‍🩹', Color(0xFFE5675C), Icons.monitor_heart_rounded),
+  bond('친밀도', '💗', Color(0xFFFF6F91), Icons.favorite_rounded);
 
-  const Stat(this.label, this.emoji, this.color);
+  const Stat(this.label, this.emoji, this.color, this.icon);
   final String label;
   final String emoji;
   final Color color;
+  final IconData icon;
 
   /// 배변 욕구는 높을수록 나쁨.
   bool get higherIsWorse => this == Stat.bladder;

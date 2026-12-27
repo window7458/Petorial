@@ -1,0 +1,565 @@
+[
+ {
+  "q": "강아지가 초콜릿을 먹었어요 어떡해요",
+  "top": "toxic_chocolate",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "sym_poison"
+  ]
+ },
+ {
+  "q": "밤에 갑자기 온몸을 떨면서 쓰러졌어요",
+  "top": "sym_collapse",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "sym_seizure",
+   "beh_shaking"
+  ]
+ },
+ {
+  "q": "리트리버가 밥 먹고 뛰더니 배가 빵빵하고 토하려는데 안 나와요",
+  "top": "sym_bloat",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "beh_hide",
+   "sym_vomit"
+  ]
+ },
+ {
+  "q": "한 번 노란 거 토했는데 지금은 잘 놀아요",
+  "top": "sym_vomit",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "설사를 하루 종일 하고 피가 섞여 나와요",
+  "top": "sym_blood_stool",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "sym_diarrhea",
+   "sym_heat_cycle"
+  ]
+ },
+ {
+  "q": "엉덩이를 바닥에 계속 끌어요",
+  "top": "beh_scoot",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "풀을 뜯어 먹어요 괜찮아요?",
+  "top": "beh_grass",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "목욕하고 나면 미친 듯이 뛰어다녀요",
+  "top": "beh_zoomies",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "혼자 두고 나가면 계속 울고 문을 긁어요",
+  "top": "beh_separation",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "kb_separation_anxiety",
+   "sym_itch"
+  ]
+ },
+ {
+  "q": "머리를 벽에 대고 가만히 있어요",
+  "top": "beh_head_press",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "kb_first_aid_general"
+  ]
+ },
+ {
+  "q": "잇몸이 하얘요",
+  "top": "sym_gums",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "kb_first_aid_general"
+  ]
+ },
+ {
+  "q": "코로 킁킁 거꾸로 숨쉬는 소리를 내요",
+  "top": "sym_reverse_sneeze",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "밥그릇 근처에 가면 으르렁거려요",
+  "top": "beh_resource_guard",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "beh_growl"
+  ]
+ },
+ {
+  "q": "하루에 사료 몇 번 줘야 돼요?",
+  "top": "care_puppy_feed",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "발톱에서 피가 나요",
+  "top": "sym_bleeding",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "산책하고 왔는데 헐떡이고 비틀거려요 너무 더웠어요",
+  "top": "sym_heatstroke",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "sym_breathing"
+  ]
+ },
+ {
+  "q": "소변 자세만 하고 오줌이 안 나와요",
+  "top": "sym_urine_strain",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "beh_hide",
+   "sym_heat_cycle"
+  ]
+ },
+ {
+  "q": "동물등록 꼭 해야 해요?",
+  "top": "care_registration",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "천둥 칠 때마다 숨어서 떨어요",
+  "top": "beh_noise_fear",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "beh_hide",
+   "beh_shaking"
+  ]
+ },
+ {
+  "q": "다리를 한쪽 들고 걸어요",
+  "top": "sym_limp",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "우리 애가 초코파이를 먹어버렸어",
+  "top": "toxic_chocolate",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "sym_poison"
+  ]
+ },
+ {
+  "q": "샤인머스캣 몇 알 삼켰어요",
+  "top": "toxic_grape",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "sym_poison"
+  ]
+ },
+ {
+  "q": "양파 들어간 국물을 핥아 먹었어요",
+  "top": "toxic_allium",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "sym_poison"
+  ]
+ },
+ {
+  "q": "자일리톨 껌 씹어 먹었어요",
+  "top": "toxic_xylitol",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "sym_poison"
+  ]
+ },
+ {
+  "q": "우유 줘도 되나요",
+  "top": "toxic_dairy",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "sym_poison"
+  ]
+ },
+ {
+  "q": "쥐약을 먹은 것 같아요",
+  "top": "sym_poison",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "kb_first_aid_general"
+  ]
+ },
+ {
+  "q": "타이레놀 한 알을 삼켰어요",
+  "top": "sym_poison",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "kb_first_aid_general"
+  ]
+ },
+ {
+  "q": "양말을 삼켰어요",
+  "top": "sym_foreign_body",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "아침부터 계속 게워내요",
+  "top": "sym_vomit",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "똥이 물처럼 나와요",
+  "top": "sym_diarrhea",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "beh_hide",
+   "sym_heat_cycle"
+  ]
+ },
+ {
+  "q": "사료를 통 안 먹어요",
+  "top": "sym_anorexia",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "물을 벌컥벌컥 너무 많이 마셔요",
+  "top": "sym_polydipsia",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "sym_not_drinking"
+  ]
+ },
+ {
+  "q": "켁켁거리면서 기침해요",
+  "top": "sym_cough",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "헥헥거리고 숨을 못 쉬어요",
+  "top": "sym_breathing",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "kb_first_aid_general"
+  ]
+ },
+ {
+  "q": "경련을 해요",
+  "top": "sym_seizure",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "kb_first_aid_general"
+  ]
+ },
+ {
+  "q": "의식이 없어요",
+  "top": "sym_collapse",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "kb_first_aid_general"
+  ]
+ },
+ {
+  "q": "귀에서 냄새가 나고 머리를 털어요",
+  "top": "sym_ear",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "beh_head_press"
+  ]
+ },
+ {
+  "q": "눈을 잘 못 뜨고 눈곱이 껴요",
+  "top": "sym_eye",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "몸을 하루종일 벅벅 긁어요",
+  "top": "sym_itch",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "배에 멍울이 잡혀요",
+  "top": "sym_lump",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "발바닥을 계속 핥아요",
+  "top": "beh_paw_lick",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "초인종만 울리면 짖어요",
+  "top": "beh_bark",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "산책할 때 줄을 마구 당겨요",
+  "top": "beh_pull_leash",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "침대에 자꾸 오줌을 싸요",
+  "top": "beh_potty_accident",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "sym_urine_strain"
+  ]
+ },
+ {
+  "q": "자기 응가를 먹어요",
+  "top": "beh_eat_poop",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "손을 자꾸 깨물어요",
+  "top": "beh_bite_play",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "차만 타면 침을 질질 흘려요",
+  "top": "beh_car_sick",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "백신은 언제 맞아요?",
+  "top": "care_vaccine",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "kb_vaccination"
+  ]
+ },
+ {
+  "q": "심장사상충 약 꼭 먹여야 해요?",
+  "top": "care_parasite",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "중성화는 언제 해요",
+  "top": "care_neuter",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "발톱 어떻게 깎아요",
+  "top": "care_nail",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "목욕은 얼마나 자주 시켜요",
+  "top": "care_bath",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "care_walk"
+  ]
+ },
+ {
+  "q": "처음 데려온 날 밤에 낑낑대요",
+  "top": "care_first_days",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "집에 튤립 있는데 괜찮아요?",
+  "top": "kb_toxic_plants",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "여름에 아스팔트 산책 괜찮나요",
+  "top": "kb_heat_safety",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "목줄 길이 법으로 정해져 있어요?",
+  "top": "care_outdoor_law",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "kb_korea_law"
+  ]
+ },
+ {
+  "q": "사과 먹어도 돼요?",
+  "top": null,
+  "emergency": false,
+  "note": "unknown_food",
+  "related": []
+ },
+ {
+  "q": "주식 추천해줘",
+  "top": null,
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "오늘 날씨 어때",
+  "top": null,
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "안녕하세요",
+  "top": null,
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "우리 애가 초콜릿을 먹었어요",
+  "top": "toxic_chocolate",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "sym_poison"
+  ]
+ },
+ {
+  "q": "노란 거 한 번 토했어요",
+  "top": "sym_vomit",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "설사를 해요",
+  "top": "sym_diarrhea",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "다리를 절어요",
+  "top": "sym_limp",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "혼자 두면 계속 울어요",
+  "top": "beh_separation",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "kb_separation_anxiety"
+  ]
+ },
+ {
+  "q": "하루에 밥 몇 번 줘요?",
+  "top": "care_puppy_feed",
+  "emergency": false,
+  "note": null,
+  "related": []
+ },
+ {
+  "q": "바나나를 먹었어요",
+  "top": "sym_poison",
+  "emergency": false,
+  "note": "unknown_eaten",
+  "related": []
+ },
+ {
+  "q": "피를 토했어요",
+  "top": "sym_vomit",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "kb_first_aid_general"
+  ]
+ },
+ {
+  "q": "숨을 못 쉬어요",
+  "top": "sym_breathing",
+  "emergency": true,
+  "note": null,
+  "related": [
+   "kb_first_aid_general"
+  ]
+ },
+ {
+  "q": "포도 먹어도 돼요?",
+  "top": "toxic_grape",
+  "emergency": false,
+  "note": null,
+  "related": [
+   "sym_poison"
+  ]
+ }
+]
