@@ -24,7 +24,7 @@ class _SplashScreenState extends State<SplashScreen> {
       if (!mounted) return;
       final s = context.read<AppState>();
       // 아직 설정이 덜 됐으면 라우터의 redirect가 알맞은 단계로 보내요.
-      context.go(s.mode?.homePath ?? '/onboarding');
+      context.go(s.onboardingDone ? '/mode' : '/onboarding');
     });
   }
 

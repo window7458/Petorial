@@ -2,11 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../app/theme/app_colors.dart';
-import '../../app/theme/app_spacing.dart';
 import '../../core/models/app_mode.dart';
 import '../../core/state/app_state.dart';
-import '../../core/widgets/widgets.dart';
 
 /// 모드 선택 (입양 전 / 입양 후). 처음 진입과 설정의 "모드 변경"에서 같이 써요.
 class ModeSelectScreen extends StatelessWidget {
@@ -20,87 +17,155 @@ class ModeSelectScreen extends StatelessWidget {
     await state.setMode(mode);
     if (!context.mounted) return;
     // 프로필이 없으면 redirect가 프로필 설정으로 먼저 보내요.
-    context.go(mode.homePath);
+    context
+        .go(mode == AppMode.postAdoption ? state.adoptionEntry : mode.homePath);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final current = context.watch<AppState>().mode;
-    final canPop = changing;
-    return Scaffold(
-      appBar: canPop ? AppBar(title: const Text('모드 변경')) : null,
-      body: SafeArea(
-        child: ListView(
-          padding: AppSpacing.page.copyWith(top: canPop ? 8 : 48, bottom: 24),
-          children: [
-            Text('어떤 상황인가요?',
-                style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 6),
-            const Text('상황에 맞는 화면으로 안내해 드려요. 나중에 설정에서 바꿀 수 있어요.',
-                style: TextStyle(color: AppColors.textSecondary)),
-            const SizedBox(height: 28),
-            for (final m in AppMode.values) ...[
-              _ModeCard(
-                mode: m,
-                selected: m == current,
-                onTap: () => _choose(context, m),
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: const Color(0xfffbf6ee),
+        appBar: changing ? AppBar(title: const Text('모드 변경')) : null,
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 490),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+                  child: Column(
+                    children: [
+                      const Text(
+                        '어떤 상황인가요?',
+                        style: TextStyle(
+                          fontSize: 25,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -1,
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      const Text(
+                        '언제든 이 화면에서 다시 선택할 수 있어요',
+                        style:
+                            TextStyle(color: Color(0xff786e65), fontSize: 14),
+                      ),
+                      const SizedBox(height: 21),
+                      choice(
+                        context,
+                        true,
+                        () => _choose(context, AppMode.preAdoption),
+                      ),
+                      const SizedBox(height: 16),
+                      choice(context, false,
+                          () => _choose(context, AppMode.postAdoption)),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 14),
-            ],
-          ],
+            ),
+          ),
         ),
-      ),
-    );
-  }
-}
-
-class _ModeCard extends StatelessWidget {
-  const _ModeCard(
-      {required this.mode, required this.selected, required this.onTap});
-
-  final AppMode mode;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return PetorialCard(
-      key: ValueKey('mode-${mode.name}'),
-      onTap: onTap,
-      color: selected ? mode.accent : AppColors.surface,
-      selected: selected,
-      padding: const EdgeInsets.all(20),
-      child: Row(
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: selected ? AppColors.surface : mode.accent,
-              borderRadius: BorderRadius.circular(AppRadius.medium),
-            ),
-            child: Icon(mode.icon, size: 34, color: AppColors.primary),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(mode.title,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(color: AppColors.primary)),
-                const SizedBox(height: 4),
-                Text(mode.description),
-              ],
-            ),
-          ),
-          Icon(
-            selected ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
-            color: selected ? AppColors.primary : AppColors.textSecondary,
+      );
+  Widget choice(BuildContext context, bool before, VoidCallback open) {
+    final h = (MediaQuery.sizeOf(context).height * .237).clamp(135.0, 242.0);
+    return Container(
+      key: ValueKey(before ? "mode-preAdoption" : "mode-postAdoption"),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(29),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x13956228),
+            blurRadius: 21,
+            offset: Offset(0, 7),
           ),
         ],
+      ),
+      child: Material(
+        color: Colors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(29),
+          side: BorderSide(
+            color: before ? const Color(0xffdf995e) : Colors.white,
+            width: 2,
+          ),
+        ),
+        child: InkWell(
+          onTap: open,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Ink.image(
+                image: AssetImage(
+                  before
+                      ? 'assets/welcome/before.webp'
+                      : 'assets/welcome/after.webp',
+                ),
+                height: h,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 13, 15, 17),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xfff9ecdc),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          before ? '입양 전' : '입양 후',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xffa44e20),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            before ? '아직 입양 전이에요' : '입양했어요',
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -.7,
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.arrow_forward_rounded,
+                          color: Color(0xffa44e20),
+                          size: 21,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      before
+                          ? '가상 강아지를 키우며 반려생활을 미리 경험해요'
+                          : '우리 강아지와 첫 일주일을 함께 준비해요',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        letterSpacing: -.4,
+                        color: Color(0xff756b62),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

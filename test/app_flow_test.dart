@@ -22,8 +22,8 @@ Future<void> _pumpApp(WidgetTester tester, MemoryStore store,
 /// 3D 화면은 계속 움직여서 pumpAndSettle 대신 정해진 시간만 돌려요.
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 8; i++) {
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pump(const Duration(milliseconds: 150));
   }
 }
@@ -31,17 +31,11 @@ Future<void> _settle(WidgetTester tester) async {
 void main() {
   setUpAll(() => initializeDateFormatting('ko'));
 
-  testWidgets('첫 진입: 온보딩 → 모드 선택 → 프로필 → 입양 전 홈 → 마이 → 실전 전환',
-      (tester) async {
+  testWidgets('첫 진입: 온보딩 → 모드 선택 → 프로필 → 입양 전 홈 → 마이 → 실전 전환', (tester) async {
     final store = MemoryStore();
     await _pumpApp(tester, store);
 
     // 온보딩
-    expect(find.text('건너뛰기'), findsOneWidget);
-    await tester.tap(find.text('다음'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('다음'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('시작하기'));
     await tester.pumpAndSettle();
 
@@ -73,7 +67,13 @@ void main() {
     // 견종 찾기: 질문 5개 → 추천 → 이름 → 시작
     await tester.tap(find.text('나와 맞는 강아지를 찾아보세요'));
     await _settle(tester);
-    for (final a in ['walk-0.6', 'shed-none', 'groom-high', 'noise-mid', 'family-none']) {
+    for (final a in [
+      'walk-0.6',
+      'shed-none',
+      'groom-high',
+      'noise-mid',
+      'family-none'
+    ]) {
       await tester.tap(find.byKey(ValueKey('match-$a')));
       await _settle(tester);
     }
@@ -135,5 +135,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('알림 받기'), findsOneWidget);
     expect(find.text('데이터 초기화'), findsOneWidget);
+  });
+  testWidgets('입양 후에는 가상견 대신 실제 반려견 등록 후 첫 주 지도를 연다', (tester) async {
+    final store = MemoryStore({
+      'core.onboardingDone': 'true',
+      'core.profile': '{"nickname":"승원"}',
+      'core.mode': 'preAdoption',
+      'core.dogs': '[{"id":"sim","name":"콩이","breed":"시바견","isVirtual":true}]',
+    });
+    await _pumpApp(tester, store, initial: '/mode');
+    Future<void> press(String key) async {
+      final button = find.byKey(ValueKey(key));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await press('mode-postAdoption');
+    await tester.enterText(find.byKey(const ValueKey('dog-name')), '두부');
+    await press('dog-breed');
+    await tester.tap(find.text('말티즈').last);
+    await tester.pumpAndSettle();
+    await press('dog-save');
+    expect(find.text('첫 만남의 들판'), findsOneWidget);
+    expect(store.getJsonList('core.dogs').last['name'], '두부');
+    await tester.tap(find.byTooltip('홈으로 돌아가기'));
+    await tester.pumpAndSettle();
+    await press('mode-postAdoption');
+    expect(find.text('첫 만남의 들판'), findsOneWidget);
+    expect(store.getJsonList('core.dogs'), hasLength(2));
+  });
+  testWidgets('첫 실행에서 입양 후 선택 시 보호자 정보 다음 반려견을 등록한다', (tester) async {
+    await _pumpApp(tester, MemoryStore(), initial: '/splash');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('시작하기'));
+    await tester.pumpAndSettle();
+    final post = find.byKey(const ValueKey('mode-postAdoption'));
+    await tester.ensureVisible(post);
+    await tester.tap(post);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('nickname')), '승원');
+    await tester.tap(find.byKey(const ValueKey('profile-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('첫 주 로드맵 보기'), findsOneWidget);
   });
 }
