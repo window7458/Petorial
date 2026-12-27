@@ -207,15 +207,15 @@ const MT={'':'상황에 맞는 표정을 지어요.',smile:'기분이 좋아서 
 const Q=new URLSearchParams(location.search), qb=Q.get('breed'), qs=Q.get('scene');
 let feel='', near=false, breed=B.some(b=>b[0]===qb)?qb:'shiba', scene='home', wall=0, asleep=false, bowl=0, auto=Q.get('auto')!=='0', sound=false;
 const $=i=>document.getElementById(i), P=()=>window.petory, tip=t=>$('tip').textContent=t;
-const wake=()=>{ if(asleep){asleep=false;P().showProp('zzz',false);P().setBase('Idle');} };
+const wake=()=>{ if(asleep){asleep=false;P().showProp('zzz',false);P().setBase('Idle');P().satisfy('sleep',.3);showAsk();} };
 const C=PetCost;
 const feed=()=>{wake();clearTimeout(bowl);P().showProp('bowl',true);P().play('Eating',{repetitions:3});bowl=setTimeout(()=>P().showProp('bowl',false),7000);const m=C.meal(breed);paid(m.won);tip('냠냠 먹고 있어요. 사료 '+m.g+'g, '+C.won(m.won))};
-const sleepNow=()=>{asleep=true;P().setBase('Sleep');P().showProp('zzz',true);tip('방석에 올라가서 몸을 말고 자요.')};
+const sleepNow=()=>{asleep=true;showAsk();P().setBase('Sleep');P().showProp('zzz',true);tip('방석에 올라가서 몸을 말고 자요.')};
 const S={
  home:['집','강아지가 혼자 돌아다니고 쉬다가, 필요한 게 생기면 조르러 와요. 강아지를 눌러 쓰다듬어 보세요.',()=>P().setScene('home'),[
   ['밥 주기',feed],
   ['간식 던지기',()=>{wake();P().startTreat();tip('바닥을 누르면 그쪽으로 간식을 던져요.')}],
-  ['재우기',sleepNow],['깨우기',()=>{wake();tip('일어났어요.')}],['하루 보내기',()=>spend(1)],['양육비 보기',()=>bill()],['말썽 상황',()=>pickTrouble()],['짖는 소리',()=>{wake();if(!sound)$('snd').click();P().bark(2);tip('견종마다 짖는 소리가 달라요.')}],['우리 집으로 꾸미기',()=>homeDialog()],
+  ['재우기',sleepNow],['깨우기',()=>{wake();tip('일어났어요.')}],['3시간 뒤',()=>skip(3)],['하루 보내기',()=>{spend(1);life.set(life.usual());}],['양육비 보기',()=>bill()],['말썽 상황',()=>pickTrouble()],['짖는 소리',()=>{wake();if(!sound)$('snd').click();P().bark(2);tip('견종마다 짖는 소리가 달라요.')}],['우리 집으로 꾸미기',()=>homeDialog()],
   ['벽지 바꾸기',()=>{wall=(wall+1)%4;P().setDecor(ALL,WALL[wall])}],
   [()=>auto?'혼자 지내기 끄기':'혼자 지내기 켜기',()=>{auto=!auto;P().setAuto(auto);tip(auto?'강아지가 알아서 지내요.':'강아지가 조르지 않아요.');draw()}]]],
  yard:['마당','잔디를 누르면 공을 던져요. 강아지가 물어 와요.',()=>{P().setScene('yard');P().startFetch()},[]],
@@ -227,13 +227,26 @@ const S={
 const row=(el,list,cur,fn)=>{ if(!el.children.length) for(const [id,n] of list){const b=document.createElement('button');b.type='button';b.textContent=n;b.dataset.id=id;b.onclick=()=>fn(id);el.append(b);} for(const b of el.children)b.setAttribute('aria-pressed',b.dataset.id===cur); };
 function mood(id){ wake(); if(scene!=='home')go('home'); feel=id; P().setMood(id||null); near=!!id; P().lookFace(near); draw(); tip(MT[id]); }
 function calm(){ feel=''; near=false; P().setMood(null); P().lookFace(false); }
-function go(id){ endTrouble(); calm(); wake(); P().showProp('bowl',false); scene=id; draw(); tip(S[id][1]); S[id][2](); }
-function pick(id){ endTrouble(); breed=id; draw(); P().setBreed(id); if(scene==='salon')S.salon[2](); }
+function go(id){ endTrouble(); calm(); wake(); P().showProp('bowl',false); scene=id; draw(); tip(S[id][1]); S[id][2](); showAsk(); }
+function pick(id){ endTrouble(); life.save(); breed=id; draw(); P().setBreed(id); life.load(); if(scene==='salon')S.salon[2](); }
 function draw(){
  row($('mood'),M,feel,mood); row($('scn'),Object.entries(S).map(([k,v])=>[k,v[0]]),scene,go); row($('brd'),B,breed,pick);
  $('who').textContent=B.find(b=>b[0]===breed)[1]; purse();
  $('act').replaceChildren(...S[scene][3].map(([n,f])=>{const b=document.createElement('button');b.type='button';b.textContent=typeof n==='function'?n():n;b.onclick=()=>{calm();draw();f()};return b}));
 }
+// ---- 욕구는 실제 시간으로 흐름: 껐다 켜도 그동안 지난 시간만큼 배고파지고, 처음 만나면 지금 시각에 맞춰 시작 ----
+const LK='petorial.needs.v1';
+const life={ all:(()=>{try{return JSON.parse(localStorage.getItem(LK))||{}}catch{return {}}})(),
+ now:()=>new Date(Date.now()+(life.all.skip||0)*36e5),
+ // 하루 일과: 밥 8시·19시, 산책 8시·19시, 쉬 8·13·19·22시
+ usual(){ const d=life.now(), h=d.getHours()+d.getMinutes()/60, since=a=>Math.min(...a.map(x=>(h-x+24)%24)); return {hunger:Math.min(1,since([8,19])*.7/9),walk:Math.min(1,since([8,19])*.7/11),potty:Math.min(1,since([8,13,19,22])*.7/5),play:Math.min(.65,since([8,13,19])*.7/5),sleep:h>=22||h<7?.6:.2}; },
+ set(n){ for(const k in wants)delete wants[k]; P().setNeeds(n); showAsk(); life.save(); },
+ save(){ if(!P()||!P().getNeeds||!life.on)return; life.all[breed]={t:Date.now(),n:P().getNeeds()}; try{localStorage.setItem(LK,JSON.stringify(life.all))}catch{} },
+ load(){ const o=life.all[breed], h=o?(Date.now()-o.t)/36e5:99; life.on=true; if(o&&h>=0&&h<10){ for(const k in wants)delete wants[k]; P().setNeeds(o.n); if(h>.02)P().passTime(h); showAsk(); } else life.set(life.usual()); } };
+function skip(h){ const a=life.now().getDate(); life.all.skip=(life.all.skip||0)+h; wake(); P().passTime(h); life.save(); const d=life.now(), H=d.getHours(), n=d.getDate()!==a; if(n)spend(1); showAsk();
+ tip(h+'시간이 지나서 '+(H<12?'오전 ':'오후 ')+(H%12||12)+'시쯤이에요.'+(n?' 하루가 지났어요.':'')); }
+setInterval(()=>{if(!document.hidden)life.save()},15000);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden)life.save(); else if(life.on)life.load(); });
 // ---- 양육비: 돌볼 때마다 쌓임 ----
 let flash=0;
 function purse(){ const s=C.sim(breed); $('purse').innerHTML='<small>양육비 · '+s.day+'일째</small><b>'+C.won(s.total)+'</b>'; }
@@ -289,7 +302,7 @@ const HK='petorial.habit.v1'; let habits={}; try{habits=JSON.parse(localStorage.
 const habit=k=>(habits[breed]||{})[k]??(T[k].a.includes(breed)?.65:.35);
 const setHabit=(k,v)=>{(habits[breed]=habits[breed]||{})[k]=Math.min(1,Math.max(.03,v));try{localStorage.setItem(HK,JSON.stringify(habits))}catch{}};
 let now=null, nextT=0;
-const later=()=>nextT=Date.now()+(50+Math.random()*60)*1000; later();
+const later=()=>nextT=Date.now()+(6+Math.random()*8)*6e4; later();      // 말썽은 6~14분에 한 번쯤
 function pickTrouble(){ const d=$('pick'); d.innerHTML='<h2>말썽 상황</h2><p class="s">강아지를 키우면 자주 겪는 일이에요. 어떻게 할지 골라 보세요. 혼자 지내는 동안 저절로 생기기도 해요.</p>'+Object.keys(T).map(k=>'<button type="button" data-k="'+k+'">'+T[k].n+'<small>'+(habit(k)>.55?'자주 해요':habit(k)>.25?'가끔 해요':'거의 안 해요')+'</small></button>').join('')+'<button type="button" data-k="">닫기</button>'; d.showModal(); d.scrollTop=0; }
 $('pick').onclick=e=>{const b=e.target.closest('button'); if(e.target===$('pick')||b)$('pick').close(); if(b&&b.dataset.k)startTrouble(b.dataset.k)};
 function startTrouble(k){ if(scene!=='home')go('home'); calm(); wake(); clearTimeout(bowl); if(!P().trouble(k))return; now=k; const t=T[k], o=[0,1,2].sort(()=>Math.random()-.5);
@@ -334,18 +347,18 @@ const BATH=['비누칠하듯 문질러 주세요.','샤워기로 헹궈 주세�
 const NEED={hunger:['배고파 보여요','밥 주기',()=>{if(scene!=='home')go('home');feed()}],walk:['산책 가고 싶어 해요','산책 가기',()=>go('walk')],
  play:['심심해 보여요','공놀이 하기',()=>go('yard')],sleep:['졸려 보여요','재우기',()=>{if(scene!=='home')go('home');sleepNow()}],potty:['쉬가 마려운가 봐요','산책 나가기',()=>go('walk')]};
 const wants={}, ask=$('ask'); let asking='';
-function showAsk(){ if(!$('tr').hidden){ask.classList.remove('on');return;} const k=wants[asking]!=null?asking:Object.keys(wants).sort((a,b)=>wants[b]-wants[a])[0];
+function showAsk(){ if(!$('tr').hidden||asleep||scene!=='home'){ask.classList.remove('on');return;} const k=wants[asking]!=null?asking:Object.keys(wants).sort((a,b)=>wants[b]-wants[a])[0];
  if(!k){ask.classList.remove('on');ask.dataset.need='';return;}
  const [t,a]=NEED[k]; ask.dataset.need=k; ask.innerHTML=''; ask.append(t+' — ',Object.assign(document.createElement('b'),{textContent:a})); ask.classList.add('on'); }
-ask.onclick=()=>{const k=ask.dataset.need; if(!k)return; delete wants[k]; showAsk(); calm(); NEED[k][2](); draw();};
+ask.onclick=()=>{const k=ask.dataset.need; if(!k)return; ask.classList.remove('on'); calm(); NEED[k][2](); draw();};
 $('snd').onclick=()=>{sound=!sound;P().setSound&&P().setSound(sound);$('snd').textContent=sound?'소리 켬':'소리 끔';$('snd').setAttribute('aria-pressed',sound)};
 window.PetoryBridge={postMessage(m){const e=JSON.parse(m);
- if(e.type==='ready'){__inset();P().setBreed(breed);P().setDecor(ALL,'cream');P().setAuto(auto);if(myRoom)P().setRoom(myRoom).catch(()=>{});tip(S.home[1]);if(S[qs]&&qs!=='home')go(qs);}
+ if(e.type==='ready'){__inset();P().setBreed(breed);P().setDecor(ALL,'cream');P().setAuto(auto);life.load();if(myRoom)P().setRoom(myRoom).catch(()=>{});tip(S.home[1]);if(S[qs]&&qs!=='home')go(qs);}
  if(e.type==='need'&&NEED[e.need]){wants[e.need]=e.level;showAsk();}
  if(e.type==='needMet'){delete wants[e.need];showAsk();}
  if(e.type==='life'&&e.act==='ask'){asking=e.need;showAsk();}
- if(e.type==='life'&&e.act==='sleep')asleep=true;
- if(e.type==='life'&&e.act==='wake')asleep=false;
+ if(e.type==='life'&&e.act==='sleep'){asleep=true;showAsk();}
+ if(e.type==='life'&&e.act==='wake'){asleep=false;showAsk();}
  if(e.type==='tapDog'&&scene==='home'&&!asleep&&!now&&$('tr').hidden){ if(Math.random()<habit('nip')*.16){startTrouble('nip');return;}P().play('Idle_HitReact_Right');tip('기분이 좋대요!');}
  if(e.type==='treatEaten'){const w=C.treat(breed);paid(w);tip('간식을 맛있게 먹었어요. '+C.won(w));}
  if(e.type==='fetchReturned')tip('공을 '+e.count+'번 물어 왔어요. 또 던져 주세요.');
@@ -1190,7 +1203,7 @@ Object.assign(BREEDS, {
 const REAL = {
   maltese: { size: 0.82, fur: 0.012, bow: true }, poodle: { size: 0.84, fur: 0.009 }, shihtzu: { size: 0.82, fur: 0.012, bow: true }, bichon: { size: 0.82, fur: 0.012 },
   jindo: { size: 1.02, fur: 0.007 }, corgi: { size: 0.86, fur: 0.006 }, shiba: { size: 0.95, fur: 0.006 }, golden: { size: 1.06, fur: 0.008 },
-  mix: { size: 0.95, fur: 0.006 }, pomeranian: { size: 0.76, fur: 0.014 }, chihuahua: { size: 0.74, fur: 0.003, nose: true }, yorkie: { size: 0.76, fur: 0.009 },
+  mix: { size: 0.95, fur: 0.006 }, pomeranian: { size: 0.76, fur: 0.014 }, chihuahua: { size: 0.74, fur: 0.003 }, yorkie: { size: 0.76, fur: 0.009 },
   dachshund: { size: 0.74, fur: 0.003 }, frenchie: { size: 0.82, fur: 0.003 }, beagle: { size: 0.9, fur: 0.004 }, schnauzer: { size: 0.88, fur: 0.007 },
   spitz: { size: 0.92, fur: 0.011 }, bordercollie: { size: 1.02, fur: 0.01 }, samoyed: { size: 1.06, fur: 0.014 }, labrador: { size: 1.06, fur: 0.003, tint: [3.3, 3.0, 2.8], gloss: 0.5 },
 };
@@ -1208,7 +1221,7 @@ const FACE = {
   chihuahua: { eyes: [-0.023, 0.349, 0.0345, 0.349], r: 0.0100, mouth: [0.0, 0.302], jl: 0.038, jw: 0.03, ear: 0.41 },
   yorkie: { eyes: [-0.03, 0.355, 0.03, 0.355], r: 0.0085, mouth: [0.0, 0.3], jl: 0.036, jw: 0.028, ear: 0.42 },
   dachshund: { eyes: [-0.0385, 0.386, 0.033, 0.386], r: 0.0110, mouth: [0.0, 0.31] },
-  frenchie: { eyes: [-0.041, 0.331, 0.039, 0.331], r: 0.0100, mouth: [0.0, 0.271], jl: 0.034, jw: 0.036, ear: 0.405 },
+  frenchie: { eyes: [-0.041, 0.331, 0.039, 0.331], r: 0.0100, mouth: [0.0, 0.271], jl: 0.034, jw: 0.036, ear: 0.405, tz: -0.011 },
   beagle: { eyes: [-0.029, 0.3915, 0.028, 0.3915], r: 0.0100, mouth: [0.0, 0.328] },
   schnauzer: { eyes: [-0.0385, 0.39, 0.0175, 0.39], r: 0.0085, mouth: [-0.01, 0.335], jw: 0.03 },
   spitz: { eyes: [-0.027, 0.365, 0.025, 0.365], r: 0.0085, mouth: [0.0, 0.311], ear: 0.425 },
@@ -1647,13 +1660,13 @@ function faceMaterial(m, u) {
           float d = vRest.z - (uMC.z - uJL), sx = vRest.x - uMC.x, v = (vRest.y - lipLine(vRest)) / LIP;
           float gap = (max(0.0, sin(uJaw)) * max(d, 0.0) + uSnarl * 0.0075 * smoothstep(0.0, 0.012, d)) * lipW(sx);      // 실제로 벌어진 높이 (m)
           if (gap > 0.0008 && d > 0.0 && abs(sx) < 0.05 && abs(v) < 3.5) {
-            float av = fwidth(v) + 0.02, in_ = smoothstep(1.0 + av, 1.0 - av, abs(v));
+            float av = fwidth(v) + 0.02, ed = smoothstep(0.0006, 0.007, gap), in_ = smoothstep(ed + av, ed - av, abs(v));      // 입꼬리로 갈수록 뾰족하게
             float along = abs(sx) + (uMC.z - vRest.z) * 0.9, top = (1.0 - v) * 0.5 * gap, bot = (1.0 + v) * 0.5 * gap;
             vec3 lit = min(diffuse, vec3(1.0));      // 밝힌 까만 털에서도 입안이 붉게 뜨지 않게
             vec3 cave = mix(vec3(0.020, 0.0085, 0.009), vec3(0.004, 0.0018, 0.0018), smoothstep(0.0, 0.009, top) * smoothstep(0.0, 0.007, bot));
             cave = mix(cave, vec3(0.20, 0.075, 0.080) * (0.55 + 0.6 * smoothstep(0.0, 0.012, bot)), smoothstep(0.004, 0.011, gap) * smoothstep(0.62, 0.42, (1.0 + v) * 0.5) * smoothstep(0.024, 0.014, along) * 0.9);      // 입안의 혀
             cave *= mix(0.3, 1.0, smoothstep(0.03, 0.2, dot(uRing[2] + uRing[10], vec3(0.1667))));      // 까만 개는 입안도 어둡게
-            float lip = smoothstep(3.2, 1.0, abs(v)) * smoothstep(0.001, 0.004, gap);
+            float lip = smoothstep(ed + 0.05 + 2.15 * smoothstep(0.002, 0.016, gap), ed, abs(v)) * smoothstep(0.001, 0.004, gap);
             diffuseColor.rgb = mix(diffuseColor.rgb, lit * vec3(0.02, 0.013, 0.012), lip * 0.85);
             diffuseColor.rgb = mix(diffuseColor.rgb, lit * cave, in_);
           }
@@ -1734,6 +1747,13 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
   for (let i = 0; i < n; i++) {
     v.fromBufferAttribute(pos, i);
     mask[i] = parts[i] === 'head' ? 0.16 + 0.84 * (1 - ss(0.25, 0.6, (v.z - box.min.z) / depth)) : parts[i] === 'leg' ? 0.3 + 0.7 * ss(0.03, 0.12, v.y) : 1;
+  }
+  {      // 부위 경계에서 털 길이가 뚝 끊겨 조각처럼 보이지 않게 이웃끼리 고르게
+    const key = new Map(), id = new Int32Array(n), ix = geo.index.array;
+    for (let i = 0; i < n; i++) { const k = Math.round(pos.getX(i) * 5e3) + '_' + Math.round(pos.getY(i) * 5e3) + '_' + Math.round(pos.getZ(i) * 5e3); if (!key.has(k)) key.set(k, key.size); id[i] = key.get(k); }
+    let a = new Float32Array(key.size); for (let i = 0; i < n; i++) a[id[i]] = mask[i];
+    for (let it = 0; it < 6; it++) { const s = Float32Array.from(a), c = new Float32Array(a.length).fill(1); for (let i = 0; i < ix.length; i += 3) for (let e = 0; e < 3; e++) { const p = id[ix[i + e]], q = id[ix[i + (e + 1) % 3]]; s[p] += a[q]; c[p]++; s[q] += a[p]; c[q]++; } a = s.map((v, i) => v / c[i]); }
+    for (let i = 0; i < n; i++) mask[i] = a[id[i]];
   }
   const face = FACE[breedId] ? faceUniforms(geo, mesh.material.map, FACE[breedId]) : null;
   if (face) {
@@ -1929,7 +1949,7 @@ function updateFace(dt) {
   f.tongue.visible = f.out > 0.08 && u.uJaw.value > 0.04;
   if (f.tongue.visible) {
     const J = u.uJaw.value, L = u.uJL.value;
-    f.tongue.position.copy(tv.set(0, -Math.sin(J) * L * 0.93 * (1 - f.lick * 0.35), -(1 - Math.cos(J)) * L - 0.0065).applyQuaternion(f.q)).add(f.home);
+    f.tongue.position.copy(tv.set(0, -Math.sin(J) * L * 0.93 * (1 - f.lick * 0.35), -(1 - Math.cos(J)) * L - 0.0065 + (FACE[breedId].tz || 0)).applyQuaternion(f.q)).add(f.home);
     bendTongue(f.tip, f.out * f.flat * (1 + (m.tongue ? Math.sin(clock * 15) * 0.08 : 0)), f.lick); f.tongue.scale.setScalar(0.75 + 0.25 * f.flat);
   }
 }
@@ -2323,8 +2343,11 @@ function setMode(m) { mode = m; }
 // ============================================================
 let auto = false, needSpeed = 1, yawnAt = -9;
 const needs = { hunger: 0.25, walk: 0.2, play: 0.2, sleep: 0.1, potty: 0.1 };
-// 1 초에 오르는 양 (기본 빠르기: 몇 분이면 조름. petory.setAuto(true, 빠르기) 로 조절)
-const NEED_RATE = { hunger: 1 / 260, walk: 1 / 330, play: 1 / 210, sleep: 1 / 400, potty: 1 / 300 };
+// 1 초에 오르는 양. 실제 시간 기준: 0 에서 조르기(0.7)까지 밥 9시간, 산책 11시간, 놀이·쉬 5시간, 잠 5시간. petory.setAuto(true, 빠르기) 로 빠르게 볼 수 있음
+const HOURS = { hunger: 9, walk: 11, play: 5, sleep: 5, potty: 5 }, NEED_RATE = Object.fromEntries(Object.entries(HOURS).map(([k, h]) => [k, 0.7 / (h * 3600)]));
+// 한 번에 하나만 조름. 채워 주면 QUIET 초 동안은 다른 걸 조르지 않고, 안 들어주면 BOUT 초쯤 조르다 포기하고 몇 분 뒤 다시 옴
+const QUIET = 480, BOUT = 45;
+let quietUntil = 0, boutEnd = 0, restUntil = 0;
 const asked = {};
 let ask = null, askFace = null, autoSlept = false;
 const ASK_FACE = {
@@ -2342,25 +2365,44 @@ function lifeAct(act, extra) { life.last = act; send('life', { act, ...extra });
 function satisfy(k, amt = 1) {
   if (needs[k] == null) return;
   needs[k] = clamp(needs[k] - amt, 0, 1);
-  if (asked[k] && needs[k] < 0.45) { asked[k] = 0; send('needMet', { need: k }); if (ask === k) { ask = null; askFace = null; } }
+  checkNeeds();
+}
+function checkNeeds() {
+  let cur = null;
+  for (const k in needs) {
+    if (asked[k] && needs[k] < 0.45) { asked[k] = 0; quietUntil = clock + QUIET / needSpeed; send('needMet', { need: k }); if (ask === k) { ask = null; askFace = null; } }
+    if (asked[k]) cur = k;
+  }
+  if (!cur) {
+    if (clock < quietUntil) return;
+    for (const k in needs) if (needs[k] >= 0.7 && (!cur || needs[k] > needs[cur])) cur = k;
+    if (needs.sleep >= 0.95) cur = 'sleep';      // 너무 졸리면 배고파도 잠듦
+    if (!cur) return;
+    boutEnd = 0; restUntil = 0; if (!ask) wanderWait = Math.min(wanderWait, rand(0.6, 2));
+  }
+  const step = needs[cur] >= 0.92 ? 2 : 1;
+  if (step > (asked[cur] || 0)) { asked[cur] = step; send('need', { need: cur, level: Math.round(needs[cur] * 100) / 100 }); }
+}
+// 시간이 h 시간 지난 것으로 (자는 동안은 천천히 오르고, 두 시간이 넘으면 낮잠도 잔 것으로 봄)
+function passTime(h) {
+  for (const k in needs) if (k !== 'sleep') needs[k] = clamp(needs[k] + NEED_RATE[k] * 3600 * h * (k === 'play' ? 0.8 : 1), 0, 1);
+  needs.sleep = h >= 2 ? rand(0.1, 0.4) : clamp(needs.sleep + NEED_RATE.sleep * 3600 * h, 0, 1);
+  if (h >= 0.5) quietUntil = 0;
+  checkNeeds();
 }
 function updateNeeds(dt) {
   if (!auto) return;
   const s = dt * needSpeed, sleeping = currentName === 'Sleep';
   for (const k in needs) {
     let r = NEED_RATE[k];
-    if (k === 'sleep') r = sleeping ? -1 / 40 : (mode === 'fetch' || mode === 'walk' ? r * 2.5 : r);
-    else if (k === 'walk') r = mode === 'walk' ? -1 / 25 : r;
-    else if (k === 'potty' && (mode === 'walk' || mode === 'fetch')) r = mode === 'walk' ? -1 / 20 : -1 / 45;      // 밖에 나가면 볼일을 봄
-    else if (k === 'play') r = mode === 'fetch' ? -1 / 30 : sleeping ? 0 : r;
+    if (k === 'sleep') r = sleeping ? -1 / 900 : (mode === 'fetch' || mode === 'walk' ? r * 2.5 : r);
+    else if (k === 'walk') r = mode === 'walk' ? -1 / 60 : r;
+    else if (k === 'potty' && (mode === 'walk' || mode === 'fetch')) r = mode === 'walk' ? -1 / 90 : -1 / 120;      // 밖에 나가면 볼일을 봄
+    else if (k === 'play') r = mode === 'fetch' ? -1 / 60 : sleeping ? 0 : r;
     else if (sleeping) r *= 0.35;
     needs[k] = clamp(needs[k] + r * s, 0, 1);
   }
-  for (const k in needs) {
-    const lv = needs[k], step = lv >= 0.92 ? 2 : lv >= 0.7 ? 1 : 0;
-    if (step > (asked[k] || 0)) { asked[k] = step; send('need', { need: k, level: Math.round(lv * 100) / 100 }); if (!ask) wanderWait = Math.min(wanderWait, rand(0.3, 1.2)); }
-    else if (asked[k] && lv < 0.45) { asked[k] = 0; send('needMet', { need: k }); if (ask === k) { ask = null; askFace = null; } }
-  }
+  checkNeeds();
   // 혼자 잠든 강아지는 다 자면 일어나 기지개를 켬
   if (autoSlept && sleeping && needs.sleep < 0.04 && sceneId === 'home') {
     autoSlept = false; base = 'Idle'; wakeUp(); lifeAct('wake');
@@ -2376,10 +2418,13 @@ function standBy(p, gap) {
 }
 function ownerSpot() { return [clamp(camera.position.x * 0.4, -0.4, 0.5) + rand(-0.12, 0.12), HOME_BOUNDS.z1 - rand(0.02, 0.12)]; }
 function topNeed() {
-  if (needs.sleep >= 0.95) return 'sleep';      // 너무 졸리면 배고파도 잠듦
-  let best = null;
-  for (const k in needs) if (needs[k] >= 0.7 && (!best || needs[k] > needs[best])) best = k;
-  return best;
+  const k = Object.keys(asked).find(k => asked[k]);
+  if (!k) return null;
+  if (k === 'sleep' && needs.sleep >= 0.85) return k;
+  if (clock < restUntil) return null;
+  if (!boutEnd) boutEnd = clock + BOUT;
+  else if (clock > boutEnd) { boutEnd = 0; restUntil = clock + rand(180, 360) / needSpeed; return null; }
+  return k;
 }
 function doAsk(k) {
   const first = ask !== k; ask = k; askFace = ASK_FACE[k];
@@ -2435,8 +2480,8 @@ function pickLife() {
   for (const [k, w] of W) { r -= w; if (r <= 0) { act = k; break; } }
   if (act === life.last && act !== 'wander' && act !== 'sniff') act = 'wander';
   lifeAct(act);
-  if (act === 'sit') { start('Sit', true); life.glance = Math.random() < 0.5 ? clock + rand(1, 3) : 0; wanderWait = rand(5, 10); }
-  else if (act === 'lie') { start('Lie', true); if (needs.sleep > 0.35 || Math.random() < 0.3) yawnAt = clock + rand(2, 5); wanderWait = rand(8, 16); }
+  if (act === 'sit') { start('Sit', true); life.glance = Math.random() < 0.5 ? clock + rand(1, 3) : 0; wanderWait = rand(9, 22); }
+  else if (act === 'lie') { start('Lie', true); if (needs.sleep > 0.35 || Math.random() < 0.3) yawnAt = clock + rand(2, 5); wanderWait = rand(25, 70); }
   else if (act === 'scratch') { playOnce('Scratch'); wanderWait = rand(1, 2.5); }
   else if (act === 'stretch') { playOnce('Stretch', 1, () => { if (Math.random() < 0.5) yawnAt = clock; startBase(); }); wanderWait = rand(1.5, 3); }
   else if (act === 'shake') { playOnce('Shake'); wanderWait = rand(1.5, 3); }
@@ -3639,10 +3684,12 @@ window.petory = {
   salonTurn: () => { if (sceneId === 'salon') faceGoal = (faceGoal ?? dog.rotation.y) + Math.PI / 2; },
   get busy() { return once; },
   // 스스로 지내기: 집에서 혼자 놀고, 욕구(hunger walk play sleep potty)가 차면 조르며 need 이벤트를 보냄.
-  // speed: 욕구가 차는 빠르기 배율 (기본 1 = 몇 분 안에 조름)
+  // speed: 욕구가 차는 빠르기 배율 (기본 1 = 실제 시간. 몇 시간에 한 번 조름)
   setAuto: (on, speed) => { auto = !!on; if (speed > 0) needSpeed = speed; if (!auto) { ask = null; askFace = null; } },
   // 앱의 상태 수치로 욕구를 맞춤: { hunger: 0~1, ... } (1 = 몹시 원함). setAuto 가 꺼져 있어도 이벤트는 보냄
-  setNeeds: (obj) => { for (const k in obj || {}) if (k in needs) needs[k] = clamp(+obj[k] || 0, 0, 1); for (const k in needs) { const lv = needs[k], st = lv >= 0.92 ? 2 : lv >= 0.7 ? 1 : 0; if (st > (asked[k] || 0)) { asked[k] = st; send('need', { need: k, level: Math.round(lv * 100) / 100 }); } else if (asked[k] && lv < 0.45) { asked[k] = 0; send('needMet', { need: k }); if (ask === k) { ask = null; askFace = null; } } } },
+  setNeeds: (obj) => { for (const k in obj || {}) if (k in needs) needs[k] = clamp(+obj[k] || 0, 0, 1); for (const k in asked) if (asked[k] && needs[k] < 0.45) { asked[k] = 0; send('needMet', { need: k }); if (ask === k) { ask = null; askFace = null; } } quietUntil = 0; checkNeeds(); },
+  getNeeds: () => ({ ...needs }),
+  passTime: (hours) => passTime(Math.max(0, +hours || 0)),
   // 돌봄을 받았음 (욕구를 amount 만큼 낮춤, 기본 전부)
   satisfy: (need, amount) => satisfy(need, amount == null ? 1 : amount),
   // 말썽: trouble('slipper' …) 로 시작하면 { type:'trouble', kind } 를 보냄. resolve('good'|'bad'|'ignore') 로 끝냄

@@ -97,6 +97,7 @@
       h('div', { class: 'hmeta' }, (dist != null ? `직선거리 ${dist < 1 ? Math.round(dist * 1000) + 'm' : dist.toFixed(1) + 'km'} · ` : '') + addr),
       h('div', { class: 'actions' },
         phone ? h('a', { class: 'solid', href: 'tel:' + phone }, '전화 ' + fmtPhone(phone)) : h('span', { class: 'hmeta' }, '전화번호 정보 없음'),
+        row[3] != null ? h('a', { class: 'outline', href: `https://map.kakao.com/link/to/${encodeURIComponent(name.replace(/,/g, ' '))},${row[3]},${row[4]}`, target: '_blank', rel: 'noopener' }, '길찾기') : null,
         h('a', { class: 'outline', href: 'https://map.kakao.com/link/search/' + encodeURIComponent(name + ' ' + sigungu), target: '_blank', rel: 'noopener' }, '지도 보기')),
       checked[hKey(row)]
         ? h('p', { class: 'hmeta check24' }, `${checked[hKey(row)].d}에 ${checked[hKey(row)].v ? '24시로' : '24시가 아닌 곳으로'} 적어 뒀어요. `, h('button', { type: 'button', class: 'plain', onclick: () => setChecked(row, null) }, '지우기'))
@@ -104,10 +105,12 @@
   }
   function locate() {
     if (!navigator.geolocation) { setHosp({ status: '이 브라우저는 위치를 지원하지 않아요. 지역을 골라 주세요.' }); return; }
-    setHosp({ status: '위치를 확인하고 있어요…' });
+    setHosp({ status: '위치를 확인하고 있어요… 위치는 이 기기에서만 계산해요.' });
     navigator.geolocation.getCurrentPosition(
       (p) => setHosp({ pos: { lat: p.coords.latitude, lon: p.coords.longitude }, status: '' }),
-      () => setHosp({ status: '위치를 가져오지 못했어요. 지역을 골라 주세요.' }),
+      (e) => setHosp({ status: e.code === 1
+        ? '위치가 꺼져 있어요. 주소창 옆 자물쇠나 설정 단추를 눌러 위치를 허용하거나, 아래에서 지역을 골라 주세요.'
+        : '위치를 가져오지 못했어요. 아래에서 지역을 골라 주세요.' }),
       { timeout: 10000, maximumAge: 300000 });
   }
   function setHosp(patch) {
@@ -167,6 +170,26 @@
     $('finder').classList.add('open');
     const reg = $('finder-body').querySelector('select');
     if (reg && window.innerWidth >= 980) reg.focus();
+  }
+
+  /* ---------- 급할 때 병원 찾기 팝업 ---------- */
+  const POP = {
+    emergency: ['지금 바로 동물병원에 가세요', '출발하기 전에 전화해서 증상을 알려 주세요. 이동하면서 할 일은 팝업을 닫으면 답변에 있어요.', '답변 보기'],
+    today: ['오늘 안에 진료를 받아 보세요', '가까운 병원에 전화해서 오늘 진료가 되는지 먼저 물어보세요.', '답변 먼저 보기'],
+  };
+  /* 답이 급한 정도. 정보만 묻는 질문이면 null */
+  const popLevel = (res) => res.emergency ? 'emergency' : res.top && res.top.urgency === 'today' && !res.infoOnly && !res.askFood && res.note !== 'unknown_eaten' ? 'today' : null;
+  let popView = null;
+  function openPop(level) {
+    const d = $('urgent'), [title, text, close] = POP[level];
+    if (popView) views.delete(popView);
+    popView = hospitalWidget(level === 'emergency');
+    d.className = 'urgent ' + level;
+    d.replaceChildren(h('h2', { id: 'urgent-title', tabindex: '-1' }, title), h('p', null, text), popView.el,
+      h('button', { type: 'button', class: 'ghost wide', onclick: () => d.close() }, close));
+    if (!d.open) d.showModal();
+    $('urgent-title').focus();
+    if (!hosp.pos) locate();
   }
 
   /* ---------- 답변 카드 ---------- */
@@ -238,7 +261,7 @@
     return h('section', { class: 'banner', role: 'alert' },
       h('h3', null, '지금 바로 동물병원에 가세요'),
       h('p', null, '출발하기 전에 전화해서 증상을 알려 주세요. 밤이나 휴일에는 24시 병원을 먼저 확인하세요.'),
-      hospitalWidget(true).el);
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'solid red', onclick: () => openPop('emergency') }, '가까운 병원 찾기')));
   }
 
   function relatedChips(chunks) {
@@ -281,6 +304,7 @@
         exampleChips(EXAMPLES.slice(0, 4))));
     }
     log.append(turn);
+    turn.level = popLevel(res);
     return turn;
   }
 
@@ -296,6 +320,7 @@
     $('reset').hidden = false;
     const turn = renderTurn(entry);
     log.scrollTop += turn.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
+    if (turn.level) openPop(turn.level);
   }
 
   async function init() {
@@ -304,6 +329,7 @@
     hosp.sigungu = saved.sigungu || '';
     $('examples').replaceWith(Object.assign(exampleChips(EXAMPLES), { id: 'examples' }));
     $('open-finder').addEventListener('click', openFinder);
+    $('urgent').addEventListener('click', (e) => { if (e.target === $('urgent')) $('urgent').close(); });
     $('close-finder').addEventListener('click', () => $('finder').classList.remove('open'));
     $('reset').addEventListener('click', () => {
       history = [];
