@@ -107,14 +107,14 @@ class MyScreen extends StatelessWidget {
           if (dog == null)
             PetorialCard(
               onTap: () => context.push(mode == AppMode.preAdoption
-                  ? '/dogs/new?virtual=1'
+                  ? '/match'
                   : '/dogs/new'),
               child: Row(children: [
                 const DogAvatar(size: 52),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(mode == AppMode.preAdoption
-                      ? '가상 강아지를 만들어 보세요'
+                      ? '나와 맞는 강아지를 찾아보세요'
                       : '반려견을 등록해 주세요'),
                 ),
                 const Icon(Icons.add_rounded),
@@ -123,6 +123,30 @@ class MyScreen extends StatelessWidget {
           else
             _DogSummary(dog: dog),
           const SizedBox(height: 20),
+          PetorialCard(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
+              MenuTile(
+                icon: Icons.chat_bubble_outline_rounded,
+                title: '돌봄 상담',
+                subtitle: '증상·행동·음식을 물어보세요',
+                onTap: () => context.push('/chat'),
+              ),
+              MenuTile(
+                icon: Icons.local_hospital_outlined,
+                title: '동물병원 찾기',
+                onTap: () => context.push('/hospital'),
+              ),
+              if (mode == AppMode.postAdoption)
+                MenuTile(
+                  icon: Icons.receipt_long_outlined,
+                  title: '양육비 기록',
+                  subtitle: '한 끼 값과 달마다 쓴 돈',
+                  onTap: () => context.push('/cost'),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 12),
           PetorialCard(
             padding: EdgeInsets.zero,
             child: Column(children: [

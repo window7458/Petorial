@@ -42,7 +42,7 @@ class DogListScreen extends StatelessWidget {
           ? PetorialEmptyState(
               icon: Icons.pets_rounded,
               title: pre ? '아직 가상 강아지가 없어요' : '등록된 반려견이 없어요',
-              message: pre ? '함께 체험할 강아지를 만들어 보세요' : '우리 아이 정보를 등록해 주세요',
+              message: pre ? '함께 살아 볼 강아지를 찾아보세요' : '우리 아이 정보를 등록해 주세요',
             )
           : ListView(
               padding: AppSpacing.page.copyWith(top: 8, bottom: 24),
@@ -52,13 +52,16 @@ class DogListScreen extends StatelessWidget {
                   section('가상 강아지 (체험)', state.virtualDogs),
               ],
             ),
-      bottomNavigationBar: BottomActionBar(
-        child: PetorialPrimaryButton(
-          icon: Icons.add_rounded,
-          label: pre ? '가상 강아지 만들기' : '반려견 등록',
-          onPressed: () => context.push(pre ? '/dogs/new?virtual=1' : '/dogs/new'),
-        ),
-      ),
+      // 입양 전에는 한 마리와 끝까지 살아 봐요 (다른 아이를 만나려면 먼저 지워야 해요)
+      bottomNavigationBar: pre && state.virtualDogs.isNotEmpty
+          ? null
+          : BottomActionBar(
+              child: PetorialPrimaryButton(
+                icon: pre ? Icons.search_rounded : Icons.add_rounded,
+                label: pre ? '나와 맞는 강아지 찾기' : '반려견 등록',
+                onPressed: () => context.push(pre ? '/match' : '/dogs/new'),
+              ),
+            ),
     );
   }
 }

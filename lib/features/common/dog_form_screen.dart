@@ -14,7 +14,7 @@ import '../../core/widgets/widgets.dart';
 
 /// 반려견 등록·수정.
 /// - `/dogs/new` 실제 반려견 등록
-/// - `/dogs/new?virtual=1` 입양 전 가상 강아지 만들기
+/// - 입양 전 가상 강아지는 `/match`(견종 찾기)에서 만들고, 여기서는 고치기만 해요
 /// - `/dogs/:id/edit` 수정
 class DogFormScreen extends StatefulWidget {
   const DogFormScreen({super.key, this.dogId, this.virtual = false});
@@ -258,7 +258,8 @@ class _DogFormScreenState extends State<DogFormScreen> {
                   })
                     DropdownMenuItem(value: b, child: Text(b)),
                 ],
-                onChanged: (v) => setState(() {
+                // 체험 중인 강아지의 견종은 처음 고른 그대로예요
+                onChanged: _virtual ? null : (v) => setState(() {
                   _breed = v;
                   _size = commonBreeds[v] ?? _size;
                 }),

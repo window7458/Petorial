@@ -57,7 +57,7 @@
 
 #### 주영 — 12월 27일 업데이트
 
-**바로 열기:** [3D 강아지 체험](https://window7458.github.io/Petorial/3d/) · [견종 찾기 · 준비 · 양육비](https://window7458.github.io/Petorial/app/) · [상담 챗봇](https://window7458.github.io/Petorial/chat/)
+**바로 열기:** [앱 미리보기 (Flutter 앱 그대로)](https://window7458.github.io/Petorial/preview/) · [3D 강아지 체험](https://window7458.github.io/Petorial/3d/) · [견종 찾기 · 준비 · 양육비](https://window7458.github.io/Petorial/app/) · [상담 챗봇](https://window7458.github.io/Petorial/chat/)
 
 ![3D 강아지 체험](docs/img/3d.jpg)
 
@@ -78,6 +78,23 @@
 ![입양 후 화면](docs/img/app-post.jpg)
 
 자세한 내용: [12월 27일 작업 정리](https://github.com/window7458/Petorial/blob/juyoung/docs/2026-12-27-주영-작업정리.md)
+
+#### 한 앱으로 합치기
+
+웹에서 따로 돌던 기능과 A · B · C 화면이 Flutter 앱 하나로 이어져요.
+
+| 흐름 | 코드 | 내용 |
+|---|---|---|
+| 견종 찾기 | `features/match/` | 질문 5개 + 프로필 → 추천 3종 → 이름 짓기. 고른 견종은 끝까지 그대로 |
+| 우리 집 (3D) | `features/simulation/` | 우리 집 사진으로 방 꾸미기. 배고프면 배고픈 표정처럼 상태에 따라 표정이 자동으로 바뀜. 앱을 나가 있으면 알림 예약 |
+| 기록 | `simulation/screens/report_screen.dart` | 입양 준비도, 쓴 돈, 돌봄 기록 |
+| 준비 | `features/prep/` | 체크리스트, 양육비, 접종 · 사회화, 위험 음식, 입양처 |
+| 돌봄 상담 · 병원 | `features/care/` | 자료 94개로 답변, 급하면 병원 찾기 창 |
+| 양육비 기록 (입양 후) | `features/cost/` | 한 끼 값, 달별 · 종류별 합계 |
+
+![앱 입양 전 화면](docs/img/app-pre.jpg)
+
+발표용 도구(돌발 이벤트 바로 보기, 용돈)는 평소에 숨겨져 있어요. 켜려면 `flutter run --dart-define=DEMO_TOOLS=true`.
 
 ### C. 입양 후 튜토리얼 & 관리 — 승원
 
@@ -128,6 +145,8 @@ lib/
 └── features/
     ├── common/             # B: 스플래시, 온보딩, 모드 선택, 프로필, 반려견, 알림 센터, 설정, 마이
     ├── simulation/         # A: 입양 전 시뮬레이션
+    ├── match/ · prep/      # 견종 찾기, 입양 준비 (입양 전)
+    ├── care/ · cost/       # 돌봄 상담 · 병원, 양육비 기록
     └── tutorial/           # C: 입양 후 튜토리얼
 ```
 

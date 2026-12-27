@@ -146,23 +146,43 @@ class Dog {
 
 DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;
 
-/// 견종 선택지. 견종 데이터(TheDogAPI 등)가 들어오면 그 목록으로 바꿔요.
-const commonBreeds = <String, DogSize>{
-  '말티즈': DogSize.small,
-  '푸들': DogSize.small,
-  '포메라니안': DogSize.small,
-  '치와와': DogSize.small,
-  '시츄': DogSize.small,
-  '비숑 프리제': DogSize.small,
-  '요크셔테리어': DogSize.small,
-  '닥스훈트': DogSize.small,
-  '웰시코기': DogSize.medium,
-  '시바견': DogSize.medium,
-  '비글': DogSize.medium,
-  '보더콜리': DogSize.medium,
-  '진돗개': DogSize.medium,
-  '골든 리트리버': DogSize.large,
-  '래브라도 리트리버': DogSize.large,
-  '사모예드': DogSize.large,
-  '믹스견': DogSize.medium,
+/// 견종 선택지: 이름 → (크기, 3D 견종 id). id가 있으면 `assets/breeds/<id>.webp` 사진도 있어요.
+const _breedTable = <String, (DogSize, String?)>{
+  '말티즈': (DogSize.small, 'maltese'),
+  '토이 푸들': (DogSize.small, 'poodle'),
+  '포메라니안': (DogSize.small, 'pomeranian'),
+  '치와와': (DogSize.small, 'chihuahua'),
+  '시츄': (DogSize.small, 'shihtzu'),
+  '비숑 프리제': (DogSize.small, 'bichon'),
+  '요크셔 테리어': (DogSize.small, 'yorkie'),
+  '닥스훈트': (DogSize.small, 'dachshund'),
+  '미니어처 슈나우저': (DogSize.small, 'schnauzer'),
+  '일본 스피츠': (DogSize.small, 'spitz'),
+  '웰시코기': (DogSize.medium, 'corgi'),
+  '프렌치 불도그': (DogSize.medium, 'frenchie'),
+  '시바견': (DogSize.medium, 'shiba'),
+  '비글': (DogSize.medium, 'beagle'),
+  '보더 콜리': (DogSize.medium, 'bordercollie'),
+  '진돗개': (DogSize.medium, 'jindo'),
+  '골든 리트리버': (DogSize.large, 'golden'),
+  '래브라도 리트리버': (DogSize.large, 'labrador'),
+  '사모예드': (DogSize.large, 'samoyed'),
+  '믹스견 (보호소)': (DogSize.medium, 'mix'),
+  '믹스견': (DogSize.medium, 'mix'),
+  '기타': (DogSize.medium, null),
 };
+
+final commonBreeds = <String, DogSize>{
+  for (final e in _breedTable.entries)
+    if (e.key != '믹스견 (보호소)') e.key: e.value.$1
+};
+
+DogSize sizeOfBreed(String name) => _breedTable[name]?.$1 ?? DogSize.medium;
+
+/// 견종 이름 → 3D 견종 id (없으면 null)
+String? breedIdOf(String name) => _breedTable[name]?.$2;
+
+String? breedPhotoOf(String name) {
+  final id = breedIdOf(name);
+  return id == null ? null : 'assets/breeds/$id.webp';
+}

@@ -28,7 +28,7 @@ h3{font-size:17px}
 @media(min-width:760px){.grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .hero{background:linear-gradient(135deg,var(--brand-l),var(--peach));border-radius:26px;padding:26px 22px;display:grid;gap:12px}
 .hero .dogs{display:flex;justify-content:center;align-items:flex-end}
-.hero .dogs img{width:33%;max-width:200px}
+.hero .dogs img{width:30%;max-width:180px;border-radius:50%}
 @media(min-width:760px){.hero{grid-template-columns:1fr 1fr;align-items:center;padding:40px}.hero h1{font-size:34px}}
 .step{display:block;text-decoration:none;color:inherit}
 .step b{display:inline-block;background:var(--mint);color:var(--mint-d);border-radius:8px;padding:0 9px;font-size:13px;margin-bottom:6px}

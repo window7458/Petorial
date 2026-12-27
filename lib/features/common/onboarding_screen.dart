@@ -17,7 +17,7 @@ class _Page {
 
 const _pages = [
   _Page(Icons.pets_rounded, AppColors.primary, AppColors.primaryLight,
-      '반려견과의 행복한 시작,\nPetory', '입양 준비부터 입양 후 생활까지\n한 앱에서 차근차근 함께해요.'),
+      '반려견과의 행복한 시작,\nPetorial', '입양 준비부터 입양 후 생활까지\n한 앱에서 차근차근 함께해요.'),
   _Page(Icons.sports_esports_rounded, AppColors.primary, AppColors.peach,
       '입양 전에\n미리 키워 봐요',
       '가상 강아지와 밥, 산책, 배변, 새벽 낑낑까지\n실제 시간으로 겪어 보고 비용도 확인해요.'),

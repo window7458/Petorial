@@ -29,7 +29,7 @@ class LocalDeviceNotifier implements DeviceNotifier {
     ),
     android: AndroidNotificationDetails(
       'petory_default',
-      'Petory 알림',
+      'Petorial 알림',
       channelDescription: '돌봄·미션·일정 알림',
       importance: Importance.high,
       priority: Priority.high,

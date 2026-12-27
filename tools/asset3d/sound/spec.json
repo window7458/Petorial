@@ -1,0 +1,16 @@
+{"sounds":[
+{"name":"bark","want":"a dog barking once","sound":"dog/bark","n":4},
+{"name":"yap","want":"a small dog yapping","sound":"dog/small","n":4},
+{"name":"whine","want":"a puppy whimpering","sound":"puppy/whimper","n":3},
+{"name":"growl","want":"a deep growl","sound":"bear/growl","n":2},
+{"name":"howl","want":"a wolf howling","sound":"wolf/howl","n":2},
+{"name":"pant","want":"panting out of breath","sound":"breath/pant","n":1},
+{"name":"snore","want":"snoring","sound":"snore/person","n":1},
+{"name":"grunt","want":"a pig grunting","sound":"pig/oink","n":2},
+{"name":"crunch","want":"a crunchy bite","sound":"apple/bite","n":3},
+{"name":"tear","want":"cloth torn","sound":"cloth/tear","n":2},
+{"name":"paper","want":"paper torn","sound":"paper/rip","n":2},
+{"name":"squeak","want":"a squeaky toy","sound":"toy/squeak","n":1},
+{"name":"sigh","want":"a long sigh","sound":"sigh/person","n":1},
+{"name":"thunder","want":"a close thunder clap","sound":"thunder/crack","n":1},
+{"name":"bell","want":"a doorbell"}]}
