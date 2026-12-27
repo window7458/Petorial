@@ -6,6 +6,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../controller/sim_controller.dart';
 import 'care_log_screen.dart';
+import '../util/josa.dart';
 import 'cost_report_screen.dart';
 import 'readiness_screen.dart';
 import 'shop_screen.dart';
@@ -58,18 +59,22 @@ void showSimMenu(BuildContext context, SimController c) {
                 Text('메뉴', style: AppTheme.display(20, color: PetColors.brown)),
                 const SizedBox(height: 12),
                 GridView.count(
-                  crossAxisCount: 5,
+                  crossAxisCount: 3,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 8,
                   crossAxisSpacing: 8,
-                  childAspectRatio: 0.9,
+                  childAspectRatio: 1.25,
                   children: [
-                    _MenuTile('📊', '상태 정보', () => go(SimPage.status)),
-                    _MenuTile('💰', '비용 리포트', () => go(SimPage.cost)),
-                    _MenuTile('🎯', '입양 준비도', () => go(SimPage.readiness)),
-                    _MenuTile('📒', '돌봄 기록', () => go(SimPage.log)),
-                    _MenuTile('🛋️', '집 꾸미기', () => go(SimPage.shop)),
+                    _MenuTile(Icons.pets_rounded, '상태 정보', () => go(SimPage.status)),
+                    _MenuTile(Icons.account_balance_wallet_rounded, '비용 리포트', () => go(SimPage.cost)),
+                    _MenuTile(Icons.flag_rounded, '입양 준비도', () => go(SimPage.readiness)),
+                    _MenuTile(Icons.menu_book_rounded, '돌봄 기록', () => go(SimPage.log)),
+                    _MenuTile(Icons.chair_rounded, '집 꾸미기', () => go(SimPage.shop)),
+                    _MenuTile(Icons.school_rounded, '산책 예절', () {
+                      Navigator.pop(ctx);
+                      c.openManners();
+                    }),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -240,7 +245,7 @@ Future<void> _confirmReset(BuildContext context, SimController c) async {
       child: AlertDialog(
         backgroundColor: PetColors.cream,
         title: const Text('처음부터 다시 할까요?'),
-        content: Text('${c.s.dogName}와(과) 지낸 상태, 지출, 기록이 모두 지워져요. 견종은 그대로예요.'),
+        content: Text('${josa(c.s.dogName, '과', '와')} 지낸 상태, 지출, 기록이 모두 지워져요. 견종은 그대로예요.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -259,8 +264,8 @@ Future<void> _confirmReset(BuildContext context, SimController c) async {
 }
 
 class _MenuTile extends StatelessWidget {
-  const _MenuTile(this.emoji, this.label, this.onTap);
-  final String emoji;
+  const _MenuTile(this.icon, this.label, this.onTap);
+  final IconData icon;
   final String label;
   final VoidCallback onTap;
 
@@ -275,7 +280,7 @@ class _MenuTile extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(emoji, style: const TextStyle(fontSize: 28)),
+            Icon(icon, size: 28, color: PetColors.orange),
             const SizedBox(height: 6),
             Text(
               label,

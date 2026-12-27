@@ -734,7 +734,7 @@ class _WalkHud extends StatelessWidget {
                           colors: [PetColors.mint, Color(0xFF2F9E83)],
                         ),
                       ),
-                      child: const Text('🦮', style: TextStyle(fontSize: 20)),
+                      child: const Icon(Icons.directions_walk_rounded, size: 22, color: Colors.white),
                     ),
                     const SizedBox(width: 10),
                     Flexible(
@@ -1019,7 +1019,7 @@ class _LeashButton extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('🦮', style: TextStyle(fontSize: 22)),
+              const Icon(Icons.back_hand_rounded, size: 21, color: Colors.white),
               Text('짧게 잡기', style: AppTheme.display(15)),
               Text(
                 on ? '잡는 중' : '꾹 누르기',

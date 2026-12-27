@@ -87,17 +87,17 @@ const matchQuestions = [
     ('some', '털갈이 정도는 괜찮아요'),
     ('none', '거의 안 빠지면 좋겠어요'),
   ]),
-  MatchQuestion('groom', '털 관리에 얼마나 시간을 쓸 수 있어요?', [
+  MatchQuestion('groom', '털 관리는 얼마나 할 수 있어요?', [
     ('high', '매일 빗질하고 미용실도 다닐 수 있어요'),
     ('mid', '일주일에 몇 번 빗질할 수 있어요'),
     ('low', '손이 적게 가면 좋겠어요'),
   ]),
-  MatchQuestion('noise', '짖는 소리에 얼마나 민감한 환경이에요?', [
+  MatchQuestion('noise', '짖는 소리에 민감한 환경인가요?', [
     ('high', '이웃이 가까워 조용해야 해요'),
     ('mid', '보통이에요'),
     ('low', '크게 신경 쓰지 않아도 돼요'),
   ]),
-  MatchQuestion('family', '함께 사는 가족 중에 해당하는 게 있어요?', [
+  MatchQuestion('family', '아이나 다른 동물이 있어요?', [
     ('none', '해당 없어요'),
     ('kid', '아이가 있어요'),
     ('pet', '다른 동물이 있어요'),
