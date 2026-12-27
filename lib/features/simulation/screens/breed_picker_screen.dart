@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../controller/sim_controller.dart';
+import '../data/breed_profiles.dart';
 import '../data/breeds.dart';
 import '../models/expense.dart';
 
@@ -146,26 +147,11 @@ class _BreedPickerScreenState extends State<BreedPickerScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      _Trait('털 빠짐', b.shedding),
-                      _Trait('미용 필요', b.grooming),
-                      _Trait('활동량', b.activity),
-                      _Chip('🍖 사료 1회 ${formatWon(b.mealCost)}'),
-                      _Chip('✂️ 미용 ${formatWon(b.salonCost)}'),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    b.note,
-                    style: const TextStyle(fontSize: 13, height: 1.45),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    '※ 일반적인 경향이에요. 같은 견종이라도 성격·건강은 아이마다 달라요.',
-                    style: TextStyle(fontSize: 11, color: Colors.black45),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(context).size.height * 0.4,
+                    ),
+                    child: SingleChildScrollView(child: _BreedInfo(b: b)),
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
@@ -198,13 +184,61 @@ class _BreedPickerScreenState extends State<BreedPickerScreen> {
   }
 }
 
-class _Trait extends StatelessWidget {
-  const _Trait(this.label, this.level);
-  final String label;
-  final int level;
+/// 견종 카드 아래 정보: 능력치 7가지, 말썽·건강, 정답·오답
+class _BreedInfo extends StatelessWidget {
+  const _BreedInfo({required this.b});
+  final Breed b;
+
   @override
-  Widget build(BuildContext context) =>
-      _Chip('$label ${'●' * level}${'○' * (3 - level)}');
+  Widget build(BuildContext context) {
+    final p = profileOf(b.id);
+    final mix = b.id == 'mix';
+    const small = TextStyle(fontSize: 12.5, height: 1.45);
+    Widget head(String t) => Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 2),
+      child: Text(t, style: AppTheme.display(14, color: PetColors.brown)),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (var i = 0; i < traitNames.length; i++)
+              _Chip(
+                '${traitNames[i].$1} ${traitNames[i].$2} '
+                '${mix ? '?' : '${'●' * p.traits.values[i]}${'○' * (5 - p.traits.values[i])}'}',
+              ),
+            _Chip('🍖 사료 1회 ${formatWon(b.mealCost)}'),
+            _Chip('✂️ 미용 ${formatWon(b.salonCost)}'),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(b.note, style: const TextStyle(fontSize: 13, height: 1.45)),
+        if (p.special != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            '✨ ${p.special}',
+            style: small.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ],
+        head('😈 이런 말썽을 부려요'),
+        Text(p.mischief, style: small),
+        head('🏥 조심할 건강 문제'),
+        Text(p.health, style: small),
+        head('✅ 이렇게 키워요'),
+        for (final g in p.good) Text('· $g', style: small),
+        head('❌ 이건 피해요'),
+        for (final x in p.bad) Text('· $x', style: small),
+        const SizedBox(height: 6),
+        const Text(
+          '※ 능력치는 게임용으로 정한 값이에요. 같은 견종이라도 성격·건강은 아이마다 달라요. 🎓 훈련은 높을수록 쉽게 배우고, 🥺 외로움은 높을수록 혼자 있기 힘들어해요.',
+          style: TextStyle(fontSize: 11, color: Colors.black45),
+        ),
+      ],
+    );
+  }
 }
 
 class _Chip extends StatelessWidget {

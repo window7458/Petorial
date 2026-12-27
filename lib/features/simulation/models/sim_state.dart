@@ -35,6 +35,8 @@ class SimState {
     this.walks = 0,
     this.pottyTraining = 0,
     this.outdoorPotty = 0,
+    this.walkManners = 0,
+    this.mannersQuizBest = 0,
     this.meals = 0,
     this.pets = 0,
     this.overfeeds = 0,
@@ -92,6 +94,12 @@ class SimState {
   /// 실외배변 훈련도 (0~100): 높을수록 집에서 오래 참고 실수가 줄어요
   double pottyTraining;
   int outdoorPotty;
+
+  /// 산책 예절 (0~100): 마주 오는 사람 앞에서 짧게 잡기, 다른 강아지와 예의 있게 인사하기
+  double walkManners;
+
+  /// 소파 학습 퀴즈 최고 점수 (맞힌 개수)
+  int mannersQuizBest;
   int meals;
   int pets;
   int overfeeds;
@@ -104,6 +112,46 @@ class SimState {
   /// 견종 (data/breeds.dart 의 id) · 처음에 견종을 골랐는지
   String breedId;
   bool breedChosen;
+
+  // ---- 견종별 키우기 (breed_profiles.dart) ----
+  DateTime? lastBrush;
+  DateTime? lastBrainPlay;
+
+  /// 마지막으로 돌봐 준 때 (오래 혼자 두었는지 보는 기준)
+  DateTime? lastTouch;
+
+  /// 신뢰도 0~100: 정답 대처로 오르고 혼내면 떨어짐. 믹스견은 0에서 시작
+  double trust = 50;
+
+  /// 불안 0~100: 혼내거나 오래 혼자 두면 오름. 높으면 말썽이 늘어요
+  double anxiety = 10;
+
+  /// 비만도 0~100: 간식·과식으로 오르고 산책으로 내려가요
+  double obesity = 0;
+
+  /// 말썽 이벤트별로 바르게 대처한 횟수 (많을수록 같은 말썽이 덜 나옴)
+  Map<String, int> learned = {};
+
+  /// 이어지는 이벤트 (응급을 미루면 악화): id → 나타날 때
+  Map<String, DateTime> followUps = {};
+
+  /// 남은 표시: oily(기름진 음식), treat(간식 더 줌) → 언제
+  Map<String, DateTime> flags = {};
+
+  /// 믹스견: 무작위 능력치, 숨은 성격 번호, 공개 여부, 첫 검진
+  List<int>? mixTraits;
+  int mixPersona = -1;
+  bool personaShown = false;
+  DateTime? mixCheckup;
+
+  /// 바닥에 남은 말썽 자국: 종류 → 정도(1~3)
+  Map<String, int> messes = {};
+
+  /// 털이 쌓이는 정도 (1 이 되면 털 뭉치 한 단계)
+  double furAcc = 0;
+
+  /// 진료받을 때까지 계속 보이는 아픈 모습 (event_scenes.dart sickNames)
+  String? sickness;
 
   int get spent => expenses.fold(0, (a, e) => a + e.amount);
   int get wallet => budget - spent;
@@ -188,6 +236,8 @@ class SimState {
     'walks': walks,
     'pottyTraining': pottyTraining,
     'outdoorPotty': outdoorPotty,
+    'walkManners': walkManners,
+    'mannersQuizBest': mannersQuizBest,
     'meals': meals,
     'pets': pets,
     'overfeeds': overfeeds,
@@ -196,6 +246,26 @@ class SimState {
     'wall': wallpaper,
     'breedId': breedId,
     'breedChosen': breedChosen,
+    'lastBrush': lastBrush?.millisecondsSinceEpoch,
+    'lastBrain': lastBrainPlay?.millisecondsSinceEpoch,
+    'lastTouch': lastTouch?.millisecondsSinceEpoch,
+    'trust': trust,
+    'anxiety': anxiety,
+    'obesity': obesity,
+    'learned': learned,
+    'followUps': {
+      for (final e in followUps.entries) e.key: e.value.millisecondsSinceEpoch,
+    },
+    'flags': {
+      for (final e in flags.entries) e.key: e.value.millisecondsSinceEpoch,
+    },
+    'mixTraits': mixTraits,
+    'mixPersona': mixPersona,
+    'personaShown': personaShown,
+    'mixCheckup': mixCheckup?.millisecondsSinceEpoch,
+    'messes': messes,
+    'furAcc': furAcc,
+    'sickness': sickness,
   };
 
   factory SimState.fromJson(Map<String, dynamic> j) {
@@ -204,7 +274,7 @@ class SimState {
         j[k] == null ? null : DateTime.fromMillisecondsSinceEpoch(j[k] as int);
     double d(String k) => (j[k] as num?)?.toDouble() ?? 0;
     int i(String k) => (j[k] as num?)?.toInt() ?? 0;
-    return SimState(
+    final st = SimState(
       dogName: j['name'] as String,
       breed: j['breed'] as String? ?? '시바견',
       startedSim: t('startedSim'),
@@ -244,6 +314,8 @@ class SimState {
       walks: i('walks'),
       pottyTraining: d('pottyTraining'),
       outdoorPotty: i('outdoorPotty'),
+      walkManners: d('walkManners'),
+      mannersQuizBest: i('mannersQuizBest'),
       meals: i('meals'),
       pets: i('pets'),
       overfeeds: i('overfeeds'),
@@ -253,5 +325,34 @@ class SimState {
       breedId: j['breedId'] as String? ?? 'shiba',
       breedChosen: j['breedChosen'] == true,
     );
+    Map<String, DateTime> times(String k) => {
+      for (final e in ((j[k] as Map?) ?? {}).entries)
+        e.key as String: DateTime.fromMillisecondsSinceEpoch(e.value as int),
+    };
+    return st
+      ..lastBrush = tn('lastBrush')
+      ..lastBrainPlay = tn('lastBrain')
+      ..lastTouch = tn('lastTouch')
+      ..trust = (j['trust'] as num?)?.toDouble() ?? 50
+      ..anxiety = (j['anxiety'] as num?)?.toDouble() ?? 10
+      ..obesity = d('obesity')
+      ..learned = {
+        for (final e in ((j['learned'] as Map?) ?? {}).entries)
+          e.key as String: (e.value as num).toInt(),
+      }
+      ..followUps = times('followUps')
+      ..flags = times('flags')
+      ..mixTraits = (j['mixTraits'] as List?)
+          ?.map((e) => (e as num).toInt())
+          .toList()
+      ..mixPersona = (j['mixPersona'] as num?)?.toInt() ?? -1
+      ..personaShown = j['personaShown'] == true
+      ..mixCheckup = tn('mixCheckup')
+      ..messes = {
+        for (final e in ((j['messes'] as Map?) ?? {}).entries)
+          e.key as String: (e.value as num).toInt(),
+      }
+      ..furAcc = d('furAcc')
+      ..sickness = j['sickness'] as String?;
   }
 }

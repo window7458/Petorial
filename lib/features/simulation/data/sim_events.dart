@@ -13,6 +13,11 @@ class EventChoice {
     this.costCategory = ExpenseCategory.etc,
     this.costTitle,
     this.anim,
+    this.trust,
+    this.scold = false,
+    this.followUp,
+    this.followUpHours = 3,
+    this.flag,
   });
 
   final String label;
@@ -27,7 +32,23 @@ class EventChoice {
   final ExpenseCategory costCategory;
   final String? costTitle;
   final String? anim;
+
+  /// 신뢰도 변화. null 이면 정답 +4, 혼내기 -6, 그 밖 0
+  final double? trust;
+
+  /// 혼내는 선택지: 신뢰도가 떨어지고 불안이 늘지만 말썽은 줄지 않음
+  final bool scold;
+
+  /// 고르면 몇 시간 뒤 이어지는 이벤트 id (응급을 미루면 악화)
+  final String? followUp;
+  final double followUpHours;
+
+  /// 고르면 남는 표시 (예: 'oily' 기름진 음식을 먹음)
+  final String? flag;
 }
+
+/// 이벤트 종류: 말썽 / 건강(확률) / 응급(바로 병원만 정답) / 일반
+enum EventKind { general, mischief, health, emergency }
 
 /// 돌발 이벤트 정의.
 class SimEvent {
@@ -45,9 +66,24 @@ class SimEvent {
     this.medical = false,
     this.anim,
     this.prop,
+    this.breeds,
+    this.tags = const {},
+    this.kind = EventKind.general,
+    this.followOnly = false,
   });
 
   final String id;
+
+  /// 이 견종들에서만 나옴 (null 이면 모두)
+  final Set<String>? breeds;
+
+  /// 발생 규칙용 표시: alone(혼자 오래), mat(빗질 거름), disc(디스크), heat(더위),
+  /// pancreas(기름진 음식), steal(음식 훔치기), swallow(물건 삼킴), shy(믹스견 첫 며칠)
+  final Set<String> tags;
+  final EventKind kind;
+
+  /// 다른 이벤트에서 이어질 때만 나옴 (무작위로 뽑지 않음)
+  final bool followOnly;
   final String emoji;
   final String title;
   final String body;
