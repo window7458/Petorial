@@ -38,6 +38,8 @@ SRC = {
  "avsab_social": ("AVSAB - Position statements (puppy socialization, humane training)", "https://avsab.org/resources/position-statements/"),
  "wsava_vac": ("WSAVA 2024 vaccination guidelines", "https://wsava.org/global-guidelines/vaccination-guidelines/"),
  "korea_law": ("찾기쉬운 생활법령정보 - 반려견 외출 시 안전조치", "https://www.easylaw.go.kr/CSA/template/hwp/csm/1809/2-2-1-4/parsed/content.view.html"),
+ "cost_survey": ("2025년 반려동물 양육현황조사 (경향신문 2026-02-12)", "https://www.khan.co.kr/article/202602121457001"),
+ "vet_fee_survey": ("농림축산식품부 - 2025년 전국 동물병원 진료비 현황조사", "https://www.mafra.go.kr/bbs/home/792/576236/artclView.do"),
  "korea_stats": ("농림축산식품부 - 2024년 반려동물 보호·복지 실태조사", "https://www.mafra.go.kr/bbs/home/792/574273/artclView.do"),
 }
 URG = {"emergency": "응급: 지금 바로 동물병원(야간에는 24시 병원)", "today": "오늘 안에 진료 권장", "soon": "2~3일 안에 진료 권장", "watch": "집에서 관찰 가능 (아래 병원 기준 확인)"}

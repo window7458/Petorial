@@ -169,6 +169,7 @@ final saved = store.getJson('sim.state');
 
 - **Flutter + Firebase**로 만들고 **iOS(App Store)**에 배포해요. 빌드는 Codemagic으로 해요.
 - `demo/`는 화면과 흐름을 확인하는 웹 프로토타입이에요. 주소 끝에 `?reset`을 붙이면 처음부터 시작해요.
+- `demo/app/` [견종 찾기·실전 준비·입양처·양육비](https://window7458.github.io/Petorial/app/), `demo/3d/` [3D 체험](https://window7458.github.io/Petorial/3d/), `demo/chat/` [상담](https://window7458.github.io/Petorial/chat/). 양육비 기록과 병원 24시 확인은 쓰는 사람 브라우저에만 저장돼요.
 
 ## 정보 · 데이터 출처
 

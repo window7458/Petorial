@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#9068E8">
+<title>펫토리얼 상담</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <main class="chat">
+    <header class="top">
+      <div>
+        <h1><a href="../app/">펫토리얼</a> 상담</h1>
+        <p>확인해 둔 자료에서 찾아 드려요</p>
+      </div>
+      <div class="top-btns">
+        <button type="button" id="reset" class="ghost" hidden>새 대화</button>
+        <button type="button" id="open-finder" class="solid">병원 찾기</button>
+      </div>
+    </header>
+    <div id="log" class="log" aria-live="polite">
+      <section id="empty" class="empty">
+        <h2>어떤 일이 있었나요?</h2>
+        <p>언제부터, 어떻게 그런지 편하게 적어 주세요.</p>
+        <div id="examples" class="chips"></div>
+        <p class="fine">숨을 못 쉬거나 의식이 없으면 검색하지 말고 바로 동물병원에 전화하세요.</p>
+      </section>
+    </div>
+    <form id="form" class="composer" autocomplete="off">
+      <input id="q" type="text" maxlength="200" placeholder="예: 초콜릿을 먹었어요" aria-label="증상이나 궁금한 점">
+      <button type="submit">보내기</button>
+      <p>진단이 아니에요. 걱정되면 수의사에게 연락하세요.</p>
+    </form>
+  </main>
+  <aside id="finder" class="finder" aria-label="동물병원 찾기">
+    <div class="finder-head">
+      <h2>가까운 동물병원</h2>
+      <button type="button" id="close-finder" class="ghost">닫기</button>
+    </div>
+    <div id="finder-body"></div>
+  </aside>
+</div>
+<script src="search.js"></script>
+<script src="llm.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
