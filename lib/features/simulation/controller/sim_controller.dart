@@ -13,6 +13,7 @@ import '../data/sim_storage.dart';
 import '../data/walk_manners.dart';
 import '../models/expense.dart';
 import '../models/readiness.dart';
+import '../models/room_photo.dart';
 import '../models/sim_state.dart';
 import '../models/stat.dart';
 import '../stage/dog_stage_controller.dart';
@@ -296,6 +297,7 @@ class SimController extends ChangeNotifier {
   void _init() {
     final now = DateTime.now();
     s = _storage.load() ?? SimState.fresh(now);
+    room = _storage.loadRoom();
     s.lastBrush ??= s.simNow;
     s.lastBrainPlay ??= s.simNow;
     if (s.breedId == 'mix' && s.mixTraits == null) _setupMix();
@@ -344,6 +346,24 @@ class SimController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 우리 집 사진 방 (없으면 기본 방)
+  RoomPhoto? room;
+
+  /// 방을 바꿔요. 저장까지 됐으면 true
+  Future<bool> setRoom(RoomPhoto? r) async {
+    room = r;
+    _syncRoom();
+    notifyListeners();
+    try {
+      await _storage.saveRoom(r);
+      return true;
+    } catch (_) {
+      return false; // 저장 공간이 모자라도 지금 화면에는 보여요
+    }
+  }
+
+  void _syncRoom() => stage.call('setRoom', [room?.toJson()]);
+
   /// 강아지를 지웠을 때: 고르기 전 상태로
   Future<void> clear() async {
     pause();
@@ -353,6 +373,7 @@ class SimController extends ChangeNotifier {
     chosen = null;
     mode = SimMode.home;
     await _storage.clear();
+    room = _storage.loadRoom(); // 전체 초기화였다면 사진도 지워져 있어요
     notifyListeners();
   }
 
@@ -2163,6 +2184,7 @@ class SimController extends ChangeNotifier {
         }
         stage.call('setBreed', [s.breedId]);
         _syncDecor();
+        if (room != null) _syncRoom();
         stage.setScene('home');
         {
           if (s.poopOnFloor) stage.showProp('poop', true);

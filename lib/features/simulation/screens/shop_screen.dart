@@ -5,6 +5,7 @@ import '../controller/sim_controller.dart';
 import '../data/shop_items.dart';
 import '../models/expense.dart';
 import '../util/josa.dart';
+import 'room_photo_screen.dart';
 
 /// 집 꾸미기 상점: 가구·소품·벽지를 사고, 방에 놓거나 치우기
 class ShopScreen extends StatelessWidget {
@@ -72,6 +73,20 @@ class ShopScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
+              Card(
+                elevation: 0,
+                margin: const EdgeInsets.only(bottom: 14),
+                child: ListTile(
+                  leading: const Icon(Icons.add_a_photo_rounded,
+                      color: PetColors.orange),
+                  title: const Text('우리 집 사진으로 꾸미기'),
+                  subtitle: Text(c.room == null
+                      ? '내 방에서 강아지와 지내 봐요'
+                      : '지금 우리 집이에요. 사진 방에서는 산 가구가 안 보여요'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => RoomPhotoScreen.open(context, c),
+                ),
+              ),
               const _Header('가구·소품'),
               for (final item in furniture) _ItemCard(c: c, item: item),
               const SizedBox(height: 10),

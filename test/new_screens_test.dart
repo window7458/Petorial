@@ -12,6 +12,7 @@ import 'package:petorial/features/match/breed_match.dart';
 import 'package:petorial/features/simulation/controller/sim_controller.dart';
 import 'package:petorial/features/simulation/data/breeds.dart';
 import 'package:petorial/features/simulation/data/sim_storage.dart';
+import 'package:petorial/features/simulation/models/room_photo.dart';
 
 Future<void> _open(WidgetTester tester, String path, MemoryStore store) async {
   AppData.clear();
@@ -71,6 +72,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('32,000원'), findsWidgets);
     expect(store.getJsonList('cost.log').single['won'], 32000);
+  });
+
+  test('우리 집 사진: 모서리는 뒤집히지 않고, 강아지를 다시 시작해도 남아요', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const r = RoomPhoto(src: 'data:image/jpeg;base64,AA==');
+    expect(r.nearest(const Offset(.23, .21), 1), 0);
+    final m = r.moved(0, const Offset(.95, .95));
+    expect(m.wall.left, lessThan(m.wall.right));
+    expect(m.wall.top, lessThan(m.wall.bottom));
+    expect(m.wall.contains(m.eye), isTrue);
+
+    final store = MemoryStore();
+    final c = SimController(storage: SimStorage(store));
+    await c.setRoom(m);
+    await c.adopt(breedId: 'corgi', name: '빵이');
+    c.dispose();
+    final again = SimController(storage: SimStorage(store));
+    expect(again.room!.wall, m.wall);
+    await again.setRoom(null);
+    expect(store.getString(SimStorage.roomKey), isNull);
+    again.dispose();
   });
 
   test('3D 견종 20종은 모두 강아지 프로필 견종과 이어져요', () {

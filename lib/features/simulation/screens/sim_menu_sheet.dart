@@ -9,6 +9,7 @@ import 'care_log_screen.dart';
 import '../util/josa.dart';
 import 'cost_report_screen.dart';
 import 'readiness_screen.dart';
+import 'room_photo_screen.dart';
 import 'shop_screen.dart';
 import 'status_screen.dart';
 
@@ -79,6 +80,14 @@ void showSimMenu(BuildContext context, SimController c) {
                 ),
                 const SizedBox(height: 10),
                 const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.add_a_photo_rounded),
+                  title: const Text('우리 집 사진으로 꾸미기'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    RoomPhotoScreen.open(context, c);
+                  },
+                ),
                 ListTile(
                   leading: const Icon(Icons.edit_rounded),
                   title: const Text('강아지 이름 바꾸기'),

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>펫토리얼 앱 미리보기</title>
+<meta name="description" content="펫토리얼 Flutter 앱을 브라우저에서 직접 눌러 보는 미리보기">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:16px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:#2b2438;background:#efe8fc;word-break:keep-all;display:grid;grid-template-columns:minmax(260px,360px) auto;justify-content:center;align-items:center;gap:56px;padding:24px}
+h1{font-size:30px;line-height:1.3;margin-bottom:10px}
+p{color:#5d5570}
+.now{display:grid;gap:10px;margin:24px 0}
+button{font:inherit;font-weight:700;text-align:left;padding:14px 18px;border:1px solid #d9cdf3;border-radius:16px;background:#fff;color:inherit;cursor:pointer}
+button small{display:block;font-weight:400;color:#6b6380}
+button[aria-pressed=true]{border-color:#7a52d6;box-shadow:0 0 0 1px #7a52d6}
+button:focus-visible{outline:3px solid #7a52d6;outline-offset:2px}
+.note{font-size:14px}
+.phone{height:min(844px,calc(100vh - 48px));aspect-ratio:402/856;padding:12px;border-radius:54px;background:#1d1926;box-shadow:0 30px 70px #3a1f7a40}
+iframe{display:block;width:100%;height:100%;border:0;border-radius:43px;background:#fffcf7}
+@media(max-width:760px){
+  body{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;height:100dvh}
+  h1,p{display:none}
+  .now{display:flex;gap:6px;margin:0;padding:6px 8px}
+  button{flex:1;padding:8px 4px;font-size:14px;text-align:center;border-radius:12px}
+  button small{display:none}
+  .phone{flex:1;height:auto;aspect-ratio:auto;padding:0;border-radius:0;box-shadow:none;min-height:0}
+  iframe{border-radius:0}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>펫토리얼 앱 미리보기</h1>
+  <p>Flutter로 만든 앱을 그대로 돌리는 화면이에요. 폰에서 쓰듯이 눌러 보세요.</p>
+  <div class="now">
+    <button type="button" data-s="new">처음부터<small>앱을 막 설치한 상태</small></button>
+    <button type="button" data-s="pre">같이 살기<small>비숑 초코와 지내는 중</small></button>
+    <button type="button" data-s="post">입양 후<small>미션, 로드맵, 양육비 기록</small></button>
+  </div>
+  <p class="note">버튼을 누르면 이 미리보기에 저장된 내용이 지워지고 그 상태로 바뀌어요. 처음 열 때는 10초쯤 걸릴 수 있어요. 폰 알림은 여기서 울리지 않아요.</p>
+</main>
+<div class="phone"><iframe id="app" title="펫토리얼 앱" allow="geolocation; camera; autoplay; fullscreen"></iframe></div>
+<script>
+// 앱(app/)은 배포할 때 Flutter로 빌드해서 들어가요. 저장소 키는 lib/core/data/local_store.dart와 같아요.
+const P='flutter.petory.', app=document.getElementById('app'), done={'core.onboardingDone':'true','core.profile':'{"nickname":"미리보기"}'};
+const dog=(o)=>JSON.stringify([{id:'dog_preview',name:'초코',breed:'비숑 프리제',size:'small',birthday:'2026-06-01T00:00:00.000',...o}]);
+const START={new:{},
+ pre:{...done,'core.mode':'preAdoption','core.dogs':dog({isVirtual:true}),'core.activeDogId':'dog_preview'},
+ post:{...done,'core.mode':'postAdoption','core.dogs':dog({isVirtual:false,weightKg:5}),'core.activeDogId':'dog_preview'}};
+function mark(k){document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===k));}
+function start(k){
+  app.onload=()=>{ app.onload=null;      // 앱이 완전히 꺼진 다음에 바꿔야 옛 값이 다시 저장되지 않아요
+    try{ Object.keys(localStorage).filter(x=>x.startsWith(P)).forEach(x=>localStorage.removeItem(x));
+      for(const [x,v] of Object.entries(START[k])) localStorage.setItem(P+x,JSON.stringify(v)); }catch{}
+    app.src='app/'; };
+  app.src='about:blank'; mark(k);
+}
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>start(b.dataset.s));
+const q=new URLSearchParams(location.search).get('start');
+if(START[q]) start(q); else { app.src='app/'; mark(''); }
+</script>
+</body>
+</html>
