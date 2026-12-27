@@ -1,3 +1,5 @@
+import '../tutorial/tutorial_progress.dart';
+import '../tutorial/curriculum.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -59,10 +61,16 @@ class MyScreen extends StatelessWidget {
     final mode = state.mode ?? AppMode.preAdoption;
     final dog = state.activeDog;
     final profile = state.profile;
+    final progress = context.watch<TutorialProgress>();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('마이'),
+        centerTitle: false,
+        title: const Text('마이',
+            style: TextStyle(
+                fontFamily: 'Pretendard',
+                fontSize: 28,
+                fontWeight: FontWeight.w800)),
         actions: [
           const NotificationBell(),
           IconButton(
@@ -81,7 +89,8 @@ class MyScreen extends StatelessWidget {
               CircleAvatar(
                 radius: 26,
                 backgroundColor: mode.accent,
-                child: const Icon(Icons.person_rounded, color: AppColors.primary),
+                child:
+                    const Icon(Icons.person_rounded, color: AppColors.primary),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -106,9 +115,8 @@ class MyScreen extends StatelessWidget {
           ),
           if (dog == null)
             PetorialCard(
-              onTap: () => context.push(mode == AppMode.preAdoption
-                  ? '/match'
-                  : '/dogs/new'),
+              onTap: () => context
+                  .push(mode == AppMode.preAdoption ? '/match' : '/dogs/new'),
               child: Row(children: [
                 const DogAvatar(size: 52),
                 const SizedBox(width: 14),
@@ -122,6 +130,28 @@ class MyScreen extends StatelessWidget {
             )
           else
             _DogSummary(dog: dog),
+          if (mode == AppMode.postAdoption && dog != null)
+            ListTile(
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                leading: SizedBox.square(
+                    dimension: 48,
+                    child: Center(
+                        child: Stack(alignment: Alignment.center, children: [
+                      SizedBox.square(
+                          dimension: 46,
+                          child: CircularProgressIndicator(
+                              value: progress.done.length / 49,
+                              backgroundColor: AppColors.border,
+                              strokeWidth: 5,
+                              strokeCap: StrokeCap.round)),
+                      Text('${progress.done.length}/49',
+                          style: const TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w700))
+                    ]))),
+                title: const Text('양육 로드맵'),
+                subtitle: Text(chapters[progress.next ~/ 7]),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.go('/post/roadmap')),
           const SizedBox(height: 20),
           PetorialCard(
             padding: EdgeInsets.zero,
@@ -168,7 +198,7 @@ class MyScreen extends StatelessWidget {
               ),
             ]),
           ),
-          if (mode == AppMode.preAdoption) ...[
+          if (mode == AppMode.preAdoption && state.realDogs.isEmpty) ...[
             const SizedBox(height: 20),
             PetorialPrimaryButton(
               key: const ValueKey('graduate'),

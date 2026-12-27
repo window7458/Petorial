@@ -44,11 +44,9 @@ class AppState extends ChangeNotifier {
 
   /// 지금 보고 있는 반려견. 없으면 모드에 맞는 첫 번째 강아지.
   Dog? get activeDog {
-    final byId = _dogs.where((d) => d.id == _activeDogId).firstOrNull;
-    if (byId != null) return byId;
-    final wantVirtual = _mode == AppMode.preAdoption;
-    return _dogs.where((d) => d.isVirtual == wantVirtual).firstOrNull ??
-        _dogs.firstOrNull;
+    final list = _mode == AppMode.preAdoption ? virtualDogs : realDogs;
+    return list.where((d) => d.id == _activeDogId).firstOrNull ??
+        list.firstOrNull;
   }
 
   String get adoptionEntry =>
@@ -90,15 +88,13 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setMode(AppMode mode) async {
-    _mode = mode;
-    // 모드에 맞지 않는 강아지를 보고 있었으면 맞는 강아지로 바꿔요.
-    final current = activeDog;
-    if (current != null && current.isVirtual != (mode == AppMode.preAdoption)) {
-      final match = _dogs
-          .where((d) => d.isVirtual == (mode == AppMode.preAdoption))
-          .firstOrNull;
-      _activeDogId = match?.id ?? _activeDogId;
+    final previous = activeDog;
+    if (previous != null) {
+      await _store.setString('core.selected.${_mode?.name}', previous.id);
     }
+    _mode = mode;
+    _activeDogId = _store.getString('core.selected.${mode.name}');
+    _activeDogId = activeDog?.id;
     notifyListeners();
     await _store.setString(StoreKeys.mode, mode.name);
     if (_activeDogId != null) {
@@ -120,11 +116,7 @@ class AppState extends ChangeNotifier {
         ? Dog.fromJson({...draft.toJson(), 'id': newId('dog')})
         : draft;
     _dogs = [..._dogs, dog];
-    _activeDogId ??= dog.id;
-    if (activeDog?.id != dog.id &&
-        dog.isVirtual == (_mode == AppMode.preAdoption)) {
-      _activeDogId = dog.id;
-    }
+    if (dog.isVirtual == (_mode == AppMode.preAdoption)) _activeDogId = dog.id;
     notifyListeners();
     await _saveDogs();
     return dog;
@@ -138,6 +130,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> removeDog(String id) async {
     _dogs = _dogs.where((d) => d.id != id).toList();
+    await _store.remove('tutorial.dog.$id');
+    await _store.remove('tutorial.daily.$id');
     if (_activeDogId == id) _activeDogId = null;
     notifyListeners();
     await _saveDogs();
@@ -161,9 +155,8 @@ class AppState extends ChangeNotifier {
       'isVirtual': false,
       'adoptedAt': (adoptedAt ?? DateTime.now()).toIso8601String(),
     }));
-    _activeDogId = real.id;
     await setMode(AppMode.postAdoption);
-    await _store.setString(StoreKeys.activeDogId, real.id);
+    await selectDog(real.id);
     return real;
   }
 

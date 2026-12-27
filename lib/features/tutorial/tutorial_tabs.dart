@@ -24,8 +24,8 @@ final tutorialTabs = <TabSpec>[
   TabSpec(
     path: '/post/roadmap',
     label: '로드맵',
-    icon: Icons.map_outlined,
-    selectedIcon: Icons.map_rounded,
+    icon: Icons.outlined_flag_rounded,
+    selectedIcon: Icons.flag_rounded,
     builder: (_) => const TutorialScreen(TutorialPage.roadmap),
   ),
   TabSpec(

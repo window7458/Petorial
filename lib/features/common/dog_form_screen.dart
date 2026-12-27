@@ -372,7 +372,7 @@ class _DogFormScreenState extends State<DogFormScreen> {
           label: _isEdit
               ? '저장'
               : widget.firstAdoption
-                  ? '첫 주 로드맵 보기'
+                  ? '양육 로드맵 보기'
                   : '등록하기',
           loading: _saving,
           onPressed: _save,

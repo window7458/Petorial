@@ -23,7 +23,7 @@ class ModeSelectScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xfffbf6ee),
+        backgroundColor: const Color(0xffffffff),
         appBar: changing ? AppBar(title: const Text('모드 변경')) : null,
         body: SafeArea(
           child: Center(
@@ -44,7 +44,7 @@ class ModeSelectScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 7),
                       const Text(
-                        '언제든 이 화면에서 다시 선택할 수 있어요',
+                        '시작할 곳을 골라요. 홈에서 언제든 오갈 수 있어요',
                         style:
                             TextStyle(color: Color(0xff786e65), fontSize: 14),
                       ),
@@ -111,7 +111,7 @@ class ModeSelectScreen extends StatelessWidget {
                   children: [
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        color: const Color(0xfff9ecdc),
+                        color: const Color(0xffffeee9),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Padding(
@@ -123,7 +123,7 @@ class ModeSelectScreen extends StatelessWidget {
                           before ? '입양 전' : '입양 후',
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: Color(0xffa44e20),
+                            color: Color(0xffff572b),
                             fontSize: 12,
                           ),
                         ),
@@ -144,7 +144,7 @@ class ModeSelectScreen extends StatelessWidget {
                         ),
                         const Icon(
                           Icons.arrow_forward_rounded,
-                          color: Color(0xffa44e20),
+                          color: Color(0xffff572b),
                           size: 21,
                         ),
                       ],

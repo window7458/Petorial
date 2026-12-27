@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'curriculum.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -6,64 +8,10 @@ import 'package:provider/provider.dart';
 import '../../core/state/app_state.dart';
 import 'tutorial_progress.dart';
 
-const ink = Color(0xff31251d);
-const leaf = Color(0xffa44e20);
-const paper = Color(0xfffbf6ee);
-const line = Color(0xfff2e8dc);
-const lessons = [
-  (
-    '첫날',
-    '쉴 자리 정하기',
-    '방석 · 물그릇',
-    '강아지가 혼자 쉬고 싶을 때 돌아갈 자리를 마련해요.',
-    [
-      '가족이 자주 오가는 통로에서 한 걸음 떨어진 곳에 방석을 놓아요.',
-      '가까이에 물그릇을 두고, 강아지가 스스로 다가갈 때까지 기다려요.',
-    ],
-  ),
-  (
-    '2일차',
-    '식사 자리 익히기',
-    '사료 · 그릇',
-    '익숙한 냄새가 나는 사료를 조용한 자리에서 건네요.',
-    ['이전에 먹던 사료와 식사 시간을 확인해요.', '바닥에서 밀리지 않는 곳에 그릇을 두고 한 걸음 물러서요.'],
-  ),
-  (
-    '3일차',
-    '배변 동선 살피기',
-    '배변 패드',
-    '잠에서 깨거나 식사를 마친 뒤 어디로 향하는지 살펴봐요.',
-    ['자리에서 일어난 강아지가 편하게 갈 수 있는 곳에 패드를 놓아요.', '패드를 사용하면 차분하게 칭찬해요.'],
-  ),
-  (
-    '4일차',
-    '이름으로 인사하기',
-    '조용한 방',
-    '짧은 이름 부르기로 서로의 목소리에 익숙해져요.',
-    ['가까운 곳에서 이름을 한 번만 부르고 기다려요.', '쳐다보면 부드럽게 칭찬하고 다시 쉬게 해요.'],
-  ),
-  (
-    '5일차',
-    '하네스와 친해지기',
-    '하네스',
-    '착용에 앞서 낯선 물건을 자기 속도로 탐색하게 해요.',
-    ['바닥에 하네스를 내려놓고 냄새를 맡도록 기다려요.', '강아지가 물러나면 거리를 두고 마무리해요.'],
-  ),
-  (
-    '6일차',
-    '좋아하는 놀이 찾기',
-    '강아지 장난감',
-    '어떤 움직임에 먼저 관심을 보이는지 관찰해요.',
-    ['크기와 질감이 다른 장난감을 하나씩 보여줘요.', '먼저 다가간 장난감으로 짧게 함께 놀아요.'],
-  ),
-  (
-    '7일차',
-    '첫 주 돌아보기',
-    '일주일의 기억',
-    '다음 주에도 이어갈 우리 집의 작은 습관을 골라요.',
-    ['가장 편안하게 쉬었던 장소와 시간을 떠올려요.', '다음 주에도 지킬 식사 자리와 쉬는 자리를 가족과 공유해요.'],
-  ),
-];
+const ink = Color(0xff161618);
+const leaf = Color(0xffff572b);
+const paper = Color(0xffffffff);
+const line = Color(0xffefeff1);
 
 enum TutorialPage { home, roadmap, guide, record }
 
@@ -78,9 +26,14 @@ class TutorialScreen extends StatefulWidget {
 
 class _TutorialScreenState extends State<TutorialScreen> {
   Set<int> done = const {};
+  int? selected;
+  String? lastPet;
+  int get chapter => selected ?? context.read<TutorialProgress>().next ~/ 7;
+  int count(int c) => done.where((i) => i ~/ 7 == c).length;
   String name = '';
 
   Future<void> detail(int i) async {
+    final pet = context.read<TutorialProgress>().storageKey;
     final lesson = lessons[i];
     final complete = done.contains(i);
     final changed = await Navigator.push<bool>(
@@ -97,7 +50,10 @@ class _TutorialScreenState extends State<TutorialScreen> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
-                        child: Text('실천 미션  ·  ${lesson.$1}', style: subhead),
+                        child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 50),
+                            child: Text('오늘의 미션',
+                                style: subhead, textAlign: TextAlign.center)),
                       ),
                       const Positioned(
                         left: 6,
@@ -106,12 +62,16 @@ class _TutorialScreenState extends State<TutorialScreen> {
                       ),
                     ],
                   ),
-                  scene([0, 0, 1, 3, 3, 2, 0][i]),
+                  scene([0, 0, 1, 3, 3, 2, 0][i % 7]),
                   Padding(
                     padding: const EdgeInsets.all(23),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Text(
+                            '${chapters[i ~/ 7]}    ${i % 7 + 1} / 7   ·   ${lesson.$1}',
+                            style: caption),
+                        const SizedBox(height: 8),
                         Text(lesson.$2, style: headline),
                         const SizedBox(height: 8),
                         Text(lesson.$4, style: body),
@@ -154,8 +114,26 @@ class _TutorialScreenState extends State<TutorialScreen> {
         ),
       ),
     );
-    if (changed != true || !mounted) return;
+    if (changed != true ||
+        !mounted ||
+        pet != context.read<TutorialProgress>().storageKey) {
+      return;
+    }
     await context.read<TutorialProgress>().toggle(i);
+    if (mounted &&
+        context
+                .read<TutorialProgress>()
+                .done
+                .where((n) => n ~/ 7 == i ~/ 7)
+                .length ==
+            7) setState(() => selected = null);
+  }
+
+  final _search = TextEditingController();
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   String query = '';
@@ -196,15 +174,15 @@ class _TutorialScreenState extends State<TutorialScreen> {
       Icons.favorite_border_rounded,
     ];
     const colors = [
-      0xff6653cc,
+      0xff43836b,
       0xffd57139,
       0xff287ecb,
       0xffbf6630,
       0xff198478,
-      0xff5262c4,
+      0xff8c6842,
       0xffce5488,
     ];
-    final tint = Color(colors[i]);
+    final tint = Color(colors[i % 7]);
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
       horizontalTitleGap: 12,
@@ -215,7 +193,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
           color: tint.withAlpha(28),
           borderRadius: BorderRadius.circular(14),
         ),
-        child: Icon(icons[i], color: tint, size: 22),
+        child: Icon(icons[i % 7], color: tint, size: 22),
       ),
       title: Text(
         question ?? lessons[i].$2,
@@ -252,127 +230,125 @@ class _TutorialScreenState extends State<TutorialScreen> {
         ),
       );
   Widget page(List<Widget> children) => ListView(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 120),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 94),
         children: children,
       );
-  Widget home(int next) => page([
-        Row(
-          children: [
-            const Icon(Icons.pets_rounded, color: leaf, size: 25),
-            const SizedBox(width: 7),
-            const Text(
-              'Petorial',
-              style: TextStyle(
-                fontSize: 23,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -1,
-                color: ink,
-              ),
-            ),
-            const Spacer(),
-            IconButton(
-              onPressed: () => context.go('/post/my'),
-              tooltip: '마이펫',
-              icon: ClipOval(
-                child: SizedBox.square(dimension: 39, child: photo(3, 1)),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        Text(name.isEmpty ? '오늘의 돌봄' : '$name의 하루', style: headline),
-        const SizedBox(height: 15),
-        Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(28),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Stack(
-                children: [
-                  AspectRatio(aspectRatio: 1.94, child: photo(0, 1.94)),
-                  Positioned(
-                    left: 15,
-                    top: 15,
-                    child: pill(
-                      done.length == 7
-                          ? '첫 주 완료'
-                          : '입양 첫 주  ·  ${lessons[next].$1}',
-                    ),
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      lessons[next].$2,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -.7,
-                        color: ink,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(lessons[next].$4, style: body),
-                    const SizedBox(height: 15),
-                    action(
-                      done.length == 7 ? '마지막 미션 보기' : '미션 시작하기',
-                      () => detail(next),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+  Widget home(int next) {
+    final app = context.watch<AppState>();
+    final dog = app.activeDog;
+    final since = dog?.adoptedAt;
+    final picture = dog?.photoBase64;
+    Widget fallback() =>
+        Image.asset('assets/tutorial/park.png', fit: BoxFit.cover);
+    return page([
+      InkWell(
+          onTap: () => context.push('/dogs'),
+          child: Row(children: [
+            Flexible(
+                flex: 8,
+                child: Text(name.isEmpty ? '우리 집 미리보기' : '$name의 하루',
+                    style: headline.copyWith(fontSize: 32),
+                    overflow: TextOverflow.ellipsis)),
+            const Icon(Icons.keyboard_arrow_down_rounded),
+          ])),
+      if (name.isEmpty)
+        TextButton.icon(
+            onPressed: () => context.push('/dogs/new'),
+            icon: const Icon(Icons.add),
+            label: const Text('새 가족 등록하기'))
+      else
+        Text(
+            since == null
+                ? '반려견 프로필 관리'
+                : '함께한 지 ${math.max(1, DateUtils.dateOnly(DateTime.now()).difference(DateUtils.dateOnly(since)).inDays + 1)}일',
+            style: body),
+      const SizedBox(height: 14),
+      ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: AspectRatio(
+              aspectRatio: 1.95,
+              child: picture == null || picture.isEmpty
+                  ? fallback()
+                  : Image.memory(base64Decode(picture),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => fallback()))),
+      const SizedBox(height: 17),
+      Text(done.length == 49 ? '모든 미션 완료' : '오늘의 미션',
+          style: caption.copyWith(fontSize: 17)),
+      const SizedBox(height: 5),
+      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(child: Text(lessons[next].$2, style: headline)),
+        Text('${done.length} / 49', style: body)
+      ]),
+      const SizedBox(height: 12),
+      LinearProgressIndicator(
+          value: done.length / 49,
+          minHeight: 8,
+          borderRadius: BorderRadius.circular(8),
+          color: leaf,
+          backgroundColor: const Color(0xffe5e5e8)),
+      const SizedBox(height: 16),
+      action(done.length == 49 ? '마지막 미션 보기' : '미션 시작하기', () => detail(next)),
+      const SizedBox(height: 18),
+      if (name.isNotEmpty)
+        _Today(key: ValueKey(dog!.id), id: dog.id)
+      else
+        const Text('등록 전에는 미리 본 기록이 따로 저장돼요.', style: small),
+      const SizedBox(height: 18),
+      const Text('먼저 확인해요', style: subhead),
+      const SizedBox(height: 8),
+      Wrap(spacing: 6, children: [
+        for (final i in [7, 8, 10, 21, 27])
+          ActionChip(label: Text(lessons[i].$2), onPressed: () => detail(i))
+      ]),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(child: Text(chapters[next ~/ 7], style: subhead)),
+          TextButton(
+            onPressed: () => context.go('/post/roadmap'),
+            child: const Text('로드맵 보기  ›', style: caption),
           ),
-        ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            const Expanded(child: Text('첫 주 미션', style: subhead)),
-            TextButton(
-              onPressed: () => context.go('/post/roadmap'),
-              child: const Text('로드맵 보기  ›', style: caption),
-            ),
-          ],
-        ),
-        group([
-          for (final completed in [false, true])
-            for (int i = 0; i < 7; i++)
-              if (done.contains(i) == completed) row(i),
-        ]),
-        TextButton(
-            onPressed: () => context.go('/post/home/record'),
-            child: const Text('우리의 기록 보기  ›')),
-      ]);
+        ],
+      ),
+      group([
+        for (final completed in [false, true])
+          for (int i = next ~/ 7 * 7; i < next ~/ 7 * 7 + 7; i++)
+            if (done.contains(i) == completed) row(i),
+      ]),
+      TextButton(
+          onPressed: () => context.go('/post/home/record'),
+          child: const Text('우리의 기록 보기  ›')),
+    ]);
+  }
+
   Widget guide() {
-    const questions = [
-      '첫날 어디에서 재울까요?',
-      '밥그릇은 어디에 놓을까요?',
-      '배변 패드는 언제 보여줄까요?',
-      '이름을 불러도 반응이 없어요',
-      '하네스를 낯설어해요',
-      '어떤 장난감을 좋아할까요?',
-    ];
     final results = [
-      for (final (i, q) in questions.indexed)
-        if (('$q ${lessons[i].$2} ${lessons[i].$3}').contains(query.trim()))
-          row(i, question: q),
+      for (final (i, lesson) in lessons.indexed)
+        if ([lesson.$1, lesson.$2, lesson.$3, lesson.$4, ...lesson.$5]
+            .join(' ')
+            .contains(query.trim()))
+          row(i),
     ];
     return page([
       const Text('돌봄 가이드', style: headline),
       const SizedBox(height: 18),
       TextField(
+        controller: _search,
         onChanged: (v) => setState(() => query = v),
         decoration: InputDecoration(
-          hintText: '식사, 배변, 하네스 검색',
+          hintText: '무엇이 궁금하세요?',
+          suffixIcon: query.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(() {
+                        _search.clear();
+                        query = '';
+                      })),
           prefixIcon: const Icon(Icons.search_rounded),
           filled: true,
-          fillColor: const Color(0xfff5eadf),
+          fillColor: const Color(0xfff4f4f6),
           border: OutlineInputBorder(
             borderSide: BorderSide.none,
             borderRadius: BorderRadius.circular(16),
@@ -381,6 +357,16 @@ class _TutorialScreenState extends State<TutorialScreen> {
       ),
       const SizedBox(height: 18),
       if (query.isEmpty) ...[
+        Wrap(spacing: 8, children: [
+          for (final term in ['간식', '접종', '배변', '산책'])
+            ActionChip(
+                label: Text(term),
+                onPressed: () => setState(() {
+                      _search.text = term;
+                      query = term;
+                    }))
+        ]),
+        const SizedBox(height: 16),
         ClipRRect(
           borderRadius: BorderRadius.circular(23),
           child: AspectRatio(aspectRatio: 2.5, child: photo(2, 2.5)),
@@ -388,12 +374,25 @@ class _TutorialScreenState extends State<TutorialScreen> {
         const SizedBox(height: 22),
       ],
       Text(
-        query.isEmpty ? '자주 묻는 질문' : '검색 결과 ${results.length}개',
+        query.isEmpty ? '주제별 가이드' : '검색 결과 ${results.length}개',
         style: subhead,
       ),
       const SizedBox(height: 14),
       if (results.isEmpty)
-        const Text('일치하는 질문이 없어요. 다른 단어로 검색해 보세요.', style: body)
+        const Text('일치하는 주제가 없어요. 다른 단어로 검색해 보세요.', style: body)
+      else if (query.trim().isEmpty)
+        for (final (j, title) in chapters.indexed) ...[
+          Card(
+              elevation: 0,
+              color: Colors.white,
+              clipBehavior: Clip.antiAlias,
+              child: ExpansionTile(
+                  shape: const Border(),
+                  title: Text(title, style: subhead),
+                  subtitle: Text('${lessons[j * 7].$2} 외 6개', style: small),
+                  children: [for (int n = j * 7; n < j * 7 + 7; n++) row(n)])),
+          const SizedBox(height: 6)
+        ]
       else
         group(results),
     ]);
@@ -404,7 +403,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
           Stack(
             alignment: Alignment.center,
             children: [
-              heading('우리의 기록', '입양 첫 주'),
+              heading('우리의 기록', '전체 여정'),
               const Positioned(
                 left: 6,
                 top: 14,
@@ -432,7 +431,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text('첫 주 발자국  ·  ${done.length} / 7', style: caption),
+                Text('전체 발자국  ·  ${done.length} / 49', style: caption),
                 const SizedBox(height: 14),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -440,7 +439,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                     for (int i = 0; i < 7; i++)
                       Icon(
                         Icons.pets,
-                        color: done.contains(i) ? leaf : line,
+                        color: count(i) == 7 ? leaf : line,
                         size: 28,
                       ),
                   ],
@@ -452,195 +451,208 @@ class _TutorialScreenState extends State<TutorialScreen> {
                     padding: const EdgeInsets.only(top: 15),
                     child: action('첫 미션 만나기', () => detail(0)),
                   ),
-                for (int i = 0; i < 7; i++)
+                for (int i = 0; i < lessons.length; i++)
                   if (done.contains(i)) row(i),
               ],
             ),
           ),
         ],
       );
-  Widget map(int next) => Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: '홈으로 돌아가기',
-                  onPressed: () => context.go('/mode'),
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
-                ),
-                const Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text('첫 만남의 들판', style: headline),
-                  ),
-                ),
-                pill('${done.length} / 7'),
-              ],
-            ),
-          ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                const points = [
-                  Offset(.29, .822),
-                  Offset(.69, .71),
-                  Offset(.58, .58),
-                  Offset(.36, .483),
-                  Offset(.59, .36),
-                  Offset(.84, .27),
-                  Offset(.63, .193),
-                ];
-                final w = box.maxWidth;
-                final h = math.max(box.maxHeight, math.max(675.0, w * 1.72));
-                final x = points[next].dx * w, y = points[next].dy * h;
-                final right = x < w * .45;
-                return SingleChildScrollView(
-                  reverse: true,
-                  child: SizedBox(
-                    height: h,
-                    width: w,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: Image.asset('assets/tutorial/meadow.png',
-                              fit: BoxFit.fill),
-                        ),
-                        for (final (i, point) in points.indexed)
-                          Positioned(
-                            left: w * point.dx - 45,
-                            top: h * point.dy - 30,
-                            child: stone(i, next),
-                          ),
-                        if (done.length < 7) ...[
-                          Positioned(
-                            left: right ? x + 30 : x - 106,
-                            top: y - 54,
-                            child: IgnorePointer(
-                              child: Transform.flip(
-                                flipX: right,
-                                child: sprite(3, 78, 80),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            left:
-                                (w * [.08, .65, .64, .05, .11, .18, .49][next])
-                                    .clamp(0.0, w - 129),
-                            top: y - [96, 95, 95, 96, 87, 62, 98][next],
-                            child: Transform.rotate(
-                              angle: -.08,
-                              child: GestureDetector(
-                                onTap: () => detail(next),
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    sprite(4, 129, 69),
-                                    SizedBox(
-                                      width: 92,
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          lessons[next]
-                                              .$2
-                                              .replaceFirst(' ', '\n'),
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            height: 1.15,
-                                            color: ink,
-                                            fontWeight: FontWeight.w900,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      );
-  Widget stone(int i, int next) {
-    final active = i == next && !done.contains(i);
-    final size = active ? 91.0 : 80.0 - i * 3;
+
+  Future<void> chooseChapter() async {
+    final c = await showModalBottomSheet<int>(
+        context: context,
+        showDragHandle: true,
+        backgroundColor: paper,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (ctx) => SafeArea(
+                child: SingleChildScrollView(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('양육 로드맵', style: headline),
+              const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text('순서와 관계없이 필요한 곳부터 시작하세요.', style: small)),
+              for (final (j, title) in chapters.indexed)
+                ListTile(
+                    selected: j == chapter,
+                    leading: stamp('${j + 1}'),
+                    title: Text(title),
+                    subtitle: Text(
+                        '${lessons[j * 7].$2}  ·  ${lessons[j * 7 + 1].$2}'),
+                    trailing: pill('${count(j)} / 7'),
+                    onTap: () => Navigator.pop(ctx, j)),
+            ]))));
+    if (c != null && mounted) setState(() => selected = c);
+  }
+
+  Widget map() {
+    final start = chapter * 7;
+    final next = List.generate(7, (i) => i)
+        .firstWhere((i) => !done.contains(start + i), orElse: () => 6);
+    return Column(children: [
+      Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          child: Row(children: [
+            IconButton(
+                tooltip: '이전 챕터',
+                onPressed: chapter == 0
+                    ? null
+                    : () => setState(() => selected = chapter - 1),
+                icon: const Icon(Icons.chevron_left_rounded)),
+            Expanded(
+                child: InkWell(
+                    onTap: chooseChapter,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Column(children: [
+                      Text('챕터  ${chapter + 1} / 7   ·   전체 보기',
+                          style: caption),
+                      FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(chapters[chapter], style: headline)),
+                    ]))),
+            pill('${count(chapter)} / 7'),
+            IconButton(
+                tooltip: '다음 챕터',
+                onPressed: chapter == 6
+                    ? null
+                    : () => setState(() => selected = chapter + 1),
+                icon: const Icon(Icons.chevron_right_rounded)),
+          ])),
+      Expanded(child: LayoutBuilder(builder: (context, box) {
+        const points = [
+          Offset(.46, .925),
+          Offset(.613, .793),
+          Offset(.396, .685),
+          Offset(.19, .578),
+          Offset(.54, .425),
+          Offset(.276, .351),
+          Offset(.512, .28)
+        ];
+        final w = box.maxWidth, h = math.max(box.maxHeight, w * 1.67);
+        final dx = w * points[next].dx, dy = h * points[next].dy;
+        final onRight = dx < w * .53;
+        final labelWidth = math.min(141.0, (onRight ? w - dx : dx) - 39);
+        return SingleChildScrollView(
+            primary: false,
+            key: ValueKey((chapter, lastPet, next)),
+            reverse: next < 4,
+            child: SizedBox(
+                width: w,
+                height: h,
+                child: Stack(children: [
+                  Positioned.fill(
+                      child: Image.asset('assets/tutorial/valley.png',
+                          fit: BoxFit.fill)),
+                  if (count(chapter) < 7) ...[
+                    Positioned(
+                        left: (onRight ? dx - 102 : dx + 30)
+                            .clamp(0, w - 75)
+                            .toDouble(),
+                        top: dy - 58,
+                        child: IgnorePointer(
+                            child: Transform.flip(
+                                flipX: !onRight, child: sprite(3, 74, 74)))),
+                    Positioned(
+                        left: onRight ? dx + 37 : dx - labelWidth - 37,
+                        top: dy - 22,
+                        width: labelWidth,
+                        child: Material(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            elevation: 1,
+                            shadowColor: Colors.black26,
+                            child: InkWell(
+                                onTap: () => detail(start + next),
+                                child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 10, horizontal: 7),
+                                    child: Text(lessons[start + next].$2,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 13,
+                                            color: ink))))))
+                  ],
+                  for (final (i, p) in points.indexed)
+                    Positioned(
+                        left: w * p.dx - 36,
+                        top: h * p.dy - 26,
+                        child: stone(i, next, start + i))
+                ])));
+      })),
+    ]);
+  }
+
+  Widget stone(int i, int next, int id) {
+    final checked = done.contains(id), active = i == next && !checked;
     return Semantics(
-      button: true,
-      label: lessons[i].$2,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => detail(i),
-        child: SizedBox(
-          width: 90,
-          height: 60,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              if (active)
-                Container(
-                  width: 65,
-                  height: 30,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Color(0xffffd541),
-                        spreadRadius: 17,
-                        blurRadius: 15,
-                      ),
-                    ],
-                  ),
-                ),
-              sprite(
-                done.contains(i)
-                    ? 0
-                    : active
-                        ? 1
-                        : 2,
-                size,
-                size * .64,
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 9),
-                child: Text(
-                  '${i + 1}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: size * .34,
-                    color: active ? ink : paper,
-                  ),
-                ),
-              ),
-              if (done.contains(i))
-                const Positioned(
-                  right: 14,
-                  bottom: 11,
-                  child: Icon(
-                    Icons.check_circle_outline,
-                    color: paper,
-                    size: 18,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
+        label: lessons[id].$2,
+        button: true,
+        child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => detail(id),
+            child: SizedBox(
+                width: 72,
+                height: 52,
+                child: Center(
+                    child: Container(
+                        width: active ? 70 : 60,
+                        height: active ? 49 : 41,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                            shape: BoxShape.rectangle,
+                            borderRadius:
+                                BorderRadius.all(Radius.elliptical(36, 25)),
+                            gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: checked
+                                    ? const [
+                                        Color(0xfff1ffdb),
+                                        Color(0xffb9e49a)
+                                      ]
+                                    : active
+                                        ? const [
+                                            Color(0xffffad55),
+                                            Color(0xffff501e)
+                                          ]
+                                        : const [
+                                            Color(0xffffffff),
+                                            Color(0xffe8ddd2)
+                                          ]),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: checked
+                                      ? const Color(0xff81b06e)
+                                      : active
+                                          ? const Color(0xffdb4819)
+                                          : const Color(0xffb29d8b),
+                                  offset: const Offset(0, 5)),
+                              const BoxShadow(
+                                  color: Color(0x65000000),
+                                  blurRadius: 9,
+                                  offset: Offset(0, 9))
+                            ]),
+                        child: checked
+                            ? const Icon(Icons.check_rounded,
+                                size: 29, color: Color(0xff378037))
+                            : Text('${i + 1}',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: active ? 26 : 21,
+                                    color: active
+                                        ? Colors.white
+                                        : const Color(0xff59504c))))))));
   }
 
   @override
   Widget build(BuildContext context) {
     final progress = context.watch<TutorialProgress>();
+    if (lastPet != progress.storageKey) {
+      lastPet = progress.storageKey;
+      selected = null;
+    }
     done = progress.done;
     final dog = context.watch<AppState>().activeDog;
     name = dog == null || dog.isVirtual ? '' : dog.name;
@@ -653,7 +665,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
             child: SizedBox(
               child: switch (widget.page) {
                 TutorialPage.home => home(progress.next),
-                TutorialPage.roadmap => map(progress.next),
+                TutorialPage.roadmap => map(),
                 TutorialPage.guide => guide(),
                 TutorialPage.record => pet(),
               },
@@ -665,7 +677,104 @@ class _TutorialScreenState extends State<TutorialScreen> {
   }
 }
 
-const lavender = Color(0xfff9ecdc);
+class _Today extends StatefulWidget {
+  const _Today({required this.id, super.key});
+  final String id;
+  @override
+  State<_Today> createState() => _TodayState();
+}
+
+class _TodayState extends State<_Today> {
+  String get keyName => 'tutorial.daily.${widget.id}';
+  String get date => DateTime.now().toIso8601String().split('T').first;
+  @override
+  Widget build(BuildContext context) {
+    final store = context.read<AppState>().store;
+    final values = store.getJson(keyName);
+    final tasks = List<String>.from(values?['tasks'] ?? ['아침 식사', '저녁 산책']);
+    final checked = values?['date'] == date
+        ? List<int>.from(values?['checked'] ?? [])
+        : <int>[];
+    void save() {
+      store
+          .setJson(keyName, {'date': date, 'tasks': tasks, 'checked': checked});
+      setState(() {});
+    }
+
+    return Column(children: [
+      Row(children: [
+        const Expanded(child: Text('오늘 할 일', style: subhead)),
+        IconButton(
+            tooltip: '할 일 추가',
+            onPressed: () async {
+              String text = '';
+              final title = await showDialog<String>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                          title: const Text('매일 할 일 추가'),
+                          content: TextField(
+                              autofocus: true,
+                              maxLength: 30,
+                              onChanged: (v) => text = v.trim()),
+                          actions: [
+                            TextButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: const Text('취소')),
+                            TextButton(
+                                onPressed: () => Navigator.pop(ctx, text),
+                                child: const Text('추가'))
+                          ]));
+              if (mounted &&
+                  title != null &&
+                  title.isNotEmpty &&
+                  !tasks.contains(title)) {
+                tasks.add(title);
+                save();
+              }
+            },
+            icon: const Icon(Icons.add))
+      ]),
+      for (final (i, task) in tasks.indexed) ...[
+        ListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            horizontalTitleGap: 5,
+            leading: Icon(
+                checked.contains(i)
+                    ? Icons.check_circle
+                    : Icons.circle_outlined,
+                color: checked.contains(i) ? leaf : ink),
+            title: Text(task,
+                style: TextStyle(
+                    fontSize: 16,
+                    decoration: checked.contains(i)
+                        ? TextDecoration.lineThrough
+                        : null)),
+            trailing: PopupMenuButton<String>(
+                icon: const Icon(Icons.more_horiz),
+                itemBuilder: (_) => [
+                      const PopupMenuItem(
+                          value: 'remove', child: Text('할 일 삭제'))
+                    ],
+                onSelected: (_) {
+                  tasks.removeAt(i);
+                  checked.remove(i);
+                  for (int j = 0; j < checked.length; j++) {
+                    if (checked[j] > i) checked[j]--;
+                  }
+                  save();
+                }),
+            onTap: () {
+              if (!checked.remove(i)) checked.add(i);
+              save();
+            }),
+        const Divider(height: 1, color: line)
+      ]
+    ]);
+  }
+}
+
+const lavender = Color(0xffffeee9);
 const headline = TextStyle(
   fontSize: 28,
   fontWeight: FontWeight.w800,

@@ -7,7 +7,7 @@ class OnboardingScreen extends StatelessWidget {
   const OnboardingScreen({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xfffbf6ee),
+        backgroundColor: const Color(0xffffffff),
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, b) {
@@ -37,7 +37,7 @@ class OnboardingScreen extends StatelessWidget {
                                       Color(0x993b2413),
                                       Colors.transparent,
                                       Colors.transparent,
-                                      Color(0xfffbf6ee),
+                                      Color(0xffffffff),
                                     ],
                                     stops: [0, .29, .85, 1],
                                   ),
@@ -101,7 +101,7 @@ class OnboardingScreen extends StatelessWidget {
                               FilledButton(
                                 style: FilledButton.styleFrom(
                                     minimumSize: const Size.fromHeight(56),
-                                    backgroundColor: const Color(0xffc36429),
+                                    backgroundColor: const Color(0xffff572b),
                                     foregroundColor: Colors.white),
                                 onPressed: () async {
                                   await context

@@ -14,7 +14,8 @@ class _FakeDevice extends NoopDeviceNotifier {
   final shown = <String>[];
   final scheduled = <String>[];
   @override
-  Future<void> show(int id, String title, String body, {String? payload}) async =>
+  Future<void> show(int id, String title, String body,
+          {String? payload}) async =>
       shown.add(title);
   @override
   Future<void> schedule(int id, String title, String body, DateTime at,
@@ -23,6 +24,22 @@ class _FakeDevice extends NoopDeviceNotifier {
 }
 
 void main() {
+  test('둘째를 추가하고 첫째로 전환한 뒤 가상 양육과 재실행을 거쳐도 첫째를 유지한다', () async {
+    final store = MemoryStore();
+    final app = AppState(store);
+    await app.setMode(AppMode.postAdoption);
+    await app.addDog(const Dog(id: 'a', name: '두부', breed: '푸들'));
+    await app.addDog(const Dog(id: 'b', name: '보리', breed: '진돗개'));
+    expect(app.activeDog?.id, 'b');
+    await app.selectDog('a');
+    await app.setMode(AppMode.preAdoption);
+    expect(app.activeDog, isNull);
+    await app
+        .addDog(const Dog(id: 'sim', name: '초코', breed: '푸들', isVirtual: true));
+    await AppState(store).setMode(AppMode.postAdoption);
+    expect(AppState(store).activeDog?.id, 'a');
+  });
+
   group('AppState', () {
     test('saves and reloads setup, profile, dogs', () async {
       final store = MemoryStore();
@@ -33,8 +50,8 @@ void main() {
       await s.setMode(AppMode.preAdoption);
       await s.saveProfile(const UserProfile(
           nickname: '주영', housing: HousingType.villa, wakeUpHour: 6));
-      final dog = await s.addDog(
-          const Dog(id: '', name: '초코', breed: '푸들', isVirtual: true));
+      final dog = await s
+          .addDog(const Dog(id: '', name: '초코', breed: '푸들', isVirtual: true));
 
       final again = AppState(store);
       expect(again.isSetupComplete, isTrue);
@@ -48,8 +65,8 @@ void main() {
     test('graduateToRealDog copies virtual dog and switches mode', () async {
       final s = AppState(MemoryStore());
       await s.setMode(AppMode.preAdoption);
-      final v = await s.addDog(
-          const Dog(id: '', name: '초코', breed: '푸들', isVirtual: true));
+      final v = await s
+          .addDog(const Dog(id: '', name: '초코', breed: '푸들', isVirtual: true));
 
       final real = await s.graduateToRealDog(v);
 
@@ -65,8 +82,8 @@ void main() {
       final s = AppState(MemoryStore());
       await s.setMode(AppMode.postAdoption);
       final real = await s.addDog(const Dog(id: '', name: '보리', breed: '진돗개'));
-      final v = await s.addDog(
-          const Dog(id: '', name: '초코', breed: '푸들', isVirtual: true));
+      final v = await s
+          .addDog(const Dog(id: '', name: '초코', breed: '푸들', isVirtual: true));
       expect(s.activeDog!.id, real.id);
       await s.setMode(AppMode.preAdoption);
       expect(s.activeDog!.id, v.id);
@@ -88,8 +105,8 @@ void main() {
 
     test('exportData leaves out photos by default', () async {
       final s = AppState(MemoryStore());
-      await s.addDog(const Dog(
-          id: '', name: '보리', breed: '진돗개', photoBase64: 'AAAA'));
+      await s.addDog(
+          const Dog(id: '', name: '보리', breed: '진돗개', photoBase64: 'AAAA'));
       expect(s.exportData(), isNot(contains('AAAA')));
       expect(s.exportData(includePhotos: true), contains('AAAA'));
     });
@@ -98,14 +115,21 @@ void main() {
   group('Dog', () {
     test('age and life stage', () {
       final now = DateTime(2026, 12, 12);
-      final puppy = Dog(id: '1', name: 'a', breed: 'b', birthday: DateTime(2026, 7, 1));
+      final puppy =
+          Dog(id: '1', name: 'a', breed: 'b', birthday: DateTime(2026, 7, 1));
       expect(puppy.ageInMonths(now), 5);
       final seniorLarge = Dog(
-          id: '2', name: 'a', breed: 'b', size: DogSize.large,
+          id: '2',
+          name: 'a',
+          breed: 'b',
+          size: DogSize.large,
           birthday: DateTime(2018, 1, 1));
       expect(seniorLarge.lifeStage, '노령견');
       final adultSmall = Dog(
-          id: '3', name: 'a', breed: 'b', size: DogSize.small,
+          id: '3',
+          name: 'a',
+          breed: 'b',
+          size: DogSize.small,
           birthday: DateTime(2018, 1, 1));
       expect(adultSmall.lifeStage, '성견');
     });
@@ -113,7 +137,8 @@ void main() {
 
   group('AppSettings', () {
     test('quiet time across midnight', () {
-      const s = AppSettings(allowNightAlerts: false, quietStartHour: 23, quietEndHour: 7);
+      const s = AppSettings(
+          allowNightAlerts: false, quietStartHour: 23, quietEndHour: 7);
       expect(s.isQuietTime(DateTime(2026, 1, 1, 3)), isTrue);
       expect(s.isQuietTime(DateTime(2026, 1, 1, 23)), isTrue);
       expect(s.isQuietTime(DateTime(2026, 1, 1, 7)), isFalse);
@@ -165,7 +190,8 @@ void main() {
     test('disabled category stays in center but no device alert', () async {
       final device = _FakeDevice();
       final c = NotificationCenter(MemoryStore(), device,
-          settings: const AppSettings(disabledCategories: {NotificationCategory.care}),
+          settings: const AppSettings(
+              disabledCategories: {NotificationCategory.care}),
           tick: false);
       await c.notify(category: NotificationCategory.care, title: '밥 시간');
       expect(c.items, hasLength(1));
@@ -173,11 +199,14 @@ void main() {
     });
 
     test('open calls route handler', () async {
-      final c = NotificationCenter(MemoryStore(), NoopDeviceNotifier(), tick: false);
+      final c =
+          NotificationCenter(MemoryStore(), NoopDeviceNotifier(), tick: false);
       String? opened;
       c.onOpenRoute = (r) => opened = r;
       final n = await c.notify(
-          category: NotificationCategory.schedule, title: 'x', route: '/post/guide');
+          category: NotificationCategory.schedule,
+          title: 'x',
+          route: '/post/guide');
       await c.open(n);
       expect(opened, '/post/guide');
       expect(c.unreadCount, 0);

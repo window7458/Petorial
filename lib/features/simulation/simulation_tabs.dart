@@ -6,7 +6,7 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../core/navigation/tab_spec.dart';
 import '../../core/widgets/widgets.dart';
-import '../prep/prep_screens.dart';
+import 'screens/cost_report_screen.dart';
 import 'controller/sim_controller.dart';
 import 'screens/report_screen.dart';
 import 'screens/simulation_home_screen.dart';
@@ -17,25 +17,24 @@ import 'screens/simulation_home_screen.dart';
 final simulationTabs = <TabSpec>[
   TabSpec(
     path: '/pre/home',
-    label: '우리 집',
+    label: '홈',
     icon: Icons.home_outlined,
     selectedIcon: Icons.home_rounded,
     builder: (_) => const _HomeTab(),
   ),
   TabSpec(
+      path: '/pre/cost',
+      label: '양육비',
+      icon: Icons.account_balance_wallet_outlined,
+      selectedIcon: Icons.account_balance_wallet_rounded,
+      builder: (context) =>
+          NeedsDog(child: CostReportScreen(c: context.read<SimController>()))),
+  TabSpec(
     path: '/pre/report',
-    label: '기록',
+    label: '리포트',
     icon: Icons.insights_outlined,
     selectedIcon: Icons.insights_rounded,
     builder: (_) => const NeedsDog(child: ReportScreen()),
-  ),
-  TabSpec(
-    path: '/pre/prep',
-    label: '준비',
-    icon: Icons.assignment_outlined,
-    selectedIcon: Icons.assignment_rounded,
-    builder: (_) => const PrepScreen(),
-    routes: prepRoutes,
   ),
 ];
 
@@ -62,10 +61,6 @@ class NeedsDog extends StatelessWidget {
       return child;
     }
     final t = Theme.of(context).textTheme;
-    Widget dog(String id, double size) => ClipOval(
-          child: Image.asset('assets/breeds/$id.webp',
-              width: size, height: size, fit: BoxFit.cover),
-        );
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -73,31 +68,32 @@ class NeedsDog extends StatelessWidget {
             padding: AppSpacing.page.copyWith(top: 24, bottom: 24),
             child: Column(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    dog('pomeranian', 84),
-                    const SizedBox(width: 10),
-                    dog('corgi', 124),
-                    const SizedBox(width: 10),
-                    dog('beagle', 84),
-                  ],
-                ),
-                const SizedBox(height: 28),
+                ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 500),
+                    child: ClipRRect(
+                        borderRadius: BorderRadius.circular(28),
+                        child: AspectRatio(
+                            aspectRatio: 2.05,
+                            child: Image.asset('assets/welcome/before.webp',
+                                fit: BoxFit.cover)))),
+                const SizedBox(height: 22),
                 Text('입양하기 전에\n먼저 같이 살아봐요',
                     textAlign: TextAlign.center, style: t.displaySmall),
                 const SizedBox(height: 10),
                 Text('질문 5개로 나와 맞는 견종을 찾고,\n그 아이와 실제 시간으로 지내 봐요.',
                     textAlign: TextAlign.center,
-                    style: t.bodyLarge!
-                        .copyWith(color: AppColors.textSecondary)),
+                    style:
+                        t.bodyLarge!.copyWith(color: AppColors.textSecondary)),
                 const SizedBox(height: 28),
                 PetorialPrimaryButton(
                   key: const ValueKey('find-breed'),
                   label: '나와 맞는 견종 찾기',
                   onPressed: () => context.push('/match'),
                 ),
+                TextButton.icon(
+                    onPressed: () => context.push('/pre/prep'),
+                    icon: const Icon(Icons.checklist_rounded),
+                    label: const Text('입양 준비물과 예상 비용 보기')),
               ],
             ),
           ),

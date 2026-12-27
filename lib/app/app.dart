@@ -49,6 +49,13 @@ class _PetorialAppState extends State<PetorialApp> {
     super.initState();
     _app = AppState(widget.store);
     _tutorial = TutorialProgress(widget.store);
+    void syncPet() {
+      final dog = _app.activeDog;
+      if (dog == null || !dog.isVirtual) _tutorial.bind(dog?.id);
+    }
+
+    syncPet();
+    _app.addListener(syncPet);
     _notifications = NotificationCenter(widget.store, widget.device,
         settings: _app.settings, tick: widget.notificationTicker);
     _sim = SimController(storage: SimStorage(widget.store));

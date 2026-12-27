@@ -59,6 +59,25 @@ class _SimulationHomeScreenState extends State<SimulationHomeScreen>
         fit: StackFit.expand,
         children: [
           Positioned.fill(child: DogStageView(controller: c.stage)),
+          Positioned.fill(
+              child: IgnorePointer(
+                  child: ListenableBuilder(
+                      listenable: c,
+                      builder: (_, __) => c.mode != SimMode.home
+                          ? const SizedBox.shrink()
+                          : const DecoratedBox(
+                              decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                  Color(0xfaffffff),
+                                  Color(0x00ffffff)
+                                ],
+                                      stops: [
+                                  0,
+                                  .38
+                                ])))))),
           ListenableBuilder(
             listenable: c,
             builder: (context, _) {
@@ -156,60 +175,42 @@ class _HomeHud extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = c.s;
-    final wide = MediaQuery.sizeOf(context).width >= 720;
+
     final need = c.need;
     return Column(
       children: [
-        // ---- 상단 ----
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: ActivityBanner(
-                  icon: s.sleeping ? Icons.bedtime_rounded : Icons.home_rounded,
-                  title: c.activityTitle,
-                  subtitle:
-                      'Day ${s.day} · ${formatClock(s.simNow)}${s.isNight ? ' 🌙' : ''}',
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+        Row(children: [
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    HudChip(
-                      icon: Icons.account_balance_wallet_rounded,
-                      label: formatWon(s.wallet),
-                      color:
-                          s.wallet < 0 ? const Color(0xFFFF8A80) : Colors.white,
-                      onTap: () => openSimPage(context, c, SimPage.cost),
-                    ),
-                    const SizedBox(width: 8),
-                    HudIconButton(
-                      icon: Icons.menu_rounded,
-                      onTap: () => showSimMenu(context, c),
-                    ),
-                  ],
-                ),
-                // 준비도·꾸미기는 메뉴와 기록 탭에 있어요. 배속은 바꿨을 때만 알려줘요.
-                if (s.speed != 1) ...[
-                  const SizedBox(height: 8),
-                  HudChip(
-                    icon: Icons.fast_forward_rounded,
-                    label: '×${s.speed.round()}',
-                    onTap: () => showSpeedPicker(context, c),
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
+                Text(s.dogName,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 29,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -1,
+                        color: Color(0xff151515))),
+                Text('함께한 지 ${s.day}일  ·  ${formatClock(s.simNow)}',
+                    style: const TextStyle(
+                        fontSize: 13,
+                        color: Colors.black87,
+                        fontWeight: FontWeight.w600)),
+              ])),
+          if (s.speed != 1)
+            TextButton(
+                onPressed: () => showSpeedPicker(context, c),
+                child: Text('×${s.speed.round()}')),
+          IconButton.filledTonal(
+              tooltip: '양육 메뉴',
+              onPressed: () => showSimMenu(context, c),
+              icon: const Icon(Icons.more_horiz_rounded))
+        ]),
+        if (MediaQuery.sizeOf(context).height > 570) ...[
+          const SizedBox(height: 10),
+          _StatusCard(c: c),
+        ],
+        const SizedBox(height: 8),
         // ---- 말풍선 ----
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
@@ -243,20 +244,7 @@ class _HomeHud extends StatelessWidget {
               text: '강아지를 탭해서 쓰다듬어 주세요',
             ),
           ),
-        if (wide)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              SizedBox(width: 300, child: _StatusCard(c: c)),
-              const Spacer(),
-              _ActionDock(c: c),
-            ],
-          )
-        else ...[
-          _StatusCard(c: c),
-          const SizedBox(height: 10),
-          _ActionDock(c: c),
-        ],
+        _ActionDock(c: c),
       ],
     );
   }
@@ -362,96 +350,47 @@ class _PromptPill extends StatelessWidget {
 class _StatusCard extends StatelessWidget {
   const _StatusCard({required this.c});
   final SimController c;
-
   @override
   Widget build(BuildContext context) {
-    final s = c.s;
-    const shown = [
-      Stat.fullness,
-      Stat.happiness,
-      Stat.cleanliness,
-      Stat.energy,
-    ];
     return GestureDetector(
-      onTap: () => openSimPage(context, c, SimPage.status),
-      child: HudPanel(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Text(s.dogName, style: AppTheme.display(18)),
-                const SizedBox(width: 6),
-                Text(
-                  s.breed,
-                  style: const TextStyle(
-                    color: Colors.white60,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                BondHearts(bond: s.stats[Stat.bond]),
-                const SizedBox(width: 4),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: Colors.white54,
-                  size: 18,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: StatGauge(stat: shown[0], value: s.stats[shown[0]]),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: StatGauge(stat: shown[1], value: s.stats[shown[1]]),
-                ),
-              ],
-            ),
-            const SizedBox(height: 7),
-            Row(
-              children: [
-                Expanded(
-                  child: StatGauge(stat: shown[2], value: s.stats[shown[2]]),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: StatGauge(stat: shown[3], value: s.stats[shown[3]]),
-                ),
-              ],
-            ),
-            const SizedBox(height: 7),
-            Row(
-              children: [
-                Expanded(
-                  child: StatGauge(
-                    stat: Stat.bladder,
-                    value: s.stats[Stat.bladder],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: StatGauge(
-                    stat: Stat.health,
-                    value: s.stats[Stat.health],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
+        onTap: () => openSimPage(context, c, SimPage.status),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          for (final stat in [Stat.fullness, Stat.happiness, Stat.energy])
+            Container(
+                width: 75,
+                height: 75,
+                decoration: const BoxDecoration(
+                    shape: BoxShape.circle, color: Color(0xebffffff)),
+                child: Stack(alignment: Alignment.center, children: [
+                  Transform.rotate(
+                      angle: -2,
+                      child: SizedBox.square(
+                          dimension: 68,
+                          child: CircularProgressIndicator(
+                              strokeCap: StrokeCap.round,
+                              strokeWidth: 6,
+                              value: 0.64 * c.s.stats[stat] / 100,
+                              color: const Color(0xffff592b)))),
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    const SizedBox(height: 10),
+                    Icon(
+                        stat == Stat.happiness
+                            ? Icons.favorite_border_rounded
+                            : stat.icon,
+                        size: 19,
+                        color: Colors.black),
+                    Text(stat.label,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600, fontSize: 11)),
+                    Text('${c.s.stats[stat].round()}%',
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w800))
+                  ])
+                ]))
+        ]));
   }
 }
 
-/// 우하단 돌봄 버튼들
 class _ActionDock extends StatelessWidget {
   const _ActionDock({required this.c});
   final SimController c;
@@ -461,13 +400,20 @@ class _ActionDock extends StatelessWidget {
     final s = c.s;
     final st = s.stats;
     final buttons = <Widget>[
-      if (c.hasMess) _ActionBtn(Icons.cleaning_services_rounded, '치우기', c.cleanUp, alert: true),
+      if (c.hasMess)
+        _ActionBtn(Icons.cleaning_services_rounded, '치우기', c.cleanUp,
+            alert: true),
       if (st[Stat.health] < 60)
-        _ActionBtn(Icons.local_hospital_rounded, '병원', () => _confirmVet(context), alert: true),
-      _ActionBtn(Icons.restaurant_rounded, '밥', c.feed, alert: st[Stat.fullness] < 25),
+        _ActionBtn(
+            Icons.local_hospital_rounded, '병원', () => _confirmVet(context),
+            alert: true),
+      _ActionBtn(Icons.restaurant_rounded, '밥', c.feed,
+          alert: st[Stat.fullness] < 25),
       _ActionBtn(Icons.cookie_rounded, '간식', c.giveTreat),
-      _ActionBtn(Icons.sports_baseball_rounded, '놀이', c.playBall, alert: st[Stat.happiness] < 30),
-      _ActionBtn(Icons.directions_walk_rounded, '산책', c.startWalk, alert: st[Stat.bladder] > 80),
+      _ActionBtn(Icons.sports_baseball_rounded, '놀이', c.playBall,
+          alert: st[Stat.happiness] < 30),
+      _ActionBtn(Icons.directions_walk_rounded, '산책', c.startWalk,
+          alert: st[Stat.bladder] > 80),
       _ActionBtn(
         Icons.bathtub_rounded,
         '씻기',
@@ -481,22 +427,43 @@ class _ActionDock extends StatelessWidget {
         alert: !s.sleeping && st[Stat.energy] < 20,
       ),
     ];
-    return HudPanel(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-      radius: 24,
-      // 폰 화면에선 버튼이 넘쳐요: 손가락·마우스로 좌우 스와이프
-      child: ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context).copyWith(
-          dragDevices: PointerDeviceKind.values.toSet(),
-          scrollbars: false,
-        ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
-        ),
-      ),
-    );
+    final primary = buttons
+        .where((b) => b is _ActionBtn && ['밥', '놀이', '산책'].contains(b.label))
+        .toList();
+    final more = buttons.where((b) => !primary.contains(b)).toList();
+    return Container(
+        constraints: const BoxConstraints(maxWidth: 430),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+            color: const Color(0xf5ffffff),
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: const [
+              BoxShadow(color: Colors.black12, blurRadius: 12)
+            ]),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          ...primary,
+          Badge(
+              isLabelVisible: more.whereType<_ActionBtn>().any((b) => b.alert),
+              child: IconButton(
+                  tooltip: '간식 · 위생 · 수면 · 돌봄',
+                  icon: const Icon(Icons.more_horiz),
+                  onPressed: () => showModalBottomSheet<void>(
+                      context: context,
+                      showDragHandle: true,
+                      builder: (ctx) => SafeArea(
+                          child: Padding(
+                              padding: const EdgeInsets.only(bottom: 24),
+                              child: Wrap(
+                                  alignment: WrapAlignment.center,
+                                  children: [
+                                    for (final b
+                                        in more.whereType<_ActionBtn>())
+                                      _ActionBtn(b.icon, b.label, () {
+                                        Navigator.pop(ctx);
+                                        b.onTap();
+                                      }, alert: b.alert)
+                                  ]))))))
+        ]));
   }
 
   void _washSheet(BuildContext context) {
@@ -543,7 +510,8 @@ class _ActionDock extends StatelessWidget {
         child: _SheetBody(
           title: '동물병원에 갈까요?',
           children: [
-            _SheetOption(Icons.local_hospital_rounded, '진료 받기', '약 ₩48,000 · 건강이 크게 회복돼요', () {
+            _SheetOption(Icons.local_hospital_rounded, '진료 받기',
+                '약 ₩48,000 · 건강이 크게 회복돼요', () {
               Navigator.pop(ctx);
               c.vetCheckup();
             }),
@@ -589,13 +557,19 @@ class _ActionBtn extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: alert ? const Color(0x33FF8A5C) : Colors.white10,
+                      color: alert
+                          ? const Color(0x33FF8A5C)
+                          : const Color(0xffffefe6),
                       border: Border.all(
                         color: alert ? const Color(0xFFFF8A5C) : Colors.white24,
                         width: alert ? 2 : 1,
                       ),
                     ),
-                    child: Icon(icon, size: 23, color: Colors.white),
+                    child: Icon(icon,
+                        size: 27,
+                        color: label == "놀이"
+                            ? const Color(0xff5382c9)
+                            : const Color(0xffe65723)),
                   ),
                   if (alert)
                     const Positioned(
@@ -618,10 +592,14 @@ class _ActionBtn extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                label,
+                label == "밥"
+                    ? "밥 주기"
+                    : label == "놀이"
+                        ? "놀기"
+                        : label,
                 style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11.5,
+                  color: Colors.black,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -734,7 +712,8 @@ class _WalkHud extends StatelessWidget {
                           colors: [PetColors.mint, Color(0xFF2F9E83)],
                         ),
                       ),
-                      child: const Icon(Icons.directions_walk_rounded, size: 22, color: Colors.white),
+                      child: const Icon(Icons.directions_walk_rounded,
+                          size: 22, color: Colors.white),
                     ),
                     const SizedBox(width: 10),
                     Flexible(
@@ -774,7 +753,8 @@ class _WalkHud extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            HudChip(icon: Icons.home_rounded, label: '집으로', onTap: c.finishWalk),
+            HudChip(
+                icon: Icons.home_rounded, label: '집으로', onTap: c.finishWalk),
           ],
         ),
         const Spacer(),
@@ -1019,7 +999,8 @@ class _LeashButton extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.back_hand_rounded, size: 21, color: Colors.white),
+              const Icon(Icons.back_hand_rounded,
+                  size: 21, color: Colors.white),
               Text('짧게 잡기', style: AppTheme.display(15)),
               Text(
                 on ? '잡는 중' : '꾹 누르기',
@@ -1253,7 +1234,10 @@ class _SalonHud extends StatelessWidget {
       onEnd: c.cancelSalon,
       trailing: done
           ? null
-          : HudChip(icon: Icons.rotate_right_rounded, label: '돌려 세우기', onTap: c.salonTurn),
+          : HudChip(
+              icon: Icons.rotate_right_rounded,
+              label: '돌려 세우기',
+              onTap: c.salonTurn),
       steps: PointerInterceptor(
         child: Wrap(
           alignment: WrapAlignment.center,
