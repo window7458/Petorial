@@ -4,6 +4,7 @@ import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../controller/sim_controller.dart';
+import '../data/walk_manners.dart';
 import '../models/expense.dart';
 import '../models/stat.dart';
 import '../stage/dog_stage_view.dart';
@@ -12,6 +13,7 @@ import '../widgets/event_card.dart';
 import '../widgets/feedback_layer.dart';
 import '../widgets/hud.dart';
 import 'breed_picker_screen.dart';
+import 'manners_lesson.dart';
 import 'sim_menu_sheet.dart';
 
 /// A영역 메인: "우리 집" 3D 화면 + 게임 HUD.
@@ -103,6 +105,7 @@ class _SimulationHomeScreenState extends State<SimulationHomeScreen>
                 if (!c.loaded) return const SizedBox.shrink();
                 if (c.pendingEvent != null) return EventOverlay(c: c);
                 if (c.lastWalk != null) return _WalkResultOverlay(c: c);
+                if (c.mannersOpen) return MannersLessonOverlay(c: c);
                 return const SizedBox.shrink();
               },
             ),
@@ -854,11 +857,141 @@ class _WalkHud extends StatelessWidget {
                   _PottyButton(c: c),
                 ],
               )
+            else if (w.meet != null && !w.meet!.needsLeash)
+              _MeetPanel(c: c, m: w.meet!)
             else
               w.pottyActive ? _PottyButton(c: c) : _LeashButton(c: c),
           ],
         ),
       ],
+    );
+  }
+}
+
+/// 산책 중 다른 강아지와 인사하기: 단계마다 안내 + 고르기
+class _MeetPanel extends StatelessWidget {
+  const _MeetPanel({required this.c, required this.m});
+  final SimController c;
+  final MeetSession m;
+
+  @override
+  Widget build(BuildContext context) {
+    final (
+      String title,
+      String body,
+      List<(String, String, VoidCallback)> btns,
+    ) = switch (m.phase) {
+      MeetPhase.spotted => (
+        '🐕 앞에서 강아지가 와요',
+        '5m쯤 떨어져 있을 때 멈추고, 상대 보호자에게 먼저 물어요.',
+        [('✋', '멈추고 "인사해도 될까요?"', c.meetAsk), ('🚶', '인사 없이 지나가기', c.meetSkip)],
+      ),
+      MeetPhase.asking => ('🙋 "인사해도 될까요?"', '상대 보호자의 대답을 기다려요…', const []),
+      MeetPhase.reading => (
+        '👀 상대 강아지 신호 읽기',
+        '${m.sig.emoji} ${m.look}',
+        [
+          ('🐾', '다가가기', () => c.meetRead(true)),
+          ('↔️', '거리 두고 지나가기', () => c.meetRead(false)),
+        ],
+      ),
+      MeetPhase.how => (
+        '↪️ 어떻게 다가갈까요?',
+        '줄은 짧게 잡되 당기지 않고, 엉키지 않게 해요.',
+        [
+          ('↪️', '반원 그리며 옆쪽으로', () => c.meetHow(true)),
+          ('⬆️', '정면으로 곧장', () => c.meetHow(false)),
+        ],
+      ),
+      MeetPhase.approaching => ('🐾 다가가는 중…', '줄은 느슨하게!', const []),
+      MeetPhase.sniffing => (
+        '👃 냄새 인사 ${m.t.toStringAsFixed(1)}초',
+        m.second ? '조금만 더 맡고 다시 불러요.' : '엉덩이·옆구리 냄새를 3초쯤 맡게 한 뒤 밝게 불러요.',
+        [('👋', '"가자!"', c.meetGo)],
+      ),
+      MeetPhase.again => (
+        '🔁 다시 인사할까요?',
+        '${m.again.emoji} ${m.againLook}',
+        [
+          ('🐾', '조금 더 인사', () => c.meetAgain(true)),
+          ('👋', '인사 끝내기', () => c.meetAgain(false)),
+        ],
+      ),
+      MeetPhase.warned => (
+        '💢 으르렁!',
+        '혼내지 말고 조용히 거리를 벌려요. 손은 개들 사이에 넣지 않아요.',
+        const [],
+      ),
+      _ => ('🐾', '', const []),
+    };
+    return PointerInterceptor(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 250),
+        child: HudPanel(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: AppTheme.display(16)),
+              if (body.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  body,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+              if (m.phase == MeetPhase.sniffing && !m.second) ...[
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: (m.t / 5.5).clamp(0.0, 1.0),
+                    minHeight: 7,
+                    backgroundColor: Colors.white12,
+                    color: m.t < 1.5
+                        ? Colors.white54
+                        : m.t < 4.5
+                        ? PetColors.mint
+                        : const Color(0xFFFF8A7A),
+                  ),
+                ),
+              ],
+              for (final (e, label, onTap) in btns) ...[
+                const SizedBox(height: 8),
+                Material(
+                  color: Colors.white.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          Text(e, style: const TextStyle(fontSize: 18)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(label, style: AppTheme.display(14)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -896,9 +1029,7 @@ class _LeashButton extends StatelessWidget {
             border: Border.all(color: Colors.white, width: 3),
             boxShadow: [
               BoxShadow(
-                color: (alert ? Colors.redAccent : PetColors.orange).withValues(
-                  alpha: on || alert ? 0.7 : 0.35,
-                ),
+                color: (alert ? Colors.redAccent : PetColors.orange).withOpacity(on || alert ? 0.7 : 0.35),
                 blurRadius: on || alert ? 24 : 10,
               ),
             ],
@@ -1255,7 +1386,7 @@ class _PottyButton extends StatelessWidget {
                   border: Border.all(color: Colors.white, width: 3),
                   boxShadow: [
                     BoxShadow(
-                      color: colors.first.withValues(alpha: 0.7),
+                      color: colors.first.withOpacity(0.7),
                       blurRadius: onTap == null ? 8 : 24,
                     ),
                   ],
@@ -1318,7 +1449,7 @@ class _WalkResultOverlay extends StatelessWidget {
           child: Material(
             color: PetColors.cream,
             borderRadius: BorderRadius.circular(26),
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(22),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1427,6 +1558,38 @@ class _WalkResultOverlay extends StatelessWidget {
                         ),
                     ],
                   ),
+                  if (r.manners.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Builder(
+                      builder: (_) {
+                        final good = r.manners.where((e) => e.$1).length;
+                        return Text(
+                          '🐾 산책 예절 $good / ${r.manners.length}'
+                          '${r.mannersGain > 0 ? ' · 예절 점수 +${r.mannersGain.round()}' : ''}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: good == r.manners.length
+                                ? PetColors.mint
+                                : PetColors.orangeDeep,
+                          ),
+                        );
+                      },
+                    ),
+                    for (final (ok, line) in r.manners)
+                      Text(
+                        '${ok ? '✅' : '⚠️'} $line',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    const Text(
+                      '집 소파를 누르면 산책 예절을 다시 공부할 수 있어요 📖',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11.5, color: Colors.black45),
+                    ),
+                  ],
                   if (r.progress < 0.5) ...[
                     const SizedBox(height: 10),
                     const Text(

@@ -3,10 +3,13 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../data/breed_profiles.dart';
 import '../data/breeds.dart';
+import '../data/event_scenes.dart';
 import '../data/shop_items.dart';
 import '../data/sim_events.dart';
 import '../data/sim_storage.dart';
+import '../data/walk_manners.dart';
 import '../models/expense.dart';
 import '../models/readiness.dart';
 import '../models/sim_state.dart';
@@ -71,11 +74,76 @@ class WalkSession {
   double binsAt = 2;
   bool binsShown = false;
 
+  // 산책 예절: 마주 오는 사람(personAt) / 강아지(dogAt)
+  MeetSession? meet;
+  double personAt = 2;
+  double dogAt = 2;
+  bool personDone = false;
+  bool dogDone = false;
+
+  /// (잘했는지, 한 줄) 기록
+  final List<(bool, String)> manners = [];
+
   bool get pottyActive =>
       potty == PottyPhase.sniffing ||
       potty == PottyPhase.going ||
       potty == PottyPhase.praise ||
       potty == PottyPhase.cleanup;
+}
+
+/// 산책 중 마주침 단계
+/// person: 사람이 지나가는 중 (짧게 잡기)
+/// coming → spotted(멀리서 강아지 발견) → asking(보호자에게 묻기) → reading(신호 읽기)
+/// → how(다가가는 법) → approaching → sniffing(3초 인사) → again(다시 할지) → leaving
+/// passing: 인사 없이 지나가기 / warned: 잘못해서 상대가 으르렁 / rush: 멈추지 않아 달려듦
+enum MeetPhase {
+  person,
+  coming,
+  spotted,
+  asking,
+  reading,
+  how,
+  approaching,
+  sniffing,
+  again,
+  warned,
+  rush,
+  passing,
+  leaving,
+}
+
+class MeetSession {
+  MeetSession({required this.dog, this.breedId = ''});
+  final bool dog;
+  final String breedId;
+  MeetPhase phase = MeetPhase.coming;
+  double t = 0;
+  DogSignal sig = DogSignal.good;
+  String look = '';
+  DogSignal again = DogSignal.good;
+  String againLook = '';
+  bool accepted = true;
+  bool second = false;
+
+  /// 우리가 멈춰 서 있는 단계 (산책 진행이 멈춤)
+  bool get hold => const {
+    MeetPhase.asking,
+    MeetPhase.reading,
+    MeetPhase.how,
+    MeetPhase.approaching,
+    MeetPhase.sniffing,
+    MeetPhase.again,
+    MeetPhase.warned,
+  }.contains(phase);
+
+  /// 짧게 잡기 버튼을 보여 줄 단계
+  bool get needsLeash => const {
+    MeetPhase.person,
+    MeetPhase.coming,
+    MeetPhase.passing,
+    MeetPhase.rush,
+    MeetPhase.leaving,
+  }.contains(phase);
 }
 
 class WalkResult {
@@ -94,6 +162,8 @@ class WalkResult {
     this.skipped = false,
     this.disposal,
     this.wrongBin = 0,
+    this.manners = const [],
+    this.mannersGain = 0,
   });
   final double progress;
   final StatDelta gains;
@@ -109,6 +179,8 @@ class WalkResult {
   final bool skipped;
   final String? disposal;
   final int wrongBin;
+  final List<(bool, String)> manners;
+  final double mannersGain;
 }
 
 /// 목욕 단계
@@ -159,6 +231,16 @@ class SimController extends ChangeNotifier {
   /// 간식 던질 곳을 고르는 중
   bool treatAiming = false;
 
+  /// 소파에서 산책 예절 공부 화면을 연 상태
+  bool mannersOpen = false;
+
+  /// 마지막으로 3D 장면에 보낸 밤 정도 (-1 = 아직 안 보냄)
+  double _night = -1;
+
+  /// 저녁(20시~새벽 5시)에 잠든 밤잠인지. 낮잠은 불을 끄지 않음
+  bool _nightSleep = false;
+  bool get _evening => s.simNow.hour >= 20 || s.simNow.hour < 5;
+
   /// 마당 공놀이 진행 (물어 온 횟수)
   int fetchCount = 0;
   bool ballInAir = false;
@@ -176,15 +258,14 @@ class SimController extends ChangeNotifier {
   int groomNicks = 0;
 
   /// 가위·클리퍼로 미는 장모 견종인지 (나머지는 단모·이중모)
-  bool get longCoat =>
-      const {
-        'maltese',
-        'poodle',
-        'shihtzu',
-        'bichon',
-        'yorkie',
-        'schnauzer',
-      }.contains(s.breedId);
+  bool get longCoat => const {
+    'maltese',
+    'poodle',
+    'shihtzu',
+    'bichon',
+    'yorkie',
+    'schnauzer',
+  }.contains(s.breedId);
   List<(String, String, String)> get groomSteps =>
       longCoat ? groomStepsLong : groomStepsShort;
 
@@ -212,6 +293,14 @@ class SimController extends ChangeNotifier {
   Future<void> init() async {
     final now = DateTime.now();
     s = await _storage.load() ?? SimState.fresh(now);
+    s.lastBrush ??= s.simNow;
+    s.lastBrainPlay ??= s.simNow;
+    if (s.breedId == 'mix' && s.mixTraits == null) _setupMix();
+    // 거실에 소파를 기본으로 놓아 줌 (소파를 누르면 산책 예절 공부)
+    if (!s.owned.contains('sofa')) {
+      s.owned.add('sofa');
+      if (!s.placed.contains('sofa')) s.placed.add('sofa');
+    }
     _stageSub = stage.events.listen(_onStage);
     _catchUp(now);
     loaded = true;
@@ -312,6 +401,7 @@ class SimController extends ChangeNotifier {
     s.lastRealUpdate = now;
     if (walk != null) _tickWalk(realSec);
     _advance(realSec * s.speed / 3600);
+    _syncNight();
     if (now.difference(_lastSave).inSeconds > 15) save();
     notifyListeners();
   }
@@ -348,15 +438,56 @@ class SimController extends ChangeNotifier {
       st.add(Stat.fullness, -7 * dt);
       // 실외배변 훈련이 될수록 집에서 더 오래 참아요 (최대 30%)
       st.add(Stat.bladder, 10 * (1 - 0.3 * s.pottyTraining / 100) * dt);
+      // 활동량이 많을수록 빨리 심심해져요
       st.add(
         Stat.happiness,
-        -(hasDecor('toybox') ? 4 : 5) * breed.energyFactor * dt,
+        -(hasDecor('toybox') ? 4 : 5) * (0.6 + traits.activity * 0.15) * dt,
       );
+      // 오래 혼자 두면: 외로움을 많이 타는 견종일수록 기분이 떨어지고 불안해져요
+      final alone = aloneHours;
+      if (alone > 3) {
+        final l = max(0, traits.lonely - 2);
+        st.add(Stat.happiness, -l * 1.2 * dt);
+        s.anxiety = min(100, s.anxiety + l * 1.5 * dt);
+      } else {
+        s.anxiety = max(0, s.anxiety - 0.8 * dt);
+      }
     }
+    // 털이 많이 빠질수록 집이 빨리 지저분해져요
     st.add(
       Stat.cleanliness,
-      -(s.poopOnFloor || s.peeOnFloor ? 4 : 1.5 * breed.groomFactor) * dt,
+      -(s.poopOnFloor || s.peeOnFloor
+              ? 4
+              : (0.8 + traits.shedding * 0.25) * breed.groomFactor) *
+          dt,
     );
+    // 비만: 조금씩 자연스럽게 빠지지만, 높으면 건강이 떨어져요
+    s.obesity = max(0, s.obesity - 0.05 * dt);
+    if (s.obesity > 50) st.add(Stat.health, -(s.obesity - 50) / 50 * dt);
+    // 털이 많이 빠지는 견종은 바닥에 털 뭉치가 쌓여요
+    if (!walking) {
+      s.furAcc += traits.shedding * 0.03 * dt;
+      if (s.furAcc >= 1) {
+        s.furAcc = 0;
+        final lv = s.messes['fur'] ?? 0;
+        if (lv < 3) {
+          s.messes['fur'] = lv + 1;
+          _syncMess();
+          if (!quiet && lv == 0) {
+            _say('바닥에 털 뭉치가 생겼어요. 빗질하거나 눌러서 치워요', color: Colors.white70);
+          }
+        }
+      }
+    }
+    // 말썽 자국이 남아 있으면 집이 지저분해요
+    if (s.messes.isNotEmpty) {
+      st.add(Stat.cleanliness, -0.6 * s.messes.length * dt);
+    }
+    // 아픈 동안은 기운이 없어요 (진료를 받으면 나아요)
+    if (s.sickness != null) {
+      st.add(Stat.health, -1.2 * dt);
+      st.add(Stat.happiness, -0.8 * dt);
+    }
 
     // 하루 넘게 산책을 못 하면 더 빨리 우울해짐
     final sinceWalk = s.lastWalk == null
@@ -440,7 +571,31 @@ class SimController extends ChangeNotifier {
   // 돌발 이벤트
   // ------------------------------------------------------------------
 
+  /// 집·산책 이벤트 전체 (견종 이벤트 포함)
+  List<SimEvent> get _homePool => [
+    ...homeEvents,
+    ...breedEvents.where((e) => !e.walk),
+  ];
+
+  SimEvent? _eventById(String id) {
+    for (final e in [...homeEvents, ...walkEvents, ...breedEvents]) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
+
   void _maybeHomeEvent(double dt) {
+    // 미뤄 둔 응급은 시간이 되면 바로 이어져요
+    for (final f in s.followUps.entries.toList()) {
+      if (!s.simNow.isBefore(f.value)) {
+        s.followUps.remove(f.key);
+        final e = _eventById(f.key);
+        if (e != null) {
+          _showEvent(e);
+          return;
+        }
+      }
+    }
     if (s.lastEventAt != null &&
         s.simNow.difference(s.lastEventAt!).inMinutes < 150) {
       return;
@@ -448,12 +603,15 @@ class SimController extends ChangeNotifier {
     // 1시간에 평균 0.18번
     final p = 1 - exp(-0.18 * dt);
     if (_rng.nextDouble() > p) return;
-    final e = _pickEvent(homeEvents);
+    final e = _pickEvent(_homePool);
     if (e != null) _showEvent(e);
   }
 
   SimEvent? _pickEvent(List<SimEvent> pool) {
     final ok = pool.where((e) {
+      if (e.followOnly) return false;
+      if (e.breeds != null && !e.breeds!.contains(s.breedId)) return false;
+      if (!_eligible(e)) return false;
       if (e.when != null && !e.when!(s)) return false;
       final seen = s.eventSeen[e.id];
       if (seen != null && s.simNow.difference(seen).inHours < e.cooldownHours) {
@@ -461,6 +619,7 @@ class SimController extends ChangeNotifier {
       }
       return true;
     }).toList();
+    ok.removeWhere((e) => _weight(e) <= 0);
     if (ok.isEmpty) return null;
     final total = ok.fold<double>(0, (a, e) => a + _weight(e));
     var r = _rng.nextDouble() * total;
@@ -477,9 +636,13 @@ class SimController extends ChangeNotifier {
     s.lastEventAt = s.simNow;
     s.eventSeen[e.id] = s.simNow;
     if (walk != null) stage.call('pauseWalk', [true]);
-    if (e.anim != null && mode == SimMode.home) {
+    final sc = sceneOf(e.id);
+    if (sc?.act != null && mode == SimMode.home) {
+      stage.call('scene', [sc!.act]);
+    } else if (e.anim != null && mode == SimMode.home) {
       stage.play(e.anim!, repetitions: 2);
     }
+    if (sc != null) _applyScene(sc, e);
     if (e.prop != null && mode == SimMode.home) stage.showProp(e.prop!, true);
     if (e.id == 'slipper') s.slipperChewed = true;
     notifyListeners();
@@ -502,11 +665,14 @@ class SimController extends ChangeNotifier {
     if (pendingEvent != null || mode == SimMode.yard || mode == SimMode.bath) {
       return;
     }
-    final pool = walk != null ? _randomWalkEvents : homeEvents;
-    final ok = pool.where((e) => e.when == null || e.when!(s)).toList();
-    final e = ok.isEmpty
-        ? pool[_rng.nextInt(pool.length)]
-        : ok[_rng.nextInt(ok.length)];
+    final pool = walk != null ? _randomWalkEvents : _homePool;
+    final e =
+        _pickEvent(pool) ??
+        pool
+            .where(
+              (e) => !e.followOnly && (e.breeds?.contains(s.breedId) ?? true),
+            )
+            .first;
     _showEvent(e);
   }
 
@@ -518,14 +684,40 @@ class SimController extends ChangeNotifier {
     if (c.correct) s.eventsCorrect++;
     _applyDelta(c.delta);
     if (c.cost > 0) _spend(c.costCategory, c.costTitle ?? e.title, c.cost);
+    // 신뢰도·불안: 정답이면 오르고, 혼내면 떨어지고 불안이 커져요 (말썽은 줄지 않음)
+    final dt = c.trust ?? (c.correct ? 4 : (c.scold ? -6 : 0));
+    s.trust = (s.trust + dt).clamp(0, 100).toDouble();
+    if (c.scold) s.anxiety = min(100, s.anxiety + 8);
+    if (c.correct && e.kind == EventKind.mischief) {
+      s.learned[e.id] = (s.learned[e.id] ?? 0) + 1;
+      s.anxiety = max(0, s.anxiety - 3);
+    }
+    if (c.followUp != null) {
+      s.followUps[c.followUp!] = s.simNow.add(
+        Duration(minutes: (c.followUpHours * 60).round()),
+      );
+    }
+    if (c.flag != null) s.flags[c.flag!] = s.simNow;
+    if (c.flag == 'treat') s.obesity = min(100, s.obesity + 4);
+    if (c.flag == 'mixCheckup') {
+      s.mixCheckup = s.simNow;
+      final (em, text, cost) =
+          mixCheckupResults[_rng.nextInt(mixCheckupResults.length)];
+      if (cost > 0) _spend(ExpenseCategory.medical, '검진 후 처방', cost);
+      _log(em, '첫 검진 결과: $text');
+      _say('$em 검진 결과: $text', big: true);
+    }
+    _checkPersona();
     if (c.anim != null) stage.play(c.anim!);
     _log(e.emoji, '${e.title} → ${c.label}');
+    _resolveScene(e, c);
     save();
     notifyListeners();
   }
 
   void dismissEvent() {
     final e = pendingEvent;
+    if (walk != null) stage.call('walkAct', [null]);
     pendingEvent = null;
     chosen = null;
     if (e?.prop == 'slipper') {
@@ -563,6 +755,8 @@ class SimController extends ChangeNotifier {
       );
     }
     _gain({Stat.fullness: 35, Stat.happiness: 4, Stat.bladder: 8});
+    if (st[Stat.fullness] > 95) s.obesity = min(100, s.obesity + 4);
+    _touch();
     _spend(ExpenseCategory.food, '사료 1회분', breed.mealCost);
     stage.showProp('bowl', true);
     stage.play('Eating', repetitions: 3);
@@ -592,8 +786,12 @@ class SimController extends ChangeNotifier {
       s.treatsToday = 0;
     }
     s.treatsToday++;
+    // 던진 간식 찾기는 냄새로 찾는 두뇌 놀이이기도 해요
+    _touch(brain: true);
     if (s.treatsToday > 3) {
       s.overfeeds++;
+      // 간식이 많으면 살이 쪄요. 닥스훈트·코기는 허리 디스크 위험도 커져요
+      s.obesity = min(100, s.obesity + 3);
       s.stats.add(Stat.health, -2);
       _say(
         '간식은 하루 열량의 10% 이내로! (오늘 ${s.treatsToday}번째)',
@@ -638,6 +836,8 @@ class SimController extends ChangeNotifier {
         Stat.bladder: 2.0 * n,
       });
       _log('🎾', '마당에서 공 물어 오기 $n번');
+      _touch(brain: true);
+      if (persona == 0) _gain({Stat.happiness: 8});
     } else {
       _say('공을 한 번도 던지지 않았어요', color: Colors.white70);
     }
@@ -658,8 +858,9 @@ class SimController extends ChangeNotifier {
       _say('그만~ 조금 쉬고 싶어요', x: x, y: y, color: Colors.white70);
       stage.play('Idle_2_HeadLow');
     } else {
-      s.stats.add(Stat.bond, 1.5);
+      s.stats.add(Stat.bond, persona == 1 ? 3 : 1.5);
       s.stats.add(Stat.happiness, 3);
+      _touch();
       _feedback.add(
         SimFeedback('❤', x: x, y: y, color: const Color(0xFFFF6F91), big: true),
       );
@@ -673,6 +874,18 @@ class SimController extends ChangeNotifier {
   void brush() {
     _wakeIfSleeping();
     _gain({Stat.cleanliness: 12, Stat.bond: 2, Stat.happiness: 2});
+    _touch(brush: true);
+    // 빗질하면 빠질 털을 미리 걷어 내요
+    s.furAcc = max(0, s.furAcc - 0.5);
+    final fur = s.messes['fur'] ?? 0;
+    if (fur > 0) {
+      if (fur == 1) {
+        s.messes.remove('fur');
+      } else {
+        s.messes['fur'] = fur - 1;
+      }
+      _syncMess();
+    }
     stage.play('Idle_HitReact_Left');
     _log('🪮', '빗질을 했어요');
     _after();
@@ -704,6 +917,7 @@ class SimController extends ChangeNotifier {
   }
 
   void _bathFinished() {
+    _touch();
     bathDone = true;
     final last = s.lastBath;
     if (last != null && s.simNow.difference(last).inDays < 7) {
@@ -764,6 +978,7 @@ class SimController extends ChangeNotifier {
   }
 
   void _salonFinished(int nicks) {
+    _touch(brush: true);
     groomDone = true;
     groomNicks = nicks;
     s.lastBath = s.simNow;
@@ -803,19 +1018,75 @@ class SimController extends ChangeNotifier {
       return;
     }
     s.sleeping = true;
+    _nightSleep = _evening;
     stage.showProp('zzz', true);
     _log('💤', '잠들었어요');
     _say('쿨쿨… 💤');
     _after();
   }
 
-  bool get hasMess => s.poopOnFloor || s.peeOnFloor;
+  bool get hasMess => s.poopOnFloor || s.peeOnFloor || s.messes.isNotEmpty;
 
   // ------------------------------------------------------------------
   // 집 꾸미기
   // ------------------------------------------------------------------
 
   Breed get breed => breedById(s.breedId);
+  BreedProfile get profile => profileOf(s.breedId);
+
+  /// 이 강아지의 능력치 (믹스견은 입양할 때 정한 무작위 값)
+  BreedTraits get traits => s.breedId == 'mix' && s.mixTraits != null
+      ? BreedTraits.of(s.mixTraits!)
+      : profile.traits;
+
+  double _hoursSince(DateTime? t, {DateTime? orElse}) {
+    final from = t ?? orElse ?? s.startedSim;
+    return s.simNow.difference(from).inMinutes / 60;
+  }
+
+  /// 마지막으로 돌봐 준 뒤 지난 시간 (잠든 동안은 혼자 있는 걸로 치지 않음)
+  double get aloneHours =>
+      s.sleeping ? 0 : _hoursSince(s.lastTouch, orElse: s.simNow);
+
+  /// 숨은 성격 (믹스견, 공개됐을 때만)
+  int get persona => s.breedId == 'mix' && s.personaShown ? s.mixPersona : -1;
+
+  /// 돌봐 주기: 혼자 있던 시간을 끝내고 신뢰가 조금씩 쌓여요
+  void _touch({bool brain = false, bool brush = false}) {
+    s.lastTouch = s.simNow;
+    if (brain) s.lastBrainPlay = s.simNow;
+    if (brush) s.lastBrush = s.simNow;
+    s.trust = min(100, s.trust + (s.breedId == 'mix' ? 1.2 : 0.5));
+    s.anxiety = max(0, s.anxiety - 1);
+    _checkPersona();
+  }
+
+  void _checkPersona() {
+    if (s.breedId != 'mix' ||
+        s.personaShown ||
+        s.trust < 60 ||
+        s.mixPersona < 0) {
+      return;
+    }
+    s.personaShown = true;
+    final (e, name, desc) = mixPersonas[s.mixPersona];
+    _log(e, '숨은 성격 공개: $name');
+    _say(
+      '$e 마음을 열었어요! 숨은 성격: $name',
+      color: const Color(0xFFB9F6CA),
+      big: true,
+    );
+    _feedback.add(SimFeedback(desc, color: Colors.white, y: 0.42));
+  }
+
+  /// 믹스견을 처음 데려올 때: 능력치 무작위, 신뢰도 0
+  void _setupMix() {
+    s.mixTraits = [for (var i = 0; i < 7; i++) 1 + _rng.nextInt(5)];
+    s.mixPersona = _rng.nextInt(mixPersonas.length);
+    s.personaShown = false;
+    s.trust = 0;
+    s.anxiety = 30;
+  }
 
   /// 견종 바꾸기 (진행 상황은 유지)
   void setBreed(String id) {
@@ -823,6 +1094,11 @@ class SimController extends ChangeNotifier {
     s.breedId = b.id;
     s.breed = b.name;
     s.breedChosen = true;
+    if (b.id == 'mix' && s.mixTraits == null) {
+      _setupMix();
+    } else if (b.id != 'mix' && s.trust < 50) {
+      s.trust = 50;
+    }
     stage.call('setBreed', [b.id]);
     _log('🐶', '견종을 ${josa(b.name, '으로', '로')} 정했어요');
     save();
@@ -833,8 +1109,62 @@ class SimController extends ChangeNotifier {
   bool hasDecor(String id) => s.placed.contains(id);
 
   /// 이벤트 확률에 가구 효과 반영
+  bool _flagged(String k, double hours) {
+    final t = s.flags[k];
+    return t != null && _hoursSince(t) <= hours;
+  }
+
+  /// 이벤트 발생 조건 (견종 능력치·돌봄 기록)
+  bool _eligible(SimEvent e) {
+    final tr = traits;
+    if (e.tags.contains('alone') &&
+        !(aloneHours >= 4 && (tr.lonely >= 4 || s.anxiety > 60))) {
+      return false;
+    }
+    if (e.tags.contains('mat') &&
+        !(tr.grooming >= 5 && _hoursSince(s.lastBrush) >= 72)) {
+      return false;
+    }
+    if (e.tags.contains('shy') && s.trust >= 30) return false;
+    if (e.tags.contains('pancreas') && !_flagged('oily', 48)) return false;
+    return true;
+  }
+
   double _weight(SimEvent e) {
     var w = e.weight;
+    final tr = traits;
+    final sinceWalk = _hoursSince(s.lastWalk);
+    if (e.kind == EventKind.mischief) {
+      w *= tr.mischief / 3;
+      // 산책을 거르면 활동량 많은 견종은 말썽 2배
+      if (tr.activity >= 4 && sinceWalk >= 24) w *= 2;
+      // 두뇌 놀이를 3일 거르면 보더 콜리·토이 푸들은 말썽 2배
+      if (const {'bordercollie', 'poodle'}.contains(s.breedId) &&
+          _hoursSince(s.lastBrainPlay) >= 72) {
+        w *= 2;
+      }
+      // 바르게 대처할수록 같은 말썽은 덜 나와요
+      w *= pow(0.6, s.learned[e.id] ?? 0);
+      w *= 1 + s.anxiety / 100;
+      w *= 1.25 - s.trust / 200;
+      if (persona == 2) w *= 0.6;
+    }
+    if (e.tags.contains('alone')) {
+      w *= max(1, tr.lonely - 2);
+      if (persona == 3) w *= 1.5;
+    }
+    if (e.tags.contains('disc')) w *= 1 + s.obesity / 30;
+    if (e.tags.contains('jump') && hasDecor('stairs')) w *= 0.4;
+    if (e.tags.contains('heat') &&
+        const {'shihtzu', 'frenchie', 'samoyed'}.contains(s.breedId)) {
+      w *= 2;
+    }
+    if (e.tags.contains('pancreas')) w = s.breedId == 'schnauzer' ? 6 : 2;
+    if (e.id == 'oily_beg' && s.breedId == 'schnauzer') w *= 1.5;
+    // 해결 소품이 있으면 같은 일이 덜 생겨요
+    final fix = sceneOf(e.id)?.fix;
+    if (fix != null && hasDecor(fix)) w *= 0.25;
+    if (e.tags.contains('heat') && hasDecor('aircon')) w *= 0.6;
     if (e.id == 'limp') {
       if (hasDecor('stairs')) w *= 0.4;
       if (hasDecor('nonslip')) w *= 0.4;
@@ -886,6 +1216,19 @@ class SimController extends ChangeNotifier {
 
   void cleanUp() {
     if (!hasMess) return;
+    if (s.messes.isNotEmpty) {
+      final names = s.messes.keys.map((k) => messNames[k] ?? k).join(', ');
+      s.messes.clear();
+      s.furAcc = 0;
+      _syncMess();
+      _log('🧹', '$names 치웠어요');
+      if (!s.poopOnFloor && !s.peeOnFloor) {
+        _gain({Stat.cleanliness: 10});
+        _say('깨끗해졌어요 🧹 말썽 자국은 혼내지 말고 조용히 치워요', big: true);
+        _after();
+        return;
+      }
+    }
     s.poopOnFloor = false;
     s.peeOnFloor = false;
     stage
@@ -904,7 +1247,13 @@ class SimController extends ChangeNotifier {
 
   void vetCheckup() {
     _wakeIfSleeping();
-    final sick = s.stats[Stat.health] < 60;
+    final had = s.sickness;
+    if (had != null) {
+      s.sickness = null;
+      stage.call('setSick', [null]);
+      _say('진료를 받고 나아지고 있어요 🩺', color: const Color(0xFFB9F6CA), big: true);
+    }
+    final sick = s.stats[Stat.health] < 60 || had != null;
     _gain({Stat.health: sick ? 30 : 5, Stat.happiness: -6});
     _spend(
       ExpenseCategory.medical,
@@ -912,6 +1261,7 @@ class SimController extends ChangeNotifier {
       sick ? 48000 : 40000,
     );
     _advance(1.5, quiet: true);
+    _touch();
     _log('🏥', sick ? '병원에서 진료를 받았어요' : '건강검진을 받았어요');
     _after();
   }
@@ -929,6 +1279,16 @@ class SimController extends ChangeNotifier {
     }
     treatAiming = false;
     mode = SimMode.walk;
+    _touch();
+    final mo = s.simNow.month, hr = s.simNow.hour;
+    if (mo >= 6 && mo <= 9 && hr >= 11 && hr < 17) {
+      final hot = const {'shihtzu', 'frenchie', 'samoyed'}.contains(s.breedId);
+      _say(
+        '☀️ 한낮 더위예요! 열사병 위험${hot ? '이 2배인 견종이에요' : '이 있어요'}. 아침·저녁 산책이 좋아요',
+        color: const Color(0xFFFFB4A8),
+        big: true,
+      );
+    }
     final w = walk = WalkSession(s.simNow);
     // 방광이 찼으면 초반에, 조금 찼으면 중반에 볼일 신호
     final b = s.stats[Stat.bladder];
@@ -938,6 +1298,9 @@ class SimController extends ChangeNotifier {
       w.pottyAt = 0.45 + _rng.nextDouble() * 0.2;
     }
     w.pottyPoop = _rng.nextDouble() < 0.45;
+    // 산책 예절 연습: 초반에 사람, 중반에 강아지와 마주침
+    w.personAt = 0.18 + _rng.nextDouble() * 0.1;
+    w.dogAt = 0.48 + _rng.nextDouble() * 0.1;
     lastWalk = null;
     stage
       ..hideAllProps()
@@ -959,10 +1322,12 @@ class SimController extends ChangeNotifier {
     final w = walk!;
     if (pendingEvent != null) return; // 이벤트 중엔 멈춤
     _tickPotty(w, realSec);
+    _tickMeet(w, realSec);
     final stopped =
         w.potty == PottyPhase.going ||
         w.potty == PottyPhase.praise ||
-        w.potty == PottyPhase.cleanup;
+        w.potty == PottyPhase.cleanup ||
+        (w.meet?.hold ?? false);
     if (!stopped) {
       final rate = w.potty == PottyPhase.sniffing ? 0.4 : 1.0;
       w.progress = min(1, w.progress + realSec / 50 * rate);
@@ -972,25 +1337,30 @@ class SimController extends ChangeNotifier {
     // 30%, 65% 지점에서 산책 이벤트 (배변 중엔 미룸)
     const marks = [0.3, 0.65];
     if (!w.pottyActive &&
+        w.meet == null &&
         w.marksDone < marks.length &&
         w.progress >= marks[w.marksDone]) {
       w.marksDone++;
       if (_rng.nextDouble() < 0.8) {
-        final pool = _randomWalkEvents;
-        _showEvent(pool[_rng.nextInt(pool.length)]);
+        final e = _pickEvent(_randomWalkEvents);
+        if (e != null) _showEvent(e);
       }
     }
-    if (w.progress >= 1 && !w.pottyActive) finishWalk();
+    if (w.progress >= 1 && !w.pottyActive && w.meet == null) finishWalk();
   }
 
-  List<SimEvent> get _randomWalkEvents => walkEvents;
+  /// 산책 이벤트 (다른 강아지 만나기는 직접 하는 인사 연습으로 바뀜)
+  List<SimEvent> get _randomWalkEvents => [
+    ...walkEvents.where((e) => e.id != 'walk_dog'),
+    ...breedEvents.where((e) => e.walk),
+  ];
 
   // ---- 실외배변 연습 ----
 
   void _tickPotty(WalkSession w, double sec) {
     switch (w.potty) {
       case PottyPhase.none:
-        if (w.progress >= w.pottyAt) {
+        if (w.progress >= w.pottyAt && w.meet == null) {
           w.potty = PottyPhase.sniffing;
           w.pottyT = 0;
           stage.call('pottySniff');
@@ -1236,6 +1606,22 @@ class SimController extends ChangeNotifier {
       Stat.fullness: -6 * p,
     };
     if (w.pullsOk > 0) gains[Stat.bond] = gains[Stat.bond]! + w.pullsOk * 1.5;
+    s.obesity = max(0, s.obesity - 5 * p);
+    _touch(brain: persona == 4);
+    // 사모예드는 겨울 산책을 정말 좋아해요
+    final m = s.simNow.month;
+    if (s.breedId == 'samoyed' && (m == 12 || m <= 2)) {
+      gains[Stat.happiness] = gains[Stat.happiness]! + 12 * p;
+    }
+    if (persona == 4) gains[Stat.happiness] = gains[Stat.happiness]! + 6 * p;
+    // 활동량이 많은 견종은 산책 만족이 더 커요
+    gains[Stat.happiness] =
+        gains[Stat.happiness]! * (0.8 + traits.activity * 0.08);
+    final good = w.manners.where((e) => e.$1).length;
+    final bad = w.manners.length - good;
+    final beforeManners = s.walkManners;
+    s.walkManners = (s.walkManners + good * 3 - bad).clamp(0, 100).toDouble();
+    if (good > 0) gains[Stat.bond] = gains[Stat.bond]! + good * 0.5;
     final applied = <Stat, double>{
       for (final e in gains.entries) e.key: s.stats.add(e.key, e.value),
     };
@@ -1259,6 +1645,8 @@ class SimController extends ChangeNotifier {
       skipped: w.skipped,
       disposal: w.disposal,
       wrongBin: w.wrongBin,
+      manners: List.of(w.manners),
+      mannersGain: s.walkManners - beforeManners,
     );
     _log('🦮', p >= 1 ? '$minutes분 동안 산책했어요' : '산책을 일찍 끝냈어요 ($minutes분)');
     walk = null;
@@ -1268,6 +1656,428 @@ class SimController extends ChangeNotifier {
   void clearWalkResult() {
     lastWalk = null;
     notifyListeners();
+  }
+
+  // ---- 산책 예절: 마주 오는 사람 / 강아지와 인사 ----
+
+  void _note(WalkSession w, bool ok, String text) {
+    w.manners.add((ok, text));
+    _say(
+      '${ok ? '👍' : '⚠️'} $text',
+      color: ok ? const Color(0xFFB9F6CA) : const Color(0xFFFFB4A8),
+      big: true,
+    );
+    notifyListeners();
+  }
+
+  void _tickMeet(WalkSession w, double sec) {
+    final m = w.meet;
+    if (m == null) {
+      if (w.pottyActive || pendingEvent != null) return;
+      if (!w.personDone && w.progress >= w.personAt) {
+        w.personDone = true;
+        w.meet = MeetSession(dog: false)..phase = MeetPhase.person;
+        stage.call('meetPerson');
+        _say(
+          '건너편에서 사람이 와요! 짧게 잡기를 꾹 눌러 내 옆에 붙여요',
+          color: const Color(0xFFFFD36B),
+          big: true,
+        );
+      } else if (!w.dogDone && w.progress >= w.dogAt) {
+        w.dogDone = true;
+        final pool = breeds.where((b) => b.id != s.breedId).toList();
+        final b = pool[_rng.nextInt(pool.length)];
+        final mm = w.meet = MeetSession(dog: true, breedId: b.id);
+        final r = _rng.nextDouble();
+        mm.sig = r < 0.55
+            ? DogSignal.good
+            : r < 0.85
+            ? DogSignal.uneasy
+            : DogSignal.danger;
+        final looks = signalLooks[mm.sig]!;
+        mm.look = looks[_rng.nextInt(looks.length)];
+        mm.again = _rng.nextBool() ? DogSignal.good : DogSignal.uneasy;
+        mm.againLook = mm.again == DogSignal.good
+            ? '둘 다 몸을 말랑하게 흔들며 다시 다가가려 해요'
+            : '상대 강아지가 고개를 돌리고 보호자 쪽으로 물러나요';
+        mm.accepted = _rng.nextDouble() < 0.8;
+        stage.call('meetDog', [b.id]);
+      }
+      return;
+    }
+    m.t += sec;
+    switch (m.phase) {
+      case MeetPhase.asking:
+        if (m.t > 1.4) {
+          if (m.accepted) {
+            m.phase = MeetPhase.reading;
+            m.t = 0;
+            stage.call('meetSignal', [m.sig.stageId]);
+            _say('"네, 그럼요!" 상대 강아지 모습을 먼저 살펴봐요', big: true);
+          } else {
+            _say(
+              '"죄송해요, 우리 애가 낯을 가려서요" → 괜찮아요! 짧게 잡고 지나가요',
+              color: const Color(0xFFFFD36B),
+              big: true,
+            );
+            _meetPass(m);
+          }
+        }
+      case MeetPhase.sniffing:
+        if (m.second && m.t > 2.6) {
+          _meetLeave(m);
+        } else if (!m.second && m.t > 5.5) {
+          _note(w, false, '인사가 너무 길었어요. 3초쯤에서 "가자!" 하고 불러요');
+          stage.call('meetSignal', ['growl']);
+          m.phase = MeetPhase.warned;
+          m.t = 0;
+        }
+      case MeetPhase.warned:
+        if (m.t > 1.8) _meetLeave(m);
+      case MeetPhase.rush:
+        if (m.t > 2.2) _meetPass(m);
+      default:
+        break;
+    }
+  }
+
+  void _meetPass(MeetSession m) {
+    m.phase = MeetPhase.passing;
+    m.t = 0;
+    stage.call('meetPass');
+    notifyListeners();
+  }
+
+  void _meetLeave(MeetSession m) {
+    m.phase = MeetPhase.leaving;
+    m.t = 0;
+    stage.call('meetLeave');
+    notifyListeners();
+  }
+
+  MeetSession? _meetAt(MeetPhase p) {
+    final m = walk?.meet;
+    return m != null && m.phase == p ? m : null;
+  }
+
+  /// 멀리서 멈추고 "인사해도 될까요?"
+  void meetAsk() {
+    final m = _meetAt(MeetPhase.spotted);
+    if (m == null) return;
+    m.phase = MeetPhase.asking;
+    m.t = 0;
+    stage.call('meetHold');
+    _note(walk!, true, '멀리서 멈추고 "인사해도 될까요?" 먼저 물어봤어요');
+  }
+
+  /// 인사 없이 지나가기
+  void meetSkip() {
+    final m = _meetAt(MeetPhase.spotted);
+    if (m == null) return;
+    _note(walk!, true, '인사 없이 차분히 지나가기도 좋은 예절이에요. 짧게 잡고 지나가요');
+    _meetPass(m);
+  }
+
+  /// 신호를 보고 다가갈지(true) 거리를 둘지(false)
+  void meetRead(bool approach) {
+    final m = _meetAt(MeetPhase.reading);
+    if (m == null) return;
+    final w = walk!;
+    if (m.sig == DogSignal.good) {
+      if (approach) {
+        m.phase = MeetPhase.how;
+        m.t = 0;
+        _say('몸이 부드러워요. 어떻게 다가갈까요?', big: true);
+        notifyListeners();
+      } else {
+        _note(w, true, '지나쳐도 괜찮아요. 모든 개와 인사할 필요는 없어요');
+        _meetPass(m);
+      }
+      return;
+    }
+    if (approach) {
+      _note(
+        w,
+        false,
+        m.sig == DogSignal.danger
+            ? '위험 신호였어요! 몸이 굳고 노려보면 바로 떨어져요'
+            : '불편하다는 신호였어요. 무서워하는 강아지는 억지로 인사시키지 않아요',
+      );
+      stage.call('meetSignal', ['growl']);
+      m.phase = MeetPhase.warned;
+      m.t = 0;
+    } else {
+      _note(
+        w,
+        true,
+        m.sig == DogSignal.danger
+            ? '잘 읽었어요! 위험 신호엔 조용히 거리를 벌려요'
+            : '잘 읽었어요! 불편해하면 거리를 두고 지나가요',
+      );
+      _meetPass(m);
+    }
+  }
+
+  /// 반원 그리며 옆으로(true) / 정면으로 곧장(false)
+  void meetHow(bool curve) {
+    final m = _meetAt(MeetPhase.how);
+    if (m == null) return;
+    m.phase = MeetPhase.approaching;
+    m.t = 0;
+    stage.call('meetApproach', [curve]);
+    notifyListeners();
+  }
+
+  void _meetArrived(bool curve) {
+    final w = walk, m = _meetAt(MeetPhase.approaching);
+    if (w == null || m == null) return;
+    if (curve) {
+      _note(w, true, '반원을 그리며 옆쪽으로 다가갔어요. 3초쯤 냄새 맡게 해요');
+      m.phase = MeetPhase.sniffing;
+      m.t = 0;
+      stage.call('meetSniff');
+    } else {
+      _note(w, false, '정면으로 곧장 다가가면 위협으로 느껴요. 반원을 그리며 옆으로!');
+      stage.call('meetSignal', ['growl']);
+      m.phase = MeetPhase.warned;
+      m.t = 0;
+    }
+  }
+
+  /// "가자!" 하고 불러 떨어뜨리기
+  void meetGo() {
+    final m = _meetAt(MeetPhase.sniffing);
+    if (m == null) return;
+    if (m.second) {
+      _meetLeave(m);
+      return;
+    }
+    final w = walk!;
+    if (m.t < 1.5) {
+      _note(w, true, '조금 짧았지만 괜찮아요. 3초쯤이 딱 좋아요');
+    } else {
+      _note(w, true, '3초 인사 후 "가자!" 완벽해요');
+    }
+    m.phase = MeetPhase.again;
+    m.t = 0;
+    stage
+      ..call('meetStay')
+      ..call('meetSignal', [m.again.stageId]);
+    notifyListeners();
+  }
+
+  /// 조금 더 인사(true) / 끝내기(false)
+  void meetAgain(bool more) {
+    final m = _meetAt(MeetPhase.again);
+    if (m == null) return;
+    final w = walk!;
+    final both = m.again == DogSignal.good;
+    if (more && both) {
+      _note(w, true, '둘 다 원해서 조금 더 인사해요');
+      m.second = true;
+      m.phase = MeetPhase.sniffing;
+      m.t = 0;
+      stage.call('meetSniff');
+    } else if (more) {
+      _note(w, false, '한쪽이라도 피하면 인사를 끝내요');
+      stage.call('meetSignal', ['growl']);
+      m.phase = MeetPhase.warned;
+      m.t = 0;
+    } else {
+      _note(w, true, both ? '기분 좋게 인사를 마무리했어요' : '한쪽이 피하면 끝내기, 잘했어요');
+      _meetLeave(m);
+    }
+  }
+
+  void _meetResult(String kind, {required bool ok, required bool lunge}) {
+    final w = walk;
+    if (w == null) return;
+    if (kind == 'person') {
+      _note(
+        w,
+        ok,
+        ok
+            ? '사람이 지나갈 때까지 짧게 잡아 옆에 붙였어요'
+            : lunge
+            ? '강아지가 사람에게 달려들었어요. 사람이 오면 짧게 잡아요'
+            : '사람이 다 지나갈 때까지 짧게 잡아 주세요',
+      );
+    } else {
+      _note(w, ok, ok ? '짧게 잡고 차분히 지나갔어요' : '지나갈 때도 짧게 잡아 거리를 둬요');
+    }
+  }
+
+  // ---- 3D 상황: 말썽 자국 · 아픈 모습 · 견종 습관 · 해결 소품 ----
+
+  void _syncMess() => stage.call('setMess', [
+    [
+      for (final e in s.messes.entries) [e.key, e.value],
+    ],
+  ]);
+
+  String _habitKey = '';
+
+  /// 견종 능력치를 3D 강아지의 평소 습관으로 (짖기·뛰어다니기·졸졸 따라오기·말썽 냄새·숨기)
+  void _syncHabits() {
+    final t = traits;
+    final lonelyNow = aloneHours > 2;
+    double lv(int v) => (v - 1) / 4;
+    var mischief = (lv(t.mischief) * (0.6 + s.anxiety / 100)).clamp(0.0, 1.0);
+    // 노즈워크 매트가 있으면 심심함을 풀어서 말썽 습관이 줄어요
+    if (hasDecor('nosework')) mischief *= 0.6;
+    final h = <String, Object>{
+      'bark': lv(t.barking),
+      'active': lv(t.activity),
+      'lonely': lonelyNow ? lv(t.lonely) : 0.0,
+      'mischief': mischief,
+      'sniff': s.breedId == 'beagle' || persona == 4 ? 1.0 : 0.3,
+      'hide': s.breedId == 'mix' && s.trust < 30,
+      'howl':
+          persona == 3 ||
+              (lonelyNow && const {'beagle', 'samoyed'}.contains(s.breedId))
+          ? 0.6
+          : 0.0,
+    };
+    final key = h.toString();
+    if (key == _habitKey) return;
+    _habitKey = key;
+    stage.call('setHabits', [h]);
+  }
+
+  void _applyScene(EventScene sc, SimEvent e) {
+    final m = sc.mess;
+    if (m != null && mode == SimMode.home) {
+      if (m == 'pee') {
+        s.peeOnFloor = true;
+        stage.showProp('pee', true);
+      } else {
+        s.messes[m] = m == 'fur' ? 3 : max(1, s.messes[m] ?? 0);
+        _syncMess();
+      }
+    }
+    if (sc.sick != null && e.medical) {
+      s.sickness = sc.sick;
+      stage.call('setSick', [sc.sick]);
+    }
+    if (sc.walkAct != null && walk != null) stage.call('walkAct', [sc.walkAct]);
+  }
+
+  /// 바르게 대처하면: 자국을 치우고, 병원에 가면 낫고, 해결 소품을 설치해요
+  void _resolveScene(SimEvent e, EventChoice c) {
+    final sc = sceneOf(e.id);
+    if (sc == null) return;
+    if (!c.correct) {
+      if (sc.sick != null && e.medical) {
+        _feedback.add(
+          SimFeedback(
+            '🤒 ${sickNames[sc.sick] ?? '아파요'} · 🏥 병원 버튼으로 진료받을 수 있어요',
+            color: const Color(0xFFFFB4A8),
+            y: 0.42,
+          ),
+        );
+      } else if (sc.mess != null && sc.mess != 'pee') {
+        _feedback.add(
+          SimFeedback(
+            '🧹 ${messNames[sc.mess] ?? '자국'}이 남았어요 · 눌러서 치워요',
+            color: Colors.white,
+            y: 0.42,
+          ),
+        );
+      }
+      return;
+    }
+    if (sc.mess != null && sc.mess != 'pee' && sc.mess != 'fur') {
+      s.messes.remove(sc.mess);
+      _syncMess();
+    }
+    if (sc.mess == 'pee') {
+      s.peeOnFloor = false;
+      stage.showProp('pee', false);
+    }
+    if (sc.sick != null || e.id.endsWith('_worse')) {
+      s.sickness = null;
+      stage.call('setSick', [null]);
+    }
+    if (sc.fix != null) _installFix(sc.fix!);
+  }
+
+  /// 해결 소품 설치 (없으면 사서 놓아요)
+  void _installFix(String id) {
+    final item = shopItemById(id);
+    if (item == null) return;
+    final had = owns(id), placed = hasDecor(id);
+    if (had && placed) return;
+    if (!had) {
+      s.owned.add(id);
+      _spend(ExpenseCategory.home, '해결 소품: ${item.name}', item.price);
+    }
+    if (!placed) s.placed.add(id);
+    _syncDecor();
+    _feedback.add(
+      SimFeedback(
+        '🛠️ ${item.emoji} ${item.name} 설치! ${item.effect ?? ''}',
+        color: const Color(0xFFB9F6CA),
+        big: true,
+        y: 0.36,
+      ),
+    );
+    _log(item.emoji, '해결 소품을 설치했어요: ${item.name}');
+  }
+
+  void _cleanOne(String kind) {
+    if (!s.messes.containsKey(kind)) return;
+    s.messes.remove(kind);
+    if (kind == 'fur') s.furAcc = 0;
+    _syncMess();
+    _gain({Stat.cleanliness: 4});
+    _say('🧹 ${messNames[kind] ?? '자국'} 치웠어요', color: Colors.white);
+    _log('🧹', '${messNames[kind] ?? kind} 치웠어요');
+    _after();
+  }
+
+  // ---- 소파: 산책 예절 공부 ----
+
+  void openManners() {
+    mannersOpen = true;
+    stage.call('goSofa');
+    notifyListeners();
+  }
+
+  void closeManners() {
+    mannersOpen = false;
+    notifyListeners();
+  }
+
+  /// 퀴즈를 다 풀었을 때. 처음 맞힌 만큼 산책 예절 점수가 올라요
+  void finishMannersQuiz(int correct) {
+    final before = s.mannersQuizBest;
+    if (correct > before) {
+      s.mannersQuizBest = correct;
+      final gain = (correct - before) * 2.0;
+      s.walkManners = min(100, s.walkManners + gain);
+      s.stats.add(Stat.bond, 1);
+      _feedback.add(
+        SimFeedback(
+          '🐾 산책 예절 +${gain.round()}',
+          color: const Color(0xFFB9F6CA),
+          y: 0.42,
+        ),
+      );
+    }
+    _log('📖', '소파에서 산책 예절을 공부했어요 ($correct/${mannersQuiz.length})');
+    _after();
+  }
+
+  /// 저녁에 잠들면 어두워지고, 깰 때쯤(기력 85 이상) 서서히 밝아짐. 낮잠은 그대로
+  void _syncNight({bool force = false}) {
+    var k = 0.0;
+    if (mode == SimMode.home && s.sleeping && _nightSleep) {
+      k = ((99 - s.stats[Stat.energy]) / 14).clamp(0.12, 1.0);
+    }
+    if (force || (k - _night).abs() > 0.02 || (k == 0) != (_night == 0)) {
+      _night = k;
+      stage.call('setNight', [k, force]);
+    }
   }
 
   // ------------------------------------------------------------------
@@ -1292,6 +2102,51 @@ class SimController extends ChangeNotifier {
           if (s.slipperChewed) stage.showProp('slipper', true);
         }
         _syncStage(force: true);
+        _syncMess();
+        stage.call('setSick', [s.sickness]);
+        _habitKey = '';
+        _syncHabits();
+        if (s.sleeping) _nightSleep = _evening;
+        _syncNight(force: true);
+      case 'tapMess':
+        _cleanOne(e.data['kind'] as String? ?? '');
+      case 'tapSofa':
+        if (mode == SimMode.home && pendingEvent == null && !treatAiming) {
+          openManners();
+        }
+      case 'meetNear':
+        final m = walk?.meet;
+        if (m != null && m.phase == MeetPhase.coming) {
+          m.phase = MeetPhase.spotted;
+          m.t = 0;
+          _say(
+            '앞에서 강아지가 와요! 멈춰서 물어볼까요, 그냥 지나갈까요?',
+            color: const Color(0xFFFFD36B),
+            big: true,
+          );
+          notifyListeners();
+        }
+      case 'meetRush':
+        final w = walk, m = w?.meet;
+        if (w != null && m != null) {
+          _note(w, false, '멈추지 않고 다가갔더니 강아지가 달려들었어요. 멀리서 멈추고 먼저 물어봐요');
+          m.phase = MeetPhase.rush;
+          m.t = 0;
+        }
+      case 'meetArrived':
+        _meetArrived(e.data['curve'] == true);
+      case 'meetResult':
+        _meetResult(
+          e.data['kind'] as String? ?? '',
+          ok: e.data['ok'] == true,
+          lunge: e.data['lunge'] == true,
+        );
+      case 'meetGone':
+        final w = walk;
+        if (w != null) {
+          w.meet = null;
+          notifyListeners();
+        }
       case 'tapDog':
         if (mode == SimMode.home && pendingEvent == null && !treatAiming) {
           pet(x: e.x, y: e.y);
@@ -1421,6 +2276,7 @@ class SimController extends ChangeNotifier {
   /// 상태에 맞는 기본 동작(서 있기 / 시무룩) 유지.
   void _syncStage({bool force = false}) {
     if (mode != SimMode.home) return;
+    _syncHabits();
     final st = s.stats;
     final low =
         st[Stat.energy] < 20 || st[Stat.happiness] < 30 || st[Stat.health] < 40;
@@ -1543,7 +2399,7 @@ class SimController extends ChangeNotifier {
     if (mode == SimMode.yard) return '마당 놀이';
     if (mode == SimMode.bath) return '목욕';
     if (treatAiming) return '간식 주기';
-    if (s.sleeping) return '낮잠';
+    if (s.sleeping) return _nightSleep ? '밤잠' : '낮잠';
     return '우리 집';
   }
 

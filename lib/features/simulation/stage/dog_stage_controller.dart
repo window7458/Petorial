@@ -65,7 +65,7 @@ class DogStageController {
   /// 한 번(또는 [repetitions]번) 재생 후 기본 동작으로 돌아감.
   void play(String anim, {int repetitions = 1, String? base}) => call('play', [
     anim,
-    {'repetitions': repetitions, 'base': ?base},
+    {'repetitions': repetitions, if (base != null) 'base': base},
   ]);
 
   /// 계속 반복 재생 (기본 동작으로 설정).

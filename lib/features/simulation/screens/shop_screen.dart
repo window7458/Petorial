@@ -72,10 +72,10 @@ class ShopScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              _Header('가구·소품'),
+              const _Header('가구·소품'),
               for (final item in furniture) _ItemCard(c: c, item: item),
               const SizedBox(height: 10),
-              _Header('벽지'),
+              const _Header('벽지'),
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
@@ -241,7 +241,7 @@ class _ItemCard extends StatelessWidget {
               children: [
                 Switch(
                   value: placed,
-                  activeThumbColor: PetColors.mint,
+                  activeColor: PetColors.mint,
                   onChanged: (_) => c.togglePlace(item.id),
                 ),
                 Text(

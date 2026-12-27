@@ -13,6 +13,11 @@ class EventChoice {
     this.costCategory = ExpenseCategory.etc,
     this.costTitle,
     this.anim,
+    this.trust,
+    this.scold = false,
+    this.followUp,
+    this.followUpHours = 3,
+    this.flag,
   });
 
   final String label;
@@ -27,7 +32,23 @@ class EventChoice {
   final ExpenseCategory costCategory;
   final String? costTitle;
   final String? anim;
+
+  /// 신뢰도 변화. null 이면 정답 +4, 혼내기 -6, 그 밖 0
+  final double? trust;
+
+  /// 혼내는 선택지: 신뢰도가 떨어지고 불안이 늘지만 말썽은 줄지 않음
+  final bool scold;
+
+  /// 고르면 몇 시간 뒤 이어지는 이벤트 id (응급을 미루면 악화)
+  final String? followUp;
+  final double followUpHours;
+
+  /// 고르면 남는 표시 (예: 'oily' 기름진 음식을 먹음)
+  final String? flag;
 }
+
+/// 이벤트 종류: 말썽 / 건강(확률) / 응급(바로 병원만 정답) / 일반
+enum EventKind { general, mischief, health, emergency }
 
 /// 돌발 이벤트 정의.
 class SimEvent {
@@ -45,9 +66,24 @@ class SimEvent {
     this.medical = false,
     this.anim,
     this.prop,
+    this.breeds,
+    this.tags = const {},
+    this.kind = EventKind.general,
+    this.followOnly = false,
   });
 
   final String id;
+
+  /// 이 견종들에서만 나옴 (null 이면 모두)
+  final Set<String>? breeds;
+
+  /// 발생 규칙용 표시: alone(혼자 오래), mat(빗질 거름), disc(디스크), heat(더위),
+  /// pancreas(기름진 음식), steal(음식 훔치기), swallow(물건 삼킴), shy(믹스견 첫 며칠)
+  final Set<String> tags;
+  final EventKind kind;
+
+  /// 다른 이벤트에서 이어질 때만 나옴 (무작위로 뽑지 않음)
+  final bool followOnly;
   final String emoji;
   final String title;
   final String body;
@@ -89,25 +125,25 @@ final List<SimEvent> homeEvents = [
     anim: 'Idle_2_HeadLow',
     lesson: '어린 강아지는 방광이 작아 밤에도 배변이 필요할 수 있어요. 울 때마다 안아 주거나 놀아 주면 "울면 관심을 받는다"고 배우기 쉬워요. 조용히 필요한 것만 해결해 주는 게 좋아요.',
     choices: [
-      EventChoice(
+      const EventChoice(
         label: '조용히 배변 패드로 데려간 뒤 다시 재운다',
         correct: true,
         delta: {Stat.bladder: -60, Stat.energy: -5, Stat.bond: 2},
         result: '배변을 마치고 금방 다시 잠들었어요. 피곤하지만 잘 대처했어요!',
       ),
-      EventChoice(
+      const EventChoice(
         label: '안쓰러워서 안고 놀아 준다',
         delta: {Stat.happiness: 8, Stat.energy: -10},
         result: '강아지는 좋아했지만, 밤에 울면 놀아 준다고 배웠을지도 몰라요.',
       ),
-      EventChoice(
+      const EventChoice(
         label: '시끄러우니 크게 혼낸다',
         delta: {Stat.happiness: -20, Stat.bond: -6},
         result: '강아지가 겁을 먹었어요. 혼내는 건 이유를 이해시키지 못하고 불안만 키워요.',
       ),
     ],
   ),
-  SimEvent(
+  const SimEvent(
     id: 'chocolate',
     emoji: '🍫',
     title: '초콜릿을 먹어 버렸어요!',
@@ -152,7 +188,7 @@ final List<SimEvent> homeEvents = [
     prop: 'slipper',
     lesson: '물어뜯기는 심심함·에너지 과잉·이갈이 때문인 경우가 많아요. 놀이와 산책이 부족하면 문제행동이 늘어요. 혼내기보다 씹어도 되는 물건을 주고 활동량을 채워 주세요.',
     choices: [
-      EventChoice(
+      const EventChoice(
         label: '씹는 장난감으로 바꿔 주고 같이 놀아 준다',
         correct: true,
         cost: 12000,
@@ -162,12 +198,12 @@ final List<SimEvent> homeEvents = [
         anim: 'Gallop_Jump',
         result: '장난감에 푹 빠졌어요. 슬리퍼보다 재밌는 걸 찾았네요!',
       ),
-      EventChoice(
+      const EventChoice(
         label: '슬리퍼를 보여 주며 크게 혼낸다',
         delta: {Stat.happiness: -15, Stat.bond: -5},
         result: '강아지는 왜 혼나는지 몰라요. 시간이 지난 뒤 혼내면 행동과 연결하지 못해요.',
       ),
-      EventChoice(
+      const EventChoice(
         label: '새 슬리퍼를 사고 그냥 둔다',
         cost: 15000,
         costTitle: '새 슬리퍼',
@@ -185,18 +221,18 @@ final List<SimEvent> homeEvents = [
     anim: 'Attack',
     lesson: '짖을 때 같이 소리를 지르면 함께 짖는다고 느낄 수 있어요. 조용해진 순간을 보상하고, 벨소리에 천천히 익숙해지게 연습하면 좋아요.',
     choices: [
-      EventChoice(
+      const EventChoice(
         label: '조용해지는 순간 간식으로 보상한다',
         correct: true,
         delta: {Stat.happiness: 5, Stat.bond: 3, Stat.fullness: 3},
         result: '짖음이 금방 잦아들었어요. 반복하면 벨소리에 차분해질 거예요.',
       ),
-      EventChoice(
+      const EventChoice(
         label: '"조용히 해!" 하고 크게 소리친다',
         delta: {Stat.happiness: -8},
         result: '더 흥분해서 짖었어요. 같이 짖는 걸로 받아들였을 수 있어요.',
       ),
-      EventChoice(
+      const EventChoice(
         label: '안아서 달래 준다',
         delta: {Stat.happiness: 3},
         result: '잠시 멈췄지만, 짖으면 안아 준다고 배웠을 수 있어요.',
@@ -214,18 +250,18 @@ final List<SimEvent> homeEvents = [
     cooldownHours: 48,
     lesson: '공복 시간이 길면 위액(노란 거품)을 토하기도 해요. 급여 간격을 조절해 보고, 반복되거나 기운이 없으면 병원에서 진료를 받아야 해요.',
     choices: [
-      EventChoice(
+      const EventChoice(
         label: '밥 시간을 확인하고, 반복되면 병원에 간다',
         correct: true,
         delta: {Stat.fullness: 15, Stat.health: 2},
         result: '급여 간격을 나눠 주자 괜찮아졌어요. 계속 관찰해 주세요.',
       ),
-      EventChoice(
+      const EventChoice(
         label: '배고픈가 보다, 한꺼번에 많이 준다',
         delta: {Stat.fullness: 40, Stat.health: -8},
         result: '급하게 먹다가 또 토했어요. 양을 나누어 주는 게 좋아요.',
       ),
-      EventChoice(
+      const EventChoice(
         label: '그냥 넘어간다',
         delta: {Stat.health: -5},
         result: '공복 시간이 그대로라 또 토할 수 있어요.',
@@ -242,25 +278,25 @@ final List<SimEvent> homeEvents = [
     cooldownHours: 36,
     lesson: '외출 직전 길게 인사하면 오히려 이별을 크게 느껴요. 담담하게 나가고, 혼자 있는 시간에 할 노즈워크를 주면 분리불안 예방에 도움이 돼요.',
     choices: [
-      EventChoice(
+      const EventChoice(
         label: '노즈워크 장난감을 주고 담담하게 나간다',
         correct: true,
         delta: {Stat.happiness: 4, Stat.bond: 2},
         result: '간식을 찾느라 바빠서 금방 진정했어요.',
       ),
-      EventChoice(
+      const EventChoice(
         label: '"금방 올게~" 하고 한참 달래 준다',
         delta: {Stat.happiness: -6},
         result: '긴 인사 뒤 혼자 남으니 더 불안해졌어요.',
       ),
-      EventChoice(
+      const EventChoice(
         label: '울음이 그칠 때까지 외출을 미룬다',
         delta: {Stat.happiness: 2},
         result: '오늘은 지각이에요. 울면 보호자가 남는다고 배울 수 있어요.',
       ),
     ],
   ),
-  SimEvent(
+  const SimEvent(
     id: 'limp',
     emoji: '🦵',
     title: '다리를 절뚝거려요',
@@ -296,7 +332,7 @@ final List<SimEvent> homeEvents = [
       ),
     ],
   ),
-  SimEvent(
+  const SimEvent(
     id: 'vaccine',
     emoji: '💉',
     title: '예방접종 안내 문자가 왔어요',
@@ -330,13 +366,13 @@ final List<SimEvent> homeEvents = [
     when: (s) => _hour(s, 12, 16) && s.simNow.month >= 6 && s.simNow.month <= 9,
     lesson: '여름 한낮 아스팔트는 매우 뜨거워 발바닥 화상 위험이 있어요. 손등을 바닥에 7초 대 보고 뜨거우면 이른 아침이나 저녁에 나가세요.',
     choices: [
-      EventChoice(
+      const EventChoice(
         label: '바닥 온도를 확인하고 저녁에 나가기로 한다',
         correct: true,
         delta: {Stat.happiness: -3, Stat.bond: 2},
         result: '대신 실내에서 노즈워크를 했어요. 현명한 선택이에요.',
       ),
-      EventChoice(
+      const EventChoice(
         label: '원하니까 바로 나간다',
         delta: {Stat.health: -12, Stat.energy: -20},
         result: '뜨거운 바닥에 발바닥이 빨개졌어요.',
@@ -347,7 +383,7 @@ final List<SimEvent> homeEvents = [
 
 /// 산책 중 이벤트
 final List<SimEvent> walkEvents = [
-  SimEvent(
+  const SimEvent(
     id: 'walk_dog',
     emoji: '🐕',
     title: '다른 강아지를 만났어요',
@@ -376,7 +412,7 @@ final List<SimEvent> walkEvents = [
       ),
     ],
   ),
-  SimEvent(
+  const SimEvent(
     id: 'walk_bone',
     emoji: '🍗',
     title: '길에 떨어진 닭뼈를 물었어요!',
@@ -399,7 +435,7 @@ final List<SimEvent> walkEvents = [
       ),
     ],
   ),
-  SimEvent(
+  const SimEvent(
     id: 'walk_grass',
     emoji: '🌿',
     title: '풀을 뜯어 먹어요',

@@ -212,7 +212,7 @@ class BondHearts extends StatelessWidget {
               color: v >= i + 1
                   ? PetColors.pink
                   : v >= i + 0.5
-                  ? PetColors.pink.withValues(alpha: 0.5)
+                  ? PetColors.pink.withOpacity(0.5)
                   : Colors.white38,
             ),
           ),
@@ -262,7 +262,7 @@ class StatGauge extends StatelessWidget {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          stat.color.withValues(alpha: 0.75),
+                          stat.color.withOpacity(0.75),
                           bad ? const Color(0xFFFF5A5A) : stat.color,
                         ],
                       ),

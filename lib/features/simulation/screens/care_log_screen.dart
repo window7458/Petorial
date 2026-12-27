@@ -19,7 +19,7 @@ class CareLogScreen extends StatelessWidget {
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             itemCount: log.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 6),
+            separatorBuilder: (_, __) => const SizedBox(height: 6),
             itemBuilder: (context, i) {
               final e = log[i];
               return Container(
