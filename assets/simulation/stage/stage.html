@@ -15,7 +15,10 @@
       treatThrown, treatEaten, fetchThrown, fetchReturned{count},
       pull, pullResult{ok}, bathStep{step,progress}, bathDone,
       groomStep{step,progress}, groomWiggle{on}, groomNick, groomDone{nicks},
-      pottyPicked, pottyRinsed, cleanMiss, binsNear, binTap{kind}, binMissed
+      pottyPicked, pottyRinsed, cleanMiss, binsNear, binTap{kind}, binMissed,
+      need{need,level}, needMet{need}, life{act}
+  - 스스로 지내기(petory.setAuto): 집에서 가만히 두면 돌아다니고 킁킁·앉기·눕기·긁기·기지개·몸 털기를 하고,
+      배고픔·산책·놀이·잠·배변 욕구가 차면 밥그릇·보호자 앞·장난감·방석으로 가서 조름 (need 이벤트)
 -->
 <script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
 <style>
@@ -63,6 +66,8 @@ const CUTE = {
 const BATH_MAT_Z = 0.62;
 const HOME_BOUNDS = { x0: -0.75, x1: 0.75, z0: -0.75, z1: 0.55 };
 const BED_POS = new THREE.Vector3(-0.62, 0, -0.62);
+const BOWL_POS = new THREE.Vector3(0.5, 0, 0.2);      // 집: 늘 놓여 있는 밥그릇 자리
+const TOY_POS = new THREE.Vector3(0.86, 0, -0.08);    // 장난감 바구니 앞
 
 function send(type, data = {}) {
   const msg = JSON.stringify({ type, ...data });
@@ -487,6 +492,7 @@ function buildFurniture() {
 function setDecor(ids) {
   const on = new Set(ids || []);
   for (const k in furniture) furniture[k].visible = on.has(k);
+  if (typeof emptyBowl !== 'undefined') emptyBowl.position.y = rugTop(BOWL_POS.x, BOWL_POS.z);
 }
 const hasHouse = () => !!(furniture.house && furniture.house.visible);
 
@@ -693,6 +699,19 @@ const bowl = new THREE.Group();
   const food = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.05, 0.02, 32), mat(0x9a5b2e, 0.9)); food.position.y = 0.03; bowl.add(food);
 }
 shadowed(bowl); bowl.visible = false; scene.add(bowl); useProp(bowl, 'food_bowl', { w: 0.19 });
+// 집 바닥에 늘 놓인 빈 스테인리스 그릇 (배고프면 여기로 와서 조름). 밥을 주면 밥 그릇으로 바뀜
+const emptyBowl = new THREE.Group();
+{
+  const pts = [];
+  for (let i = 0; i <= 14; i++) { const t = i / 14; pts.push(new THREE.Vector2(0.05 + 0.032 * Math.sin(t * Math.PI / 2), t * 0.036)); }
+  pts.push(new THREE.Vector2(0.086, 0.037), new THREE.Vector2(0.088, 0.034));
+  const steel = new THREE.MeshStandardMaterial({ color: 0xc3c8cc, roughness: 0.28, metalness: 0.55, side: THREE.DoubleSide });
+  emptyBowl.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 48), steel));
+  const floorIn = new THREE.Mesh(new THREE.CircleGeometry(0.05, 40), steel); floorIn.rotation.x = -Math.PI / 2; floorIn.position.y = 0.003; emptyBowl.add(floorIn);
+  const crumbs = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.9 });
+  for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 8, 6), crumbs); c.position.set(rand(-0.03, 0.03), 0.006, rand(-0.03, 0.03)); c.scale.y = 0.6; emptyBowl.add(c); }
+  emptyBowl.position.copy(BOWL_POS); shadowed(emptyBowl); scenes.home.group.add(emptyBowl);
+}
 const ball = new THREE.Group();
 ball.add(new THREE.Mesh(new THREE.SphereGeometry(0.038, 32, 24), mat(0xc9e548, 0.7)));
 shadowed(ball); ball.visible = false; scene.add(ball); useProp(ball, 'tennis_ball', { h: 0.076, y: -0.038 });
@@ -881,7 +900,8 @@ const SPH = (r) => new THREE.SphereGeometry(r, 40, 28);
 const SHELLS = 16;
 function furMaterial(layer, len, cell, curl, map = null, face = null) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: !map, map, roughness: 0.95, metalness: 0 });
-  m.userData.layer = layer;
+  m.userData.layer = layer; m.alphaToCoverage = true;
+  Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });      // 화면 투명도는 건드리지 않음
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uLayer: { value: layer }, uLen: { value: len }, uDensity: { value: 1 / cell }, uCurl: { value: curl } }, face || {});
     sh.vertexShader = sh.vertexShader
@@ -895,8 +915,14 @@ function furMaterial(layer, len, cell, curl, map = null, face = null) {
         vec3 f = fract(fp) - 0.5;
         float h = fh(floor(fp));
         float radius = mix(0.62, 0.2, uLayer);
-        if (vMask < 0.05 || h < uLayer * 0.8 || length(f) > radius) discard;
-        diffuseColor.rgb *= mix(0.72, 1.07, uLayer) * mix(0.94, 1.04, h);`);
+        float fl = length(f), fw = fwidth(fl) + 0.02, cover = 1.0 - smoothstep(radius - fw, radius + fw, fl);
+        if (vMask < 0.03 || h < uLayer * 0.8 || cover < 0.08) discard;
+        diffuseColor.a = cover;
+        diffuseColor.rgb *= mix(1.0, mix(0.8, 1.08, uLayer) * mix(0.93, 1.05, h), smoothstep(0.03, 0.4, vMask));`);
+    if (face) sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uDark;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.6, uDark);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + DARK_RIM);
   };
   m.customProgramCacheKey = () => face ? 'real-fur' : 'chibi-fur';
   return m;
@@ -1058,15 +1084,17 @@ function buildDog() {
 // ---------------- 실사 강아지 (GLB + 뼈대) ----------------
 // 표정: 턱·입꼬리·윗입술·눈썹·귀는 정점을 실제로 움직이고, 눈알·눈꺼풀·입안·이빨은 셰이더로 칠함. 혀는 따로 만든 메시.
 const FACE_DECL = `
-uniform float uEar; uniform float uEarY; uniform float uFlop; uniform float uJaw; uniform float uJL; uniform float uJW; uniform float uSmile; uniform float uSnarl; uniform float uBrow; uniform float uER;
+uniform float uEar; uniform float uEarY; uniform float uEarZ; uniform float uFlop; uniform float uJaw; uniform float uJL; uniform float uJW; uniform float uSmile; uniform float uSnarl; uniform float uBrow; uniform float uER;
 uniform vec3 uMC; uniform vec3 uEC[2]; uniform vec3 uEV[2]; uniform vec3 uEU[2];
 #define LIP 0.0018
 float lipW(float x) { return smoothstep(uJW, uJW * 0.5, abs(x)); }
 float lipLine(vec3 p) { float d = clamp(uMC.z - p.z, 0.0, uJL); return uMC.y + 0.1 * d; }`;
 const FACE_GLSL = `
         { vec3 r0 = position, mv = vec3(0.0);
-          float w = smoothstep(uEarY, uEarY + 0.03, r0.y) * smoothstep(0.022, 0.045, abs(r0.x)) * step(0.0, r0.z) * uEar;
-          mv += vec3(sign(r0.x) * 0.024, -0.024, -0.05) * w * smoothstep(uEarY - 0.01, 0.47, r0.y);
+          // 선 귀: 뿌리를 축으로 뒤로·바깥으로 접힘 (길이가 변하지 않아 끝이 늘어나지 않음)
+          float w = smoothstep(uEarY - 0.006, uEarY + 0.022, r0.y) * smoothstep(0.02, 0.036, abs(r0.x)) * smoothstep(-0.08, -0.05, r0.z) * uEar;
+          { float ab = -0.62 * w, ao = 0.3 * w * sign(r0.x); vec3 e = vec3(r0.x - sign(r0.x) * 0.045, r0.y - uEarY, r0.z - uEarZ);
+            vec3 k = vec3(e.x, e.y * cos(ab) - e.z * sin(ab), e.y * sin(ab) + e.z * cos(ab)); k.xy = vec2(k.x * cos(ao) + k.y * sin(ao), k.y * cos(ao) - k.x * sin(ao)); mv += k - e; }
           mv += vec3(0.0, -0.004, -0.022) * uEar * uFlop * smoothstep(0.045, 0.075, abs(r0.x - uMC.x)) * smoothstep(uMC.y - 0.05, uMC.y + 0.02, r0.y) * smoothstep(uMC.z - 0.16, uMC.z - 0.09, r0.z);
           float yl = lipLine(r0), d = r0.z - (uMC.z - uJL), sx = r0.x - uMC.x, fr = smoothstep(0.0, 0.012, d);
           // 아래턱: 입꼬리(경첩)를 축으로 돌아 내려감
@@ -1075,7 +1103,7 @@ const FACE_GLSL = `
           mv.yz += (vec2(q.x * c - q.y * n, q.x * n + q.y * c) - q) * below;
           // 입꼬리: + 뒤로·위로 당김 / - 아래로
           float side = smoothstep(0.006, 0.02, abs(sx)), cx = (d - uJL * 0.3) / 0.017, cy = (r0.y - yl) / 0.016;
-          mv += vec3(sign(sx) * 0.0035 * max(uSmile, 0.0), 0.0085 * uSmile, -0.004 * uSmile) * side * exp(-cx * cx - cy * cy);
+          mv += vec3(sign(sx) * 0.0035 * max(uSmile, 0.0), 0.0055 * uSmile, -0.004 * uSmile) * side * exp(-cx * cx - cy * cy);
           // 으르렁: 윗입술이 들리고 콧등이 뭉침
           float up = smoothstep(-LIP, LIP, r0.y - yl);
           mv += vec3(0.0, 0.0075, -0.001) * uSnarl * up * fr * exp(-pow((r0.y - yl) / 0.013, 2.0)) * lipW(sx);
@@ -1128,6 +1156,11 @@ function refineFace(geo, f) {
   names.forEach((k, i) => geo.setAttribute(k, new THREE.BufferAttribute(k === 'skinIndex' ? new Uint16Array(data[i]) : new Float32Array(data[i]), src[i].itemSize)));
   geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
 }
+function earBase(pos, y0) {      // 선 귀 뿌리의 앞뒤 자리
+  let t = 0, n = 0;
+  for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getY(i) - y0) < 0.012 && Math.abs(pos.getX(i)) > 0.04 && pos.getZ(i) > -0.03) { t += pos.getZ(i); n++; }
+  return n ? t / n : 0.1;
+}
 function faceUniforms(geo, map, f) {
   const v3 = () => new THREE.Vector3(), pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
   const probe = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()), rc = new THREE.Raycaster();
@@ -1158,12 +1191,15 @@ function faceUniforms(geo, map, f) {
     const med = l => { l.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]); return l[l.length * 0.6 | 0]; }, base = all.length ? med(all) : [200, 170, 140];
     for (const l of cols) { const c = l.length > 2 ? med(l) : base; ring.push(new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace)); }
   }
+  // 털이 까만 정도 (0~1): 까만 개는 얼굴이 묻혀 보여서 털 윤기·얼굴 둘레 빛·눈 물기를 조금 더함
+  const lum = ring.reduce((t, c) => t + 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, 0) / ring.length, dark = 1 - ss(0.035, 0.16, lum);
   return {
     eyes, mouth,
     u: {
       uEC: { value: eyes.map(e => e.C) }, uEU: { value: eyes.map(e => e.U) }, uEV: { value: eyes.map(e => e.V) }, uER: { value: f.r }, uRing: { value: ring }, uMC: { value: mouth.C },
       uUp: { value: 0 }, uLow: { value: 0 }, uSad: { value: 0 }, uPupil: { value: 1 }, uWide: { value: 1 }, uWhite: { value: 0 }, uLook: { value: new THREE.Vector2() },
-      uJaw: { value: 0 }, uJL: { value: f.jl || 0.05 }, uJW: { value: f.jw || 0.042 }, uSmile: { value: 0 }, uSnarl: { value: 0 }, uBrow: { value: 0 }, uEar: { value: 0 }, uEarY: { value: f.ear || 9 }, uFlop: { value: f.ear ? 0 : 1 },
+      uJaw: { value: 0 }, uJL: { value: f.jl || 0.05 }, uJW: { value: f.jw || 0.042 }, uSmile: { value: 0 }, uSnarl: { value: 0 }, uBrow: { value: 0 }, uEar: { value: 0 }, uEarY: { value: f.ear || 9 }, uEarZ: { value: earBase(pos, f.ear || 9) }, uFlop: { value: f.ear ? 0 : 1 },
+      uDark: { value: dark },
     },
   };
 }
@@ -1176,6 +1212,7 @@ function faceMaterial(m, u) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vRest;${FACE_DECL}
+        uniform float uDark;
         uniform vec3 uRing[16]; uniform float uUp; uniform float uLow; uniform float uSad; uniform float uWide; uniform vec2 uLook; uniform float uPupil; uniform float uWhite;
         float gEye = 0.0;
         float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -1193,27 +1230,17 @@ function faceMaterial(m, u) {
           float r = length(p * vec2(0.94, 1.04)), aa = fwidth(r) * 1.2 + 0.02;
           // 눈꺼풀 바탕 (원래 사진 눈을 덮음)
           vec3 lid = diffuse * lidAt(e, p) * (1.0 - 0.16 * exp(-pow((p.y - 0.15) * 2.0, 2.0)));
-          // 눈알: 검은 테 → 갈색 홍채 → 눈동자 → 반짝임
-          vec2 g = p - uLook;
-          float gr = length(g);
-          vec3 eye = mix(vec3(0.03, 0.013, 0.007), vec3(0.085, 0.036, 0.016), smoothstep(0.25, -0.9, p.y));
-          eye = mix(eye, vec3(0.006), 1.0 - smoothstep(0.42 * uPupil, 0.42 * uPupil + 0.26, gr));
-          eye = mix(eye, vec3(0.62, 0.56, 0.5), smoothstep(0.72, 0.8, gr) * uWhite);      // 흰자
-          eye = mix(eye, vec3(0.008, 0.005, 0.004), smoothstep(0.8, 0.93, r));
-          eye += vec3(1.1) * (1.0 - smoothstep(0.2, 0.29, length((p - vec2(0.25, 0.34)) * vec2(1.0, 1.12))));
-          eye += vec3(0.32) * (1.0 - smoothstep(0.08, 0.17, length(p - vec2(-0.28, -0.36))))
-               + vec3(0.075, 0.05, 0.035) * smoothstep(-0.25, -0.75, p.y) * (1.0 - smoothstep(0.55, 0.85, r));
-          float yu = mix(1.25, -0.3, uUp) + mix(-0.42, 0.34, uUp) * p.x * p.x - abs(uSad) * 0.5 - uSad * 0.62 * p.x * outer;
+          float yu = mix(1.25, -0.3, uUp) + mix(-0.42, 0.34, uUp) * p.x * p.x - abs(uSad) * 0.22 - uSad * 0.34 * p.x * outer;
           float yl = mix(-1.25, 0.42, uLow) - 0.85 * p.x * p.x * uLow;
           float open = smoothstep(-aa, aa, yu - p.y) * smoothstep(-aa, aa, p.y - yl);
           float inside = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
-          float shutAny = clamp(uUp + uLow + abs(uSad), 0.0, 1.0);
-          col = mix(col, lid, (1.0 - smoothstep(1.0, 1.6, r)) * smoothstep(0.0, 0.3, shutAny));
-          float line = max((1.0 - smoothstep(0.05, 0.13 + aa * 2.0, abs(p.y - yu))) * step(yl, yu + 0.02) * step(0.02, uUp + abs(uSad)),
-                           (1.0 - smoothstep(0.04, 0.1 + aa * 2.0, abs(p.y - yl))) * step(0.02, uLow));
-          col = mix(col, diffuse * eye, open * inside);
-          col = mix(col, diffuse * vec3(0.012, 0.007, 0.005), line * (1.0 - smoothstep(0.95, 1.08, r)));
-          gEye = max(gEye, open * inside);
+          float shut = (1.0 - open) * (1.0 - smoothstep(0.98, 1.16, r));
+          float line = max((1.0 - smoothstep(0.03, 0.09 + aa * 1.5, abs(p.y - yu))) * step(yl, yu + 0.02) * step(yu, 1.0),
+                           (1.0 - smoothstep(0.03, 0.08 + aa * 1.5, abs(p.y - yl))) * step(0.05, uLow));
+          vec3 ball = col;
+          col = mix(col, lid, shut);
+          col = mix(col, diffuse * vec3(0.012, 0.007, 0.005), 0.85 * line * (1.0 - smoothstep(0.88, 1.0, r)));
+          gEye = max(gEye, open * inside * (1.0 - smoothstep(0.03, 0.12, dot(ball, vec3(0.333)))));
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         paintEye(diffuseColor.rgb, 0, uEC[0], uEU[0], uEV[0], -1.0);
@@ -1224,14 +1251,9 @@ function faceMaterial(m, u) {
           if (gap > 0.0008 && d > 0.0 && abs(sx) < 0.05 && abs(v) < 3.5) {
             float av = fwidth(v) + 0.02, in_ = smoothstep(1.0 + av, 1.0 - av, abs(v));
             float along = abs(sx) + (uMC.z - vRest.z) * 0.9, top = (1.0 - v) * 0.5 * gap, bot = (1.0 + v) * 0.5 * gap;
-            vec3 cave = mix(vec3(0.085, 0.017, 0.019), vec3(0.012, 0.003, 0.004), smoothstep(0.0, 0.009, top) * smoothstep(0.0, 0.007, bot));
-            float k = along / 0.0036, tooth = 1.0 - pow(abs(fract(k) * 2.0 - 1.0), 2.5), fang = 1.0 - smoothstep(0.0, 0.0026, abs(along - 0.0125));
-            float len = mix(0.0022 * tooth, 0.0072 * fang, step(0.02, fang)) * smoothstep(0.034, 0.026, along), low = 0.0015 * tooth * smoothstep(0.03, 0.022, along);
-            float show = clamp(uSnarl, 0.0, 1.0);      // 이빨은 으르렁거릴 때만
-            cave = mix(cave, vec3(0.27, 0.075, 0.085), smoothstep(0.004, 0.011, gap) * (1.0 - show) * smoothstep(0.62, 0.42, (1.0 + v) * 0.5) * smoothstep(0.024, 0.014, along) * 0.9);      // 입안의 혀
-            vec3 ivory = vec3(0.78, 0.72, 0.6) * (0.75 + 0.25 * tooth);
-            cave = mix(cave, ivory, smoothstep(0.0004, -0.0002, top - len) * show); cave = mix(cave, ivory * 0.85, smoothstep(0.0004, -0.0002, bot - low) * show);
-            cave *= mix(0.3, 1.0, max(show, smoothstep(0.03, 0.2, dot(uRing[2] + uRing[10], vec3(0.1667)))));      // 까만 개는 입안도 어둡게
+            vec3 cave = mix(vec3(0.03, 0.009, 0.010), vec3(0.006, 0.002, 0.002), smoothstep(0.0, 0.009, top) * smoothstep(0.0, 0.007, bot));
+            cave = mix(cave, vec3(0.27, 0.075, 0.085), smoothstep(0.004, 0.011, gap) * smoothstep(0.62, 0.42, (1.0 + v) * 0.5) * smoothstep(0.024, 0.014, along) * 0.9);      // 입안의 혀
+            cave *= mix(0.3, 1.0, smoothstep(0.03, 0.2, dot(uRing[2] + uRing[10], vec3(0.1667))));      // 까만 개는 입안도 어둡게
             float lip = smoothstep(3.2, 1.0, abs(v)) * smoothstep(0.001, 0.004, gap);
             diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.02, 0.013, 0.012), lip * 0.85);
             diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * cave, in_);
@@ -1239,13 +1261,18 @@ function faceMaterial(m, u) {
         }
         { // 콧등 주름 (으르렁)
           vec3 w = vRest - uMC; float z = w.z + uJL * 0.75;
-          float m = uSnarl * smoothstep(0.02, 0.03, w.y) * smoothstep(0.062, 0.045, w.y) * smoothstep(0.024, 0.008, abs(w.x)) * smoothstep(-0.02, 0.0, z);
+          float m = min(1.0, uSnarl * 5.0) * smoothstep(0.02, 0.03, w.y) * smoothstep(0.062, 0.045, w.y) * smoothstep(0.024, 0.008, abs(w.x)) * smoothstep(-0.02, 0.0, z);
           diffuseColor.rgb *= 1.0 - 0.4 * m * smoothstep(0.35, 1.0, sin((w.y + abs(w.x) * 0.55) * 900.0));
         }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.1, gEye);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.7, uDark), 0.6, gEye);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - gEye; material.specularF90 *= 1.0 - gEye;')      // 사진 눈에 반짝임이 이미 있음: 햇빛 반사로 하얗게 뜨지 않게
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + DARK_RIM);
   };
   m.customProgramCacheKey = () => 'real-face';
 }
+// 까만 털의 윤곽: 비스듬히 보이는 면이 살짝 밝게 (역광에 털끝이 빛나는 것처럼)
+const DARK_RIM = `
+        { float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.6); totalEmissiveRadiance += uDark * fr * vec3(0.045, 0.042, 0.04); }`;
 // 혀: 입안에서 나와 아랫입술을 넘어 휘는 납작한 띠. bendTongue 로 매 프레임 모양을 바꿈 (늘어뜨림 ↔ 코 핥기)
 const TW = 10, TL = 18;
 function tongueGeo() {
@@ -1256,12 +1283,12 @@ function tongueGeo() {
 }
 function bendTongue(mesh, out, lick) {
   const p = mesh.geometry.attributes.position, N = TW * 2; let y = 0.001, z = -0.02, a = 0;
-  const len = 0.02 + 0.026 * out, st = len / TL;
+  const len = 0.02 + 0.03 * out, st = len / TL;
   for (let i = 0; i <= TL; i++) {
     const t = i / TL, edge = clamp((z + 0.004) / 0.01, 0, 1);
     a = THREE.MathUtils.lerp(-1.45, 1.75, lick) * edge * edge;                      // 입술을 지나면 아래로(헐떡임) 또는 위로(핥기) 휨
     if (i) { y += Math.sin(a) * st; z += Math.cos(a) * st; }
-    const w = 0.0078 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, t - 0.55) / 0.45, 2.4))) * (0.85 + 0.2 * t), h = 0.0017 * (1 - 0.35 * t);
+    const w = 0.0112 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, t - 0.55) / 0.45, 2.4))) * (0.85 + 0.2 * t), h = 0.0017 * (1 - 0.35 * t);
     for (let k = 0; k < N; k++) {
       const q = k / N * Math.PI * 2, x = Math.cos(q) * w, e = Math.sin(q) * h - 0.0011 * Math.exp(-Math.pow(x / 0.0016, 2)) * (Math.sin(q) > 0 ? 1 : 0) + Math.abs(x) * 0.12;
       p.setXYZ(i * N + k, x, y + Math.cos(a) * e, z - Math.sin(a) * e);
@@ -1270,6 +1297,18 @@ function bendTongue(mesh, out, lick) {
   p.needsUpdate = true; mesh.geometry.computeVertexNormals();
 }
 const partOfBone = n => n === 'head' ? 'head' : n.startsWith('leg') ? 'leg' : n.startsWith('tail') ? 'tail' : 'torso';
+// 처진 꼬리가 뒷다리 뼈에 묶여 있던 견종: 꼬리 뼈를 따르게 바꿈 [꼬리가 시작되는 z, 반폭 x, 아래 끝 y]
+const HANG_TAIL = { golden: [-0.222, 0.036, 0.03], poodle: [-0.172, 0.036, 0.09], chihuahua: [-0.162, 0.075, 0.02] };
+function freeTail(geo, names, [z0, hx, y0]) {
+  const { position: p, skinIndex: J, skinWeight: W } = geo.attributes, t1 = names.indexOf('tail1'), t2 = names.indexOf('tail2');
+  for (let i = 0; i < p.count; i++) {
+    const w = ss(z0, z0 - 0.022, p.getZ(i)) * ss(hx + 0.014, hx, Math.abs(p.getX(i))) * ss(y0, y0 + 0.02, p.getY(i)); if (w < 0.01) continue;
+    const m = new Map([[t1, w * 0.4], [t2, w * 0.6]]);
+    for (let c = 0; c < 4; c++) { const j = J.getComponent(i, c); m.set(j, (m.get(j) || 0) + W.getComponent(i, c) * (1 - w)); }
+    const top = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((t, x) => t + x[1], 0);
+    for (let c = 0; c < 4; c++) { J.setComponent(i, c, top[c] ? top[c][0] : 0); W.setComponent(i, c, top[c] ? top[c][1] / sum : 0); }
+  }
+}
 function buildRealDog({ scene: model, clips, meshes }, real) {
   dog.clear();
   pickables.length = 0; eyelids.length = 0; furShells.length = 0; dogMats.length = 0;
@@ -1277,6 +1316,7 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
   dog.add(model);
   const mesh = meshes[0], geo = mesh.geometry;
   if (FACE[breedId]) refineFace(geo, FACE[breedId]);
+  if (HANG_TAIL[breedId]) freeTail(geo, mesh.skeleton.bones.map(b => b.name), HANG_TAIL[breedId]);
   const pos = geo.attributes.position, n = pos.count;
   const bones = Object.fromEntries(mesh.skeleton.bones.map(b => [b.name, b]));
   // 정점마다 어느 부위인지 (가장 많이 따라가는 뼈)
@@ -1294,7 +1334,7 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
   const mask = new Float32Array(n), depth = box.max.z - box.min.z;
   for (let i = 0; i < n; i++) {
     v.fromBufferAttribute(pos, i);
-    mask[i] = parts[i] === 'head' ? 1 - ss(0.3, 0.55, (v.z - box.min.z) / depth) : parts[i] === 'leg' ? 0.3 + 0.7 * ss(0.03, 0.12, v.y) : 1;
+    mask[i] = parts[i] === 'head' ? 0.16 + 0.84 * (1 - ss(0.25, 0.6, (v.z - box.min.z) / depth)) : parts[i] === 'leg' ? 0.3 + 0.7 * ss(0.03, 0.12, v.y) : 1;
   }
   const face = FACE[breedId] ? faceUniforms(geo, mesh.material.map, FACE[breedId]) : null;
   if (face) {
@@ -1302,6 +1342,8 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
     for (let i = 0; i < n; i++) {      // 눈·입 둘레는 털을 짧게
       v.fromBufferAttribute(pos, i);
       for (const [c, r] of [[face.eyes[0].C, FACE[breedId].r * 1.7], [face.eyes[1].C, FACE[breedId].r * 1.7], [face.mouth.C, 0.026]]) mask[i] *= ss(r, r * 1.6, v.distanceTo(c));
+      const d = face.mouth.C.z - v.z, jl = FACE[breedId].jl || 0.05;      // 입술선을 따라서도 (벌어진 입 위로 털이 덮이지 않게)
+      if (d > -0.02 && d < jl + 0.02 && Math.abs(v.x - face.mouth.C.x) < 0.06) mask[i] *= ss(0.009, 0.02, Math.abs(v.y - face.mouth.C.y - 0.1 * clamp(d, 0, jl)));
     }
   }
   geo.setAttribute('aFurMask', new THREE.BufferAttribute(mask, 1));
@@ -1312,7 +1354,7 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
   dogMats.push(mesh.material); pickables.push(mesh);
   const shells = real.fur <= 0.004 ? 5 : 10;
   for (let i = 1; i <= shells; i++) {
-    const m = furMaterial(i / shells, real.fur, breed.curl > 0.5 ? 0.005 : 0.0026, breed.curl, mesh.material.map, face && face.u);
+    const m = furMaterial(i / shells, real.fur, breed.curl > 0.5 ? 0.0042 : 0.0021, breed.curl, mesh.material.map, face && face.u);
     dogMats.push(m);
     const s = new THREE.SkinnedMesh(geo, m);
     s.bind(mesh.skeleton, mesh.bindMatrix); s.frustumCulled = false; s.receiveShadow = true;
@@ -1328,11 +1370,15 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
   // 배 높이: 앞뒤 다리 사이 몸통의 가장 낮은 곳
   let belly = 9; const hipZ = dog.worldToLocal(new THREE.Vector3().setFromMatrixPosition(bones.hips.matrixWorld)).z, chestZ = dog.worldToLocal(new THREE.Vector3().setFromMatrixPosition(bones.neck.matrixWorld)).z;
   for (let i = 0; i < n; i++) if (parts[i] === 'torso' && Math.abs(pos.getZ(i) - (hipZ + chestZ) / 2) < 0.04) belly = Math.min(belly, pos.getY(i));
+  let backZ = 9; for (let i = 0; i < n; i++) if (parts[i] === 'leg' && pos.getY(i) < 0.03) backZ = Math.min(backZ, pos.getZ(i));      // 뒷발 뒤쪽 끝: 이보다 뒤에 처진 것은 꼬리
+  const gait = measureGait(model, clips, mesh, names, parts);
   const mixer = new THREE.AnimationMixer(model);
   const actions = Object.fromEntries(clips.map(c => [c.name, mixer.clipAction(c)]));
-  rig = { real: true, model, head: headBone, nose: marker(headBone, nose), crown: marker(headBone, crown), bow: real.bow, mixer, actions, playing: null, bones: mesh.skeleton.bones, bone: bones, curl: 0, belly, tilt: new THREE.Vector3() };
+  const sideOf = b => Math.sign(dog.worldToLocal(new THREE.Vector3().setFromMatrixPosition(b.matrixWorld)).x) || 1;
+  rig = { real: true, model, mesh, ground: groundPts(mesh, parts, backZ - 0.012), lean: 0, tailUp: 0, fold: 0, sit: 0, lie: 0, low: 0, head: headBone, nose: marker(headBone, nose), crown: marker(headBone, crown), bow: real.bow, mixer, actions, playing: null, bones: mesh.skeleton.bones, bone: bones, curl: 0, belly, tilt: new THREE.Vector3(),
+    gait, look: new THREE.Vector2(), wag: { a: 0.15, f: 4, lift: 0, ph: 0 }, fx: {}, sideBL: bones.leg_BL_up ? sideOf(bones.leg_BL_up) : 1 };
   if (face) {
-    const o = marker(headBone, face.mouth.C), pink = new THREE.MeshStandardMaterial({ color: 0xd9707c, roughness: 0.38, side: THREE.DoubleSide });
+    const o = marker(headBone, face.mouth.C), pink = new THREE.MeshStandardMaterial({ color: 0xc9727a, roughness: 0.42, side: THREE.DoubleSide });
     o.quaternion.copy(headBone.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(dog.getWorldQuaternion(new THREE.Quaternion())));
     const tip = new THREE.Mesh(tongueGeo(), pink); tip.castShadow = true; tip.frustumCulled = false; o.add(tip); o.visible = false;
     const drool = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 12, 10), new THREE.MeshStandardMaterial({ color: 0xd8f0ff, roughness: 0.05, transparent: true, opacity: 0.8 }));
@@ -1346,29 +1392,70 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
   dogReach = nose.z * real.size;
 }
 let dogReach = 0;      // 몸 가운데에서 코끝까지 (m). 0 이면 도형 강아지
+// 걸음·달리기 클립의 제 속도 (강아지 키 기준 m/s): 땅을 딛고 있는 발이 몸에 대해 뒤로 가는 빠르기.
+// 실제 이동 속도를 이 값으로 나눠 클립을 빠르게·느리게 틀면 발이 미끄러지지 않음
+function measureGait(model, clips, mesh, names, parts) {
+  const out = { Walk: 0.3, Gallop: 1.0 }, si = mesh.geometry.attributes.skinIndex, pos = mesh.geometry.attributes.position, bones = mesh.skeleton.bones;
+  const saved = bones.map(b => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]);
+  // 다리마다 가장 낮은 정점 = 발바닥 (아래다리 뼈 기준 자리로 바꿔 둠)
+  const feet = [];
+  for (const leg of ['FL', 'FR', 'BL', 'BR']) {
+    const j = names.indexOf('leg_' + leg + '_low'); if (j < 0) continue;
+    let low = null, y = 9; const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) if (si.getComponent(i, 0) === j && pos.getY(i) < y) { y = pos.getY(i); low = v.fromBufferAttribute(pos, i).clone(); }
+    if (low) feet.push({ b: bones[j], p: low.applyMatrix4(mesh.skeleton.boneInverses[j].clone().multiply(mesh.bindMatrix)) });
+  }
+  if (feet.length < 4) return out;
+  const tmp = new THREE.AnimationMixer(model), w = new THREE.Vector3();
+  for (const name of ['Walk', 'Gallop']) {
+    const clip = clips.find(c => c.name === name); if (!clip) continue;
+    const act = tmp.clipAction(clip); act.reset().play();
+    const N = 48, dt = clip.duration / N; let prev = null, sum = 0, cnt = 0;
+    for (let s = 0; s <= N; s++) {
+      tmp.setTime(s * dt); dog.updateMatrixWorld(true);
+      const now = feet.map(f => dog.worldToLocal(w.copy(f.p).applyMatrix4(f.b.matrixWorld)).clone());
+      if (prev) { let k = 0; for (let i = 1; i < 4; i++) if (now[i].y < now[k].y) k = i; const v = -(now[k].z - prev[k].z) / dt; if (v > 0) { sum += v; cnt++; } }
+      prev = now;
+    }
+    act.stop();
+    if (cnt > 4) out[name] = clamp(sum / cnt, 0.08, 3);
+  }
+  tmp.uncacheRoot(model);
+  bones.forEach((b, i) => { b.position.copy(saved[i][0]); b.quaternion.copy(saved[i][1]); b.scale.copy(saved[i][2]); });
+  dog.updateMatrixWorld(true);
+  return out;
+}
 // 동작 이름 → GLB 클립 (없는 것은 비슷한 클립 + 고개 움직임)
-const CLIP = { Idle_2: 'Idle', Idle_2_HeadLow: 'Idle', Sleep: 'Idle' };
-const TILT = new Set(['Idle', 'Idle_2', 'Idle_2_HeadLow', 'Walk', 'Idle_HitReact_Left', 'Idle_HitReact_Right']);
+const CLIP = { Idle_2: 'Idle', Idle_2_HeadLow: 'Idle', Sleep: 'Idle', Scratch: 'Sit', Beg: 'Sit', Stretch: 'Idle', Shake: 'Idle' };
+const TILT = new Set(['Idle', 'Idle_2', 'Idle_2_HeadLow', 'Walk', 'Idle_HitReact_Left', 'Idle_HitReact_Right', 'Sit', 'Lie', 'Beg']);
+// 가만히 쉬는 동작 (이때만 약한 표정 고정이 보임)
+const RESTFUL = n => (n.startsWith('Idle') && !n.startsWith('Idle_Hit')) || n === 'Sit' || n === 'Lie' || n === 'Beg';
 const qTilt = new THREE.Quaternion(), qDog = new THREE.Quaternion(), qPar = new THREE.Quaternion(), eTilt = new THREE.Euler();
 // 상황에 맞는 표정. mood 를 정해 두면 그 표정으로 고정 (petory.setMood)
 let mood = null, moodSoft = false;
 const MOODS = {
-  calm:      { up: 0.03, sad: 0.2, brow: 0.45, smile: 0.35 },                                         // 평소: 순한 강아지 눈
-  smile:     { up: 0.2, low: 0.45, sad: 0.16, brow: 0.35, jaw: 0.17, smile: 1, ear: 0.25 },                                   // 웃음: 눈을 가늘게, 입꼬리를 당겨 살짝 벌림
-  happy:     { up: 0.12, low: 0.45, sad: 0.16, brow: 0.45, jaw: 0.44, smile: 1, tongue: 1, ear: 0.35, hop: 1, hp: -0.06 },       // 행복: 활짝 벌리고 헥헥
-  sad:       { up: 0.16, sad: 0.75, brow: 1, smile: -0.8, ear: 1, hp: 0.26, look: [0, 0.24], white: 0.7 }, // 슬픔: 고개 숙이고 올려다봄
-  angry:     { up: 0.2, sad: -1, brow: -1, snarl: 1, jaw: 0.1, ear: 1, pupil: 0.85, look: [0, 0.04], hp: 0.14, tremble: 0.45 },   // 화남: 이빨을 드러내고 으르렁
-  sulky:     { up: 0.42, sad: -0.3, brow: -0.4, smile: -0.6, ear: 0.8, look: [-0.42, 0.04], white: 1, hy: 0.62, hp: 0.12, hr: 0.05 }, // 삐짐: 고개를 돌리고 곁눈질
-  flustered: { up: 0.02, sad: 0.3, brow: 0.8, wide: 1.06, pupil: 0.8, dart: 1, white: 1, ear: 1, jaw: 0.07, lick: 1, hp: 0.06, tremble: 0.5 },  // 당황: 귀를 젖히고 눈을 굴리며 입술을 핥음
-  hungry:    { up: 0.02, sad: 0.3, brow: 0.8, jaw: 0.2, lick: 1, drool: 1, look: [0, 0.2], hp: -0.1, hr: 0.14 },   // 배고픔: 올려다보며 입맛 다심
+  calm: { smile: 0.2, brow: 0.15 },                                         // 평소: 순한 강아지 눈
+  smile: { up: 0.1, low: 0.3, brow: 0.15, jaw: 0.1, smile: 0.7, ear: 0.25 },                                   // 웃음: 눈을 가늘게, 입꼬리를 당겨 살짝 벌림
+  happy: { up: 0.06, low: 0.3, brow: 0.2, jaw: 0.27, smile: 0.75, tongue: 1, ear: 0.3, hop: 1, hp: -0.06 },       // 행복: 활짝 벌리고 헥헥
+  sad: { up: 0.2, sad: 0.7, brow: 0.9, smile: -0.7, ear: 1, hp: 0.26, look: [0, 0.24] }, // 슬픔: 고개 숙이고 올려다봄
+  angry: { up: 0.2, sad: -0.7, brow: -0.9, snarl: 0.12, jaw: 0, ear: 1, look: [0, 0.04], hp: 0.14, tremble: 0.45 },   // 화남: 입을 다물고 눈썹을 내리고 콧등을 찡그림
+  sulky: { up: 0.36, sad: -0.3, brow: -0.4, smile: -0.6, ear: 0.8, look: [-0.42, 0.04], hy: 0.62, hp: 0.12, hr: 0.05 }, // 삐짐: 고개를 돌리고 곁눈질
+  flustered: { up: 0.02, sad: 0.2, brow: 0.7, dart: 1, ear: 1, jaw: 0.06, lick: 1, hp: 0.06, tremble: 0.5 },  // 당황: 귀를 젖히고 눈을 굴리며 입술을 핥음
+  hungry: { brow: 0.6, jaw: 0.14, lick: 1, drool: 1, look: [0, 0.2], hp: -0.1, hr: 0.14 },   // 배고픔: 올려다보며 입맛 다심
   sleepy:    { up: 0.62, sad: 0.2, brow: 0.3, ear: 0.5, nod: 1, yawn: 1 },                                                   // 졸림: 꾸벅꾸벅 + 하품
   surprise:  { wide: 1.08, brow: 0.8, jaw: 0.14, pupil: 0.9, look: [0, 0] },
-  pant:      { up: 0.03, sad: 0.16, brow: 0.4, jaw: 0.34, tongue: 1, smile: 0.6 },
+  pant: { brow: 0.2, jaw: 0.22, tongue: 1, smile: 0.5 },
   enjoy:     { up: 1, ear: 0.4, smile: 0.8 },
 };
 function moodNow() {
-  if (mood && (!moodSoft || (sceneId === 'home' && currentName.startsWith('Idle') && !currentName.startsWith('Idle_Hit')))) return MOODS[mood];
+  if (mood && (!moodSoft || (sceneId === 'home' && RESTFUL(currentName)))) return MOODS[mood];
   if (currentName === 'Sleep') return { up: 1 };
+  if (askFace && sceneId === 'home' && mode === 'wander' && (RESTFUL(currentName) || currentName === 'Walk')) return askFace;
+  if (currentName === 'Scratch') return { up: 0.6, ear: 0.35, jaw: 0.1 };
+  if (currentName === 'Stretch') return { up: 0.55, brow: 0.3, ear: 0.3 };
+  if (currentName === 'Shake') return { up: 0.5, ear: 0.7 };
+  if (currentName === 'Lie') return { up: 0.16, sad: 0.15, brow: 0.35, smile: 0.25 };
+  if (life.sniff && currentName === 'Walk') return { up: 0.3, ear: 0.15 };
   if (currentName === 'Idle_2_HeadLow') return MOODS.sad;
   if (currentName.startsWith('Idle_HitReact') || currentName === 'Wiggle') return MOODS.happy;
   if (currentName === 'Eating' || currentName === 'Sniff') return { up: 0.4 };
@@ -1391,9 +1478,9 @@ function updateFace(dt) {
   const closing = blinkT >= 0 && !(m.low > 0.5) ? Math.sin(Math.min(1, blinkT / 0.12) * Math.PI / 2) : 0;
   u.uUp.value = Math.max(f.up, closing);
   // 하품: 7초마다 크게 벌리며 눈을 감음 / 핥기: 2초마다 혀가 코로
-  const yawn = m.yawn ? Math.max(0, Math.sin(clock * 0.9)) ** 6 : 0, lick = m.lick ? Math.max(0, Math.sin(clock * 3)) ** 2 : 0, tongue = Math.max(m.tongue || 0, lick, yawn * 0.35);
+  const yf = clock - yawnAt, yawn = Math.max(m.yawn ? Math.max(0, Math.sin(clock * 0.9)) ** 6 : 0, yf > 0 && yf < 2.6 ? Math.sin(yf / 2.6 * Math.PI) ** 2 : 0), lick = m.lick ? Math.max(0, Math.sin(clock * 3)) ** 2 : 0, tongue = Math.max(m.tongue || 0, lick, yawn * 0.35);
   if (yawn > 0.05) u.uUp.value = Math.max(u.uUp.value, Math.min(1, yawn * 1.6));
-  to(u.uLow, m.low); to(u.uSad, m.sad); to(u.uEar, (m.ear || 0) + yawn * 0.5); to(u.uWide, m.wide || 1); to(u.uPupil, m.pupil || 1); to(u.uWhite, m.white);
+  to(u.uLow, m.low); to(u.uSad, m.sad); to(u.uEar, (m.ear || 0) + yawn * 0.5 - (gaze.perk || 0) * 0.25); to(u.uWide, m.wide || 1); to(u.uPupil, m.pupil || 1); to(u.uWhite, m.white);
   to(u.uJaw, (m.jaw || 0) + yawn * 0.62 + lick * 0.08 + (m.tongue ? Math.sin(clock * 15) * 0.035 : 0)); to(u.uSmile, m.smile); to(u.uSnarl, (m.snarl || 0) * (1 + 0.12 * Math.sin(clock * 21))); to(u.uBrow, m.brow);
   const h = f.head || (f.head = { hp: 0, hy: 0, hr: 0 });
   h.hp += ((m.hp || 0) + (m.nod ? Math.max(0, Math.sin(clock * 0.9 + Math.PI)) * 0.3 - yawn * 0.22 : 0) - h.hp) * k;
@@ -1404,7 +1491,7 @@ function updateFace(dt) {
   if (m.drool) { const c = (clock * 0.7) % 1; f.drop.position.set(0.012, -0.008 - Math.sin(u.uJaw.value) * u.uJL.value - c * c * 0.05, 0.002); f.drop.scale.set(1, 1 + c * 0.8, 1); }
   if (m.look) { f.look.set(m.look[0], m.look[1]); f.lookAt = clock + 0.3; }
   else if (m.dart) { if (clock > f.lookAt) { f.lookAt = clock + 0.22; f.look.set(rand(-0.36, 0.36), rand(-0.12, 0.12)); } }
-  else if (clock > f.lookAt) { f.lookAt = clock + rand(1.2, 3.5); f.look.set(Math.random() < 0.5 ? 0 : rand(-0.22, 0.22), rand(-0.1, 0.1)); }
+  else if (clock > f.lookAt) { const cam = gaze.kind === 'cam'; f.lookAt = clock + (cam ? rand(1.5, 3.2) : rand(1.2, 3.5)); f.look.set(Math.random() < (cam ? 0.7 : 0.5) ? 0 : rand(-0.22, 0.22), rand(-0.1, 0.1)); }
   u.uLook.value.lerp(f.look, 1 - Math.exp(-dt * 16));
   // 혀는 아래턱을 따라감
   f.out = (f.out || 0) + (tongue - (f.out || 0)) * k; f.lick = (f.lick || 0) + ((m.lick ? 1 : 0) - (f.lick || 0)) * k;
@@ -1432,21 +1519,82 @@ function curlUp(k) {
   const breath = Math.sin(clock * 1.6) * 0.002;
   rig.model.position.set(-cuA.x * k, (-rig.belly + 0.002 + breath) * k, -cuA.z * k);
 }
+// 앉기·엎드리기: 다리를 제대로 접은 자세 (기본 자세 기준 각도). 클립만 쓰면 엉덩이가 뜨고 앞발이 바닥에 잠김
+const SIT = [['hips', -0.62, 0, 0], ['chest', 0.02, 0, 0], ['neck', 0.3, 0, 0], ['head', 0.3, 0, 0], ['leg_FL_up', 0.6, 0, 0], ['leg_FR_up', 0.6, 0, 0],
+['leg_BL_up', -0.75, 0, 0], ['leg_BR_up', -0.75, 0, 0], ['leg_BL_low', 0.55, 0, 0], ['leg_BR_low', 0.55, 0, 0], ['tail1', 0.35, 0, 0]];
+const LIE = [['neck', -0.12, 0, 0], ['head', 0.12, 0, 0], ['leg_FL_up', -1.25, 0, 0], ['leg_FR_up', -1.25, 0, 0], ['leg_FL_low', 0.12, 0, 0], ['leg_FR_low', 0.12, 0, 0],
+['leg_BL_up', -1.05, 0, 0], ['leg_BR_up', -1.05, 0, 0], ['leg_BL_low', -0.4, 0, 0], ['leg_BR_low', -0.4, 0, 0]];
+function foldTo(table, k) {
+  for (const b of rig.bones) b.quaternion.slerp(b.userData.rest, k);
+  dog.updateMatrixWorld(true); dog.getWorldQuaternion(qDog);
+  for (const [n, x, y, z] of table) rotDog(rig.bone[n], x * k, y * k, z * k);
+}
+// 바닥에 닿기: 다리·몸통에서 고른 정점 중 가장 낮은 곳이 바닥에 오도록 몸을 올리고 내림
+const gv = new THREE.Vector3();
+function groundPts(mesh, parts, tailZ) {
+  const g = mesh.geometry.attributes, pos = g.position, names = mesh.skeleton.bones.map(b => b.name), out = { front: [], rear: [], tail: [], rump: [], hind: [] }, L = { front: [], rear: [], tail: [], rump: [], hind: [] };
+  const used = new Uint8Array(pos.count), ix = mesh.geometry.index.array; for (let i = 0; i < ix.length; i++) used[ix[i]] = 1;      // 면에 쓰이지 않는 정점은 뺌
+  for (let i = 0; i < pos.count; i++) {
+    if (!used[i]) continue;
+    let t = 0, f = 0; for (let c = 0; c < 4; c++) { const n = names[g.skinIndex.getComponent(i, c)], w = g.skinWeight.getComponent(i, c); if (n.startsWith('tail')) t += w; if (n.startsWith('leg_F')) f += w; }
+    if (parts[i] === 'tail' || t > 0.08 || (pos.getZ(i) < tailZ && Math.abs(pos.getX(i)) < 0.03)) { if (parts[i] === 'tail') L.tail.push(i); }
+    else if (parts[i] === 'leg' || parts[i] === 'torso') { L[f > 0.4 ? 'front' : 'rear'].push(i); if (f <= 0.4 && pos.getZ(i) < 0) { if (pos.getY(i) < 0.03) L.hind.push(i); else if (pos.getY(i) > 0.11) L.rump.push(i); } }
+  }
+  for (const [k, n] of [['front', 90], ['rear', 150], ['tail', 40], ['rump', 90], ['hind', 40]]) { const st = Math.max(1, L[k].length / n); for (let i = 0; i < L[k].length; i += st) out[k].push(L[k][i | 0]); }
+  return out;
+}
+function lowest(list, o) {
+  o.y = 9; const m = rig.mesh, pos = m.geometry.attributes.position;
+  for (const i of list) { m.applyBoneTransform(i, gv.fromBufferAttribute(pos, i)); dog.worldToLocal(m.localToWorld(gv)); if (gv.y < o.y) { o.y = gv.y; o.z = gv.z; } }
+  return o;
+}
+const gF = {}, gR = {}, gT = {};
+function groundFit(k, dt) {
+  // 앞발과 엉덩이가 함께 닿도록 몸을 앞뒤로 기울임 (견종마다 다리 길이가 달라서 매번 잼)
+  if (rig.sit > 0.01 && rig.ground.hind.length) {      // 엉덩이가 바닥에 닿을 때까지 뒷다리를 접음
+    for (const l of ['BL', 'BR']) { const q = rig.fold * rig.sit * (currentName === 'Scratch' && l === 'BL' ? 0 : 1); rotDog(rig.bone['leg_' + l + '_up'], -q, 0, 0); rotDog(rig.bone['leg_' + l + '_low'], q * 0.95, 0, 0); }
+    dog.updateMatrixWorld(true); lowest(rig.ground.rump, gR); lowest(rig.ground.hind, gF);
+    rig.fold = clamp(rig.fold + clamp((gR.y - gF.y - 0.004) * 40, -3, 3) * dt, 0, 1.1);
+  }
+  if (rig.sit + rig.lie > 0.01) {
+    rig.model.rotation.x = rig.lean * k; dog.updateMatrixWorld(true); lowest(rig.ground.front, gF); lowest(rig.ground.rear, gR);
+    rig.lean = clamp(rig.lean + Math.atan2(gF.y - gR.y, Math.max(0.08, gF.z - gR.z)) * (1 - Math.exp(-dt * 10)), -0.3, 0.3);
+  } else { rig.lean *= Math.exp(-dt * 6); rig.model.rotation.x = rig.lean * k; }
+  dog.updateMatrixWorld(true);
+  const y = Math.min(lowest(rig.ground.front, gF).y, lowest(rig.ground.rear, gR).y);
+  rig.model.position.y -= y * k; dog.updateMatrixWorld(true);
+  // 처진 꼬리는 바닥에 끌리는 만큼 들어 뒤로 놓음
+  if (rig.ground.tail.length) { const t = lowest(rig.ground.tail, gT).y; rig.tailUp = clamp(rig.tailUp + clamp((0.012 - t) * 30, -1, 6) * dt, 0, 1.5); }
+}
 function updateRealPose(dt) {
   updateFace(dt);
-  const name = CLIP[currentName] || currentName, a = rig.actions[name] || rig.actions.Idle;
+  const name = stepTurn && currentName === 'Idle' ? 'Walk' : (CLIP[currentName] || currentName), a = rig.actions[name] || rig.actions.Idle;
   if (rig.playing !== a) {
     a.reset().play();
     a.timeScale = once && ANIMS[currentName].dur < 1.2 ? a.getClip().duration / ANIMS[currentName].dur : 1;
-    if (rig.playing) a.crossFadeFrom(rig.playing, 0.22, false);
+    // 앉기·눕기는 천천히 내려앉고 일어남, 걷기 ↔ 달리기는 부드럽게
+    const pn = rig.playing ? rig.playing.getClip().name : '', slow = n => n === 'Sit' || n === 'Lie';
+    if (rig.playing) a.crossFadeFrom(rig.playing, slow(name) || slow(pn) ? 0.6 : (pn === 'Walk' || name === 'Walk' || pn === 'Gallop') ? 0.32 : 0.22, false);
     rig.playing = a;
+  }
+  if (name === 'Walk' || name === 'Gallop') {      // 발 맞추기: 실제 속도 ÷ 클립 제 속도
+    const nat = (rig.gait[name] || (name === 'Walk' ? 0.3 : 1)) * dog.scale.x, spd = mode === 'walk' ? leashSpd : moveSpd;
+    const want = stepTurn && !move ? 0.62 : clamp(spd / nat, name === 'Walk' ? 0.22 : 0.6, 1.7);
+    a.timeScale += (want - a.timeScale) * (1 - Math.exp(-dt * 8));
   }
   for (const b of rig.bones) b.quaternion.copy(b.userData.clip);
   rig.mixer.update(dt);
   for (const b of rig.bones) b.userData.clip.copy(b.quaternion);
   rig.curl += ((currentName === 'Sleep' ? 1 : 0) - rig.curl) * (1 - Math.exp(-dt * 3));
   rig.model.position.set(0, rig.face ? rig.face.hop || 0 : 0, 0);
+  const ez = 1 - Math.exp(-dt * 5), sit = currentName === 'Sit' || currentName === 'Beg' || currentName === 'Scratch', lie = currentName === 'Lie';
+  rig.sit += ((sit ? 1 : 0) - rig.sit) * ez; rig.lie += ((lie ? 1 : 0) - rig.lie) * ez; rig.low += ((sit || lie || currentName === 'Stretch' ? 1 : 0) - rig.low) * ez;
+  if (rig.sit > 0.002) foldTo(SIT, rig.sit);
+  if (rig.lie > 0.002) foldTo(LIE, rig.lie);
   if (rig.curl > 0.002) curlUp(rig.curl);
+  bodyFx(dt);
+  if (rig.low > 0.002) { rotDog(rig.bone.tail1, rig.tailUp * rig.low, 0, 0); groundFit(rig.low * (1 - rig.curl), dt); }
+  else { rig.model.rotation.x = 0; rig.lean = 0; rig.tailUp = 0; rig.fold = 0; }
   // 두리번·갸웃·시무룩: 클립 위에 고개 각도를 더함
   const on = TILT.has(currentName) ? 1 : 0, k = 1 - Math.exp(-dt * 8);
   const fh = rig.face && rig.face.head ? rig.face.head : { hp: 0, hy: 0, hr: 0 }, calm = mood && mood !== 'happy' ? 0.35 : 1;
@@ -1455,6 +1603,71 @@ function updateRealPose(dt) {
   dog.getWorldQuaternion(qDog); headBone.parent.getWorldQuaternion(qPar).invert().multiply(qDog);
   qTilt.setFromEuler(eTilt.set(rig.tilt.x + fh.hp * on, rig.tilt.y + fh.hy * on + (rig.face ? rig.face.shake || 0 : 0), rig.tilt.z + fh.hr * on));
   headBone.quaternion.premultiply(qPar.clone().invert().premultiply(qTilt).premultiply(qPar));
+  lookFx(dt);
+}
+// 뼈 하나를 강아지 기준 각도(x 숙임·들기, y 옆으로, z 기울기)만큼 더 돌림
+function rotDog(b, x, y, z) {
+  if (!b || (!x && !y && !z)) return;
+  b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(qPar).invert().multiply(qDog);
+  qTilt.setFromEuler(eTilt.set(x, y, z)); b.quaternion.premultiply(qPar.clone().invert().premultiply(qTilt).premultiply(qPar));
+}
+// 클립 위에 더하는 몸짓: 뒷발로 긁기, 기지개(앞으로 쭉 뻗기), 몸 털기, 꼬리 흔들기
+function bodyFx(dt) {
+  const B = rig.bone, t = animT, awake = 1 - rig.curl;
+  dog.updateMatrixWorld(true); dog.getWorldQuaternion(qDog);
+  const env = (dur, a, b) => Math.min(1, t / a, Math.max(0, dur - t) / b);
+  if (currentName === 'Scratch') {
+    const k = ss(0, 1, env(ANIMS.Scratch.dur, 0.45, 0.35)), s = Math.sin(clock * 26) * 0.2 * ss(0.3, 0.6, t), side = rig.sideBL;
+    rotDog(B.leg_BL_up, (-1.0 + s) * k, 0, side * 0.5 * k);
+    rotDog(B.leg_BL_low, (0.35 + s * 0.8) * k, 0, 0);
+    rotDog(B.neck, 0.08 * k, side * 0.22 * k, side * 0.16 * k);
+    rotDog(headBone, 0.06 * k, side * 0.14 * k, side * 0.24 * k);
+  } else if (currentName === 'Stretch') {
+    const k = ss(0, 1, env(ANIMS.Stretch.dur, 0.6, 0.6));
+    rotDog(B.hips, 0.3 * k, 0, 0);
+    for (const l of ['BL', 'BR']) rotDog(B['leg_' + l + '_up'], -0.3 * k, 0, 0);
+    for (const l of ['FL', 'FR']) { rotDog(B['leg_' + l + '_up'], -1.05 * k, 0, 0); rotDog(B['leg_' + l + '_low'], -0.25 * k, 0, 0); }
+    rotDog(B.neck, -0.42 * k, 0, 0); rotDog(headBone, -0.12 * k, 0, 0);
+  } else if (currentName === 'Shake') {
+    const k = env(ANIMS.Shake.dur, 0.12, 0.5), w = clock * 36;
+    rotDog(B.hips, 0, 0, Math.sin(w - 1.2) * 0.16 * k);
+    rotDog(B.chest, 0, 0, Math.sin(w) * 0.3 * k);
+    rotDog(B.neck, 0, 0, Math.sin(w + 0.7) * 0.28 * k);
+    rotDog(headBone, 0, Math.sin(w + 1.3) * 0.12 * k, Math.sin(w + 1.3) * 0.35 * k);
+  }
+  // 꼬리: 기분에 따라 빠르기·폭·높이
+  const m = moodNow(), joy = Math.max(0, (m.smile || 0) + (m.hop ? 0.7 : 0) + (m.tongue ? 0.3 : 0)), W = rig.wag, kk = 1 - Math.exp(-dt * 3);
+  let A = 0.1 + 0.28 * Math.min(1.2, joy), f = 3.5 + 6 * Math.min(1.2, joy), lift = 0;
+  if ((m.sad || 0) > 0.5 || (m.smile || 0) < -0.3) { A = 0.04; f = 2; lift = -0.45; }
+  if (m.snarl) { A = 0.035; f = 11; lift = 0.3; }
+  if (mood === 'flustered' || (m.lick && (m.sad || 0) > 0.25)) { A = 0.12; f = 7; lift = -0.25; }
+  if (currentName === 'Lie') A *= 0.5;
+  if (currentName === 'Walk' || currentName === 'Gallop') A += 0.06;
+  if (currentName.startsWith('Idle_HitReact')) { A = 0.45; f = 11; }
+  W.a += (A - W.a) * kk; W.f += (f - W.f) * kk; W.lift += (lift - W.lift) * kk; W.ph += dt * W.f;
+  rotDog(B.tail1, W.lift * awake, Math.sin(W.ph) * W.a * awake, 0);
+  rotDog(B.tail2, W.lift * 0.4 * awake, Math.sin(W.ph - 0.9) * W.a * 0.9 * awake, 0);
+}
+// 고개 돌려 보기: 목이 조금, 머리가 많이. 걸을 때는 갈 쪽을 먼저 봄
+const lkA = new THREE.Vector3(), lkB = new THREE.Vector3();
+function lookFx(dt) {
+  const g = gazeTarget(); let yaw = 0, pitch = 0, w = 0;
+  if (g) {
+    w = g.w;
+    if (g.yaw != null) { yaw = g.yaw; pitch = g.pitch || 0; }
+    else {
+      headBone.getWorldPosition(lkB); dog.worldToLocal(lkB); dog.worldToLocal(lkA.copy(g.p)).sub(lkB);
+      yaw = Math.atan2(lkA.x, lkA.z); pitch = -Math.atan2(lkA.y, Math.hypot(lkA.x, lkA.z)) - 0.08;
+      if (Math.abs(yaw) > 2.3) w *= 0.3;
+    }
+    yaw = clamp(yaw, -0.85, 0.85); pitch = clamp(pitch, -0.5, 0.45);
+  }
+  const k = 1 - Math.exp(-dt * (g && g.fast ? 7 : 4));
+  rig.look.x += (pitch * w - rig.look.x) * k; rig.look.y += (yaw * w - rig.look.y) * k;
+  const awake = 1 - rig.curl;
+  dog.updateMatrixWorld(true); dog.getWorldQuaternion(qDog);
+  rotDog(rig.bone.neck, rig.look.x * 0.35 * awake, rig.look.y * 0.45 * awake, 0);
+  rotDog(headBone, rig.look.x * 0.65 * awake, rig.look.y * 0.55 * awake, -rig.look.y * 0.12 * awake);
 }
 
 let breedJob = 0;
@@ -1466,6 +1679,7 @@ async function applyBreed(id) {
   try { glb = await loadGLB(`dog_${breedId}.glb`); } catch (e) { console.warn('강아지 GLB 실패', breedId, e); }
   if (job !== breedJob) return;      // 그사이 다른 견종을 고름
   for (const m of dogMats) { if (m.map) m.map.dispose(); m.dispose(); }
+  dog.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); });
   if (rig && rig.mixer) rig.mixer.stopAllAction();
   breed = glb ? { ...next, size: real.size } : next;
   dogReach = 0;
@@ -1519,6 +1733,13 @@ const ANIMS = {
       p.ear = -0.15; p.eye = 0.85; p.wag = 0.05; p.wagSpd = 2; p.tongue = 0; p.squash = 0.97; } },
   Gallop: { dur: 1, pose: (t, p) => { p.legAmp = 0.95; p.legSpd = 17; p.y = Math.abs(Math.sin(t * 8.5)) * 0.04; p.pitch = Math.sin(t * 17) * 0.06;
       p.wag = 0.6; p.wagSpd = 14; p.ear = -0.35; p.happy = 1; } },
+  // 스스로 지내기 동작 (실사 강아지는 GLB 클립 Sit·Lie 위에 뼈를 더 돌림: bodyFx)
+  Sit:     { dur: 2, pose: (t, p) => { p.pitch = -0.3; p.tuck = 0.5; p.y = -0.02; p.wag = 0.2; p.wagSpd = 4; } },
+  Lie:     { dur: 2, pose: (t, p) => { p.lie = 1; p.hp = 0.05; p.wag = 0.08; p.wagSpd = 3; p.squash = 1 + Math.sin(t * 1.8) * 0.015; } },
+  Beg:     { dur: 2, pose: (t, p) => { p.pitch = -0.3; p.tuck = 0.5; p.y = -0.02; p.hp = -0.15; p.hr = Math.sin(t * 0.8) * 0.2; p.wag = 0.4; p.wagSpd = 7; } },
+  Scratch: { dur: 2.4, pose: (t, p) => { p.pitch = -0.3; p.tuck = 0.5; p.hr = 0.35; p.hp = 0.1; p.eye = 0.6; } },
+  Stretch: { dur: 2.6, pose: (t, p) => { const k = Math.sin(Math.min(1, t / 2.6) * Math.PI); p.pitch = 0.3 * k; p.hp = -0.25 * k; p.wag = 0.3; p.wagSpd = 5; } },
+  Shake:   { dur: 1.2, pose: (t, p) => { const k = Math.max(0, 1 - t / 1.2); p.hr = Math.sin(t * 36) * 0.4 * k; p.ear = -0.3; p.eye = 0.6; } },
 };
 let base = 'Idle', currentName = 'Idle', once = false, onceDone = null, lower = 0, animT = 0, animReps = 1;
 const pose = POSE0();
@@ -1579,27 +1800,53 @@ function applyBoneTweaks() {}
 let move = null;  // { to: Vector3, speed, anim, done }
 let faceGoal = null;
 function moveTo(x, z, speed, anim, done) {
-  move = { to: new THREE.Vector3(x, 0, z), speed, anim, done };
-  start(anim, true);
+  move = { to: new THREE.Vector3(x, 0, z), speed, anim, done, near: 9 };
+  start(anim === 'Gallop' && moveSpd < 0.4 ? 'Walk' : anim, true);
 }
 function stopMove() { move = null; }
 function turnTo(x, z) { faceGoal = Math.atan2(x - dog.position.x, z - dog.position.z); }
 function angleLerp(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; }
 
+// 몸이 보는 쪽으로만 걸음: 크게 돌아야 하면 제자리에서 먼저 돌고, 속도는 서서히 붙고 도착 전에 줄어듦
+let moveSpd = 0, leashSpd = 0, yawVel = 0, stepTurn = 0;
+const wrapA = d => { while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+const mvD = new THREE.Vector3();
 function updateMove(dt) {
   if (move) {
-    const d = new THREE.Vector3().subVectors(move.to, dog.position); d.y = 0;
+    const d = mvD.subVectors(move.to, dog.position); d.y = 0;
     const dist = d.length();
-    if (dist < 0.03) {
+    if (dist < 0.035 || (dist < 0.1 && dist > move.near + 0.004)) {      // 도착 (살짝 지나쳐도 멈춤)
       const cb = move.done; move = null;
       if (cb) cb(); else startBase();
     } else {
-      const step = Math.min(dist, move.speed * dt);
-      dog.position.addScaledVector(d.normalize(), step);
+      move.near = Math.min(move.near, dist);
       faceGoal = Math.atan2(d.x, d.z);
+      const err = Math.abs(wrapA(faceGoal - dog.rotation.y)), brake = Math.max(0.28, Math.min(1, dist / (0.06 + move.speed * 0.4)));
+      const align = Math.max(0, Math.cos(Math.min(Math.PI, err * 1.35))) ** 1.5, target = move.speed * brake * align;
+      moveSpd += (target - moveSpd) * (1 - Math.exp(-dt * (target > moveSpd ? (move.speed > 0.8 ? 2.6 : 3.5) : 7)));
+      dog.position.x += Math.sin(dog.rotation.y) * moveSpd * dt; dog.position.z += Math.cos(dog.rotation.y) * moveSpd * dt;
+      if (dist < 0.16) dog.position.addScaledVector(d.normalize(), Math.min(dist, 0.08 * dt));
+      // 같은 이동 안에서도 속도에 맞춰 걷기 ↔ 달리기
+      if ((move.anim === 'Walk' || move.anim === 'Gallop') && !once) {
+        const run = currentName === 'Gallop' ? moveSpd > 0.48 * dog.scale.x : moveSpd > 0.62 * dog.scale.x;
+        const want = run ? 'Gallop' : 'Walk';
+        if (currentName !== want) start(want, true);
+      }
     }
+  } else moveSpd += (0 - moveSpd) * (1 - Math.exp(-dt * 7));
+  updateTurn(dt);
+}
+function updateTurn(dt) {
+  let err = 0;
+  if (faceGoal != null) {
+    err = wrapA(faceGoal - dog.rotation.y);
+    const max = move && move.speed > 0.8 ? 4.6 : 2.7, want = clamp(err * 5, -max, max);
+    yawVel += (want - yawVel) * (1 - Math.exp(-dt * 10));
+    const step = yawVel * dt;
+    dog.rotation.y += Math.abs(step) > Math.abs(err) ? err : step;
   }
-  if (faceGoal != null) dog.rotation.y = angleLerp(dog.rotation.y, faceGoal, 1 - Math.exp(-dt * 7));
+  // 서서 크게 돌 때는 발을 떼며 돎 (걷기 클립을 느리게)
+  stepTurn = !move && !once && currentName === 'Idle' && Math.abs(err) > (stepTurn ? 0.12 : 0.4) ? 1 : 0;
 }
 
 // ============================================================
@@ -1610,39 +1857,224 @@ let mode = 'wander';
 let wanderWait = 1.5;
 function setMode(m) { mode = m; }
 
-function homeWander(dt) {
+// ============================================================
+// 스스로 지내기 (petory.setAuto): 혼자 놀다가, 욕구가 차면 보호자에게 조름
+// ============================================================
+let auto = false, needSpeed = 1, yawnAt = -9;
+const needs = { hunger: 0.25, walk: 0.2, play: 0.2, sleep: 0.1, potty: 0.1 };
+// 1 초에 오르는 양 (기본 빠르기: 몇 분이면 조름. petory.setAuto(true, 빠르기) 로 조절)
+const NEED_RATE = { hunger: 1 / 260, walk: 1 / 330, play: 1 / 210, sleep: 1 / 400, potty: 1 / 300 };
+const asked = {};
+let ask = null, askFace = null, autoSlept = false;
+const ASK_FACE = {
+  hunger: { ...MOODS.hungry, drool: 0 },
+  walk: { ...MOODS.happy },
+  play: { ...MOODS.pant, smile: 0.8 },
+  sleep: { ...MOODS.sleepy },
+  potty: { up: 0.05, sad: 0.45, brow: 0.85, ear: 0.6, lick: 1, hp: 0.04 },
+};
+const life = { sniff: false, glance: 0, lookP: new THREE.Vector3(), lookUntil: 0, last: '', timers: [] };
+function after(sec, fn) { life.timers.push({ at: clock + sec, fn }); }
+function clearLife() { life.timers.length = 0; life.sniff = false; life.glance = 0; ask = null; askFace = null; }
+function runTimers() { for (let i = life.timers.length - 1; i >= 0; i--) if (clock >= life.timers[i].at) { const t = life.timers.splice(i, 1)[0]; t.fn(); } }
+function lifeAct(act, extra) { life.last = act; send('life', { act, ...extra }); }
+function satisfy(k, amt = 1) {
+  if (needs[k] == null) return;
+  needs[k] = clamp(needs[k] - amt, 0, 1);
+  if (asked[k] && needs[k] < 0.45) { asked[k] = 0; send('needMet', { need: k }); if (ask === k) { ask = null; askFace = null; } }
+}
+function updateNeeds(dt) {
+  if (!auto) return;
+  const s = dt * needSpeed, sleeping = currentName === 'Sleep';
+  for (const k in needs) {
+    let r = NEED_RATE[k];
+    if (k === 'sleep') r = sleeping ? -1 / 40 : (mode === 'fetch' || mode === 'walk' ? r * 2.5 : r);
+    else if (k === 'walk') r = mode === 'walk' ? -1 / 25 : r;
+    else if (k === 'potty' && (mode === 'walk' || mode === 'fetch')) r = mode === 'walk' ? -1 / 20 : -1 / 45;      // 밖에 나가면 볼일을 봄
+    else if (k === 'play') r = mode === 'fetch' ? -1 / 30 : sleeping ? 0 : r;
+    else if (sleeping) r *= 0.35;
+    needs[k] = clamp(needs[k] + r * s, 0, 1);
+  }
+  for (const k in needs) {
+    const lv = needs[k], step = lv >= 0.92 ? 2 : lv >= 0.7 ? 1 : 0;
+    if (step > (asked[k] || 0)) { asked[k] = step; send('need', { need: k, level: Math.round(lv * 100) / 100 }); if (!ask) wanderWait = Math.min(wanderWait, rand(0.3, 1.2)); }
+    else if (asked[k] && lv < 0.45) { asked[k] = 0; send('needMet', { need: k }); if (ask === k) { ask = null; askFace = null; } }
+  }
+  // 혼자 잠든 강아지는 다 자면 일어나 기지개를 켬
+  if (autoSlept && sleeping && needs.sleep < 0.04 && sceneId === 'home') {
+    autoSlept = false; base = 'Idle'; wakeUp(); lifeAct('wake');
+    after(1.2, () => { if (mode === 'wander' && !move && !once) playOnce('Stretch', 1, () => playOnce('Shake')); });
+  }
+}
+const camXZ = () => [camera.position.x, camera.position.z];
+const nearPos = (p, r) => Math.hypot(dog.position.x - p.x, dog.position.z - p.z) < r;
+// 물건 앞 (코가 닿는 자리)에 서는 곳
+function standBy(p, gap) {
+  const dx = dog.position.x - p.x, dz = dog.position.z - p.z, l = Math.hypot(dx, dz) || 1, r = (dogReach || 0.2) + gap;
+  return [p.x + dx / l * r, p.z + dz / l * r];
+}
+function ownerSpot() { return [clamp(camera.position.x * 0.4, -0.4, 0.5) + rand(-0.12, 0.12), HOME_BOUNDS.z1 - rand(0.02, 0.12)]; }
+function topNeed() {
+  if (needs.sleep >= 0.95) return 'sleep';      // 너무 졸리면 배고파도 잠듦
+  let best = null;
+  for (const k in needs) if (needs[k] >= 0.7 && (!best || needs[k] > needs[best])) best = k;
+  return best;
+}
+function doAsk(k) {
+  const first = ask !== k; ask = k; askFace = ASK_FACE[k];
+  if (first) lifeAct('ask', { need: k });
+  if ((k === 'hunger' || k === 'potty' || k === 'walk') && (first || Math.random() < 0.4)) setTimeout(whine, rand(400, 1600));
+  const rest = RESTFUL(currentName) && currentName !== 'Idle';
+  if (k === 'sleep') {
+    if (needs.sleep >= 0.85) { autoSleep(); return; }
+    yawnAt = clock + 0.3;
+    if (currentName !== 'Lie') { if (rest) startBase(); after(0.8, () => { if (mode === 'wander' && !move && !once) start('Lie', true); }); }
+    wanderWait = rand(7, 11); return;
+  }
+  if (k === 'hunger') {
+    if (!nearPos(BOWL_POS, (dogReach || 0.2) + 0.2)) {
+      const [x, z] = standBy(BOWL_POS, 0.04);
+      moveTo(x, z, 0.45, 'Walk', () => { turnTo(BOWL_POS.x, BOWL_POS.z); playOnce('Sniff', 1, () => { turnTo(...camXZ()); start('Beg', true); }); });
+    } else {
+      const r = Math.random();
+      if (r < 0.35) { turnTo(BOWL_POS.x, BOWL_POS.z); playOnce('Sniff', 1, () => { turnTo(...camXZ()); start('Beg', true); }); }
+      else if (r < 0.6) { turnTo(...camXZ()); playOnce('Idle_2', 1, () => start('Beg', true)); }
+      else { turnTo(...camXZ()); start('Beg', true); }
+    }
+    wanderWait = rand(6, 9); return;
+  }
+  if (k === 'play' && furniture.toybox && furniture.toybox.visible && Math.random() < 0.5 && !nearPos(TOY_POS, 0.15)) {
+    moveTo(TOY_POS.x, TOY_POS.z, 0.4, 'Walk', () => { turnTo(1.1, -0.25); playOnce('Sniff', 1, () => { const [x, z] = ownerSpot(); moveTo(x, z, 0.5, 'Walk', () => { turnTo(...camXZ()); playOnce('Stretch'); }); }); });
+    wanderWait = rand(8, 11); return;
+  }
+  if (k === 'walk' || k === 'play') {
+    const [x, z] = ownerSpot();
+    const cheer = () => { turnTo(...camXZ()); const r = Math.random(); if (k === 'play' || r < 0.35) playOnce('Stretch', 1, () => start('Sit', true)); else if (r < 0.7) playOnce('Jump_ToIdle', 2, () => start('Sit', true)); else start('Sit', true); };
+    if (Math.hypot(dog.position.x - x, dog.position.z - z) > 0.25) moveTo(x, z, k === 'walk' ? 0.7 : 0.55, 'Walk', cheer); else cheer();
+    wanderWait = rand(6, 9); return;
+  }
+  if (k === 'potty') {      // 킁킁대며 자리를 찾고 보호자를 봄
+    const a = rand(0, 6.28), x = clamp(dog.position.x + Math.cos(a) * 0.25, HOME_BOUNDS.x0, HOME_BOUNDS.x1), z = clamp(dog.position.z + Math.sin(a) * 0.25, HOME_BOUNDS.z0, HOME_BOUNDS.z1);
+    life.sniff = true;
+    moveTo(x, z, 0.17, 'Walk', () => { life.sniff = false; playOnce('Sniff', 1, () => { turnTo(...camXZ()); life.glance = clock + 2.5; startBase(); }); });
+    wanderWait = rand(4.5, 6.5); return;
+  }
+}
+// 졸리면 방석으로 가서 한두 바퀴 돌고 몸을 말고 잠
+function autoSleep() {
+  autoSlept = true; base = 'Sleep'; yawnAt = clock + 0.2; lifeAct('sleep'); stopMove(); wanderWait = 9;
+  after(1.2, () => { if (sceneId === 'home' && base === 'Sleep' && mode === 'wander') goSleep(true); });
+}
+// 혼자 놀기: 돌아다니기·킁킁·앉기·눕기·긁기·기지개·몸 털기·보호자 쳐다보기
+function pickLife() {
+  const lastWasLie = life.last === 'lie';
+  const W = [['wander', 3], ['sniff', 2.2], ['sit', 1.5], ['lie', 0.8 + needs.sleep * 2], ['scratch', 0.45], ['stretch', lastWasLie ? 2.5 : 0.35], ['shake', lastWasLie ? 1.2 : 0.25],
+    ['glance', 1.1], ['toy', furniture.toybox && furniture.toybox.visible ? 0.5 : 0], ['bowl', 0.35 + needs.hunger * 0.8]];
+  let r = Math.random() * W.reduce((t, w) => t + w[1], 0), act = 'wander';
+  for (const [k, w] of W) { r -= w; if (r <= 0) { act = k; break; } }
+  if (act === life.last && act !== 'wander' && act !== 'sniff') act = 'wander';
+  lifeAct(act);
+  if (act === 'sit') { start('Sit', true); life.glance = Math.random() < 0.5 ? clock + rand(1, 3) : 0; wanderWait = rand(5, 10); }
+  else if (act === 'lie') { start('Lie', true); if (needs.sleep > 0.35 || Math.random() < 0.3) yawnAt = clock + rand(2, 5); wanderWait = rand(8, 16); }
+  else if (act === 'scratch') { playOnce('Scratch'); wanderWait = rand(1, 2.5); }
+  else if (act === 'stretch') { playOnce('Stretch', 1, () => { if (Math.random() < 0.5) yawnAt = clock; startBase(); }); wanderWait = rand(1.5, 3); }
+  else if (act === 'shake') { playOnce('Shake'); wanderWait = rand(1.5, 3); }
+  else if (act === 'glance') { turnTo(...camXZ()); life.glance = clock + rand(1.8, 3.2); if (Math.random() < 0.4) playOnce('Idle_2'); wanderWait = rand(2.5, 4.5); }
+  else if (act === 'toy') { moveTo(TOY_POS.x, TOY_POS.z, 0.4, 'Walk', () => { turnTo(1.1, -0.25); playOnce('Sniff', 2); }); wanderWait = rand(3, 5); }
+  else if (act === 'bowl') { const [x, z] = standBy(BOWL_POS, 0.04); moveTo(x, z, 0.38, 'Walk', () => { turnTo(BOWL_POS.x, BOWL_POS.z); playOnce('Sniff', 1); }); wanderWait = rand(3, 5); }
+  else if (act === 'sniff') {
+    const a = rand(0, 6.28), d = rand(0.15, 0.4);
+    let x = clamp(dog.position.x + Math.cos(a) * d, HOME_BOUNDS.x0, HOME_BOUNDS.x1), z = clamp(dog.position.z + Math.sin(a) * d, HOME_BOUNDS.z0, HOME_BOUNDS.z1);
+    if (hasHouse() && Math.hypot(x - HOUSE_POS.x, z - HOUSE_POS.z) < 0.5) { x = -x * 0.5; }
+    life.sniff = true;
+    moveTo(x, z, 0.17, 'Walk', () => { life.sniff = false; playOnce('Sniff', Math.random() < 0.5 ? 1 : 2); });
+    wanderWait = rand(1.5, 3.5);
+  } else homeWalk(false);
+}
+function homeLife(dt) {
   if (move || once) return;
   wanderWait -= dt;
   if (wanderWait > 0) return;
-  const lazy = base !== 'Idle';
+  if (base !== 'Idle') { homeWalk(true); return; }      // 앱이 정한 기본 동작(아픔 등)이면 예전처럼 느긋하게만
+  const want = auto ? topNeed() : null;
+  // 앉거나 누워 있다가 움직일 때는 먼저 일어남
+  if ((currentName === 'Lie' || currentName === 'Sit' || currentName === 'Beg') && !(want && want === ask && (want === 'hunger' || want === 'sleep'))) {
+    const was = currentName; startBase(); wanderWait = was === 'Lie' ? 1.1 : 0.6;
+    if (was === 'Lie' && !want && Math.random() < 0.55) after(1.0, () => { if (mode === 'wander' && !move && !once) { lifeAct('stretch'); playOnce('Stretch', 1, () => { if (Math.random() < 0.5) playOnce('Shake'); }); } });
+    life.last = was === 'Lie' ? 'lie' : life.last;
+    return;
+  }
+  if (want) { doAsk(want); return; }
+  if (ask) { ask = null; askFace = null; }
+  pickLife();
+}
+function homeWalk(lazy) {
   wanderWait = lazy ? rand(5, 9) : rand(1.5, 4.5);
   if (lazy && Math.random() < 0.6) return;
   let x, z;
   do { x = rand(HOME_BOUNDS.x0, HOME_BOUNDS.x1); z = rand(HOME_BOUNDS.z0, HOME_BOUNDS.z1); }
   while (Math.hypot(x - BED_POS.x, z - BED_POS.z) < 0.4 || (hasHouse() && Math.hypot(x - HOUSE_POS.x, z - HOUSE_POS.z) < 0.45));
   const r = Math.random();
-  moveTo(x, z, lazy ? 0.18 : 0.3, 'Walk', () => {
+  moveTo(x, z, lazy ? 0.18 : rand(0.3, 0.46), 'Walk', () => {
     if (r < 0.25 && !lazy) playOnce('Idle_2');           // 두리번
-    else if (r < 0.35) turnTo(camera.position.x, camera.position.z);  // 보호자 쳐다보기
+    else if (r < 0.35) { turnTo(camera.position.x, camera.position.z); life.glance = clock + rand(1.5, 2.5); }  // 보호자 쳐다보기
     startBase();
   });
 }
+// 지금 볼 곳: 날아가는 간식·공 > 갈 곳 > 조를 때 보호자(가끔 밥그릇) > 가끔 보호자 > 주변 아무 데
+const gaze = { kind: null, perk: 0 }, gzP = new THREE.Vector3();
+function gazeTarget() {
+  gaze.kind = null; gaze.perk = 0;
+  const n = currentName;
+  if (rig.curl > 0.3 || n === 'Eating' || n === 'Sniff' || n === 'Squat' || n === 'Scratch' || n === 'Shake' || n === 'Stretch' || n === 'Attack') return null;
+  if (treatFly) { gaze.perk = 1; return { p: treat.position, w: 1, fast: true }; }
+  if (mode === 'fetch') {
+    if (fetch.fly || fetch.state === 'chasing') { gaze.perk = 1; return { p: ball.position, w: 1, fast: true }; }
+    if (fetch.state === 'ready') { gaze.kind = 'cam'; return { p: camera.position, w: 0.8 }; }
+    return null;
+  }
+  if (life.sniff && move) return { yaw: 0, pitch: 0.45, w: 1 };
+  if (move) { const e = wrapA(Math.atan2(move.to.x - dog.position.x, move.to.z - dog.position.z) - dog.rotation.y); return { yaw: e * 0.9, w: 1, fast: true }; }
+  if (faceGoal != null && Math.abs(wrapA(faceGoal - dog.rotation.y)) > 0.3) return { yaw: wrapA(faceGoal - dog.rotation.y), w: 1, fast: true };
+  if (mode === 'walk' || mode === 'bath' || mode === 'salon') return mode === 'walk' ? null : (Math.sin(clock * 0.35) > 0.3 ? (gaze.kind = 'cam', { p: camera.position, w: 0.6 }) : null);
+  if (ballWanted && sceneId === 'home') { gaze.perk = 1; return { p: ball.position, w: 0.9, fast: true }; }
+  if (faceCam) { gaze.kind = 'cam'; return { p: camera.position, w: Math.sin(clock * 0.5) > -0.8 ? 0.85 : 0.2 }; }
+  if (bowl.visible && mode === 'wander') return { p: bowl.position, w: 0.7 };
+  if (ask && sceneId === 'home' && mode === 'wander') {
+    if (ask === 'hunger' && Math.sin(clock * 0.9) > 0.55) return { p: gzP.copy(BOWL_POS).setY(0.02), w: 0.9 };
+    gaze.kind = 'cam'; return { p: camera.position, w: 0.9 };
+  }
+  if (clock < life.glance) { gaze.kind = 'cam'; return { p: camera.position, w: 0.85 }; }
+  if (sceneId === 'home' && mode === 'wander' && RESTFUL(n)) {
+    if (clock > life.lookUntil) {
+      life.lookUntil = clock + rand(1.5, 4);
+      if (Math.random() < 0.35) life.lookP.set(NaN, 0, 0);
+      else { const a = dog.rotation.y + rand(-1.3, 1.3); life.lookP.set(dog.position.x + Math.sin(a) * 1.2, rand(0.0, 0.6), dog.position.z + Math.cos(a) * 1.2); }
+    }
+    if (!isNaN(life.lookP.x)) return { p: life.lookP, w: 0.8 };
+  }
+  return null;
+}
 
 // ---- 잠자기: 방석으로 가서 눕기 ----
-function goSleep() {
+function goSleep(byItself) {
   setMode('sleep');
   showProp('zzz', false);
   const spot = BED_POS;
   moveTo(spot.x, spot.z, 0.28, 'Walk', () => {
-    faceGoal = -0.5;
-    start('Sleep', true);
-    showProp('zzz', true);
+    // 자리에서 한 바퀴 빙 돌고 누움
+    startBase();
+    faceGoal = dog.rotation.y + 2.1;
+    after(0.85, () => { if (mode === 'sleep') faceGoal += 2.1; });
+    after(1.7, () => { if (mode === 'sleep') faceGoal = -0.5; });
+    after(2.4, () => { if (mode !== 'sleep') return; start('Sleep', true); if (!byItself) showProp('zzz', true); });
   });
 }
 function wakeUp() {
   showProp('zzz', false);
   setMode('wander');
-  wanderWait = 0.5;
+  wanderWait = 1.5;
+  autoSlept = false;
   startBase();
 }
 
@@ -1670,6 +2102,7 @@ function treatLanded() {
       treat.visible = false;
       setMode('wander'); wanderWait = 1;
       playOnce('Idle_HitReact_Left');
+      satisfy('hunger', 0.15); satisfy('play', 0.1);
       send('treatEaten');
     });
   });
@@ -1713,6 +2146,7 @@ function ballLanded() {
         turnTo(camera.position.x, camera.position.z);
         ball.position.set(dog.position.x + 0.05, 0.038, dog.position.z + (dogReach ? dogReach + 0.06 : 0.18));
         fetch.count++;
+        satisfy('play', 0.3);
         send('fetchReturned', { count: fetch.count });
         playOnce('Idle_HitReact_Right', 1, () => { fetch.state = 'ready'; showCursor('🎾'); startBase(); });
       });
@@ -1776,7 +2210,9 @@ function updateLeash(dt) {
   if (currentName !== anim && !once) start(anim, true);
   // 길과 나무가 흘러감
   const stopped = L.paused || L.potty === 'go' || L.potty === 'wait' || L.potty === 'clean';
-  let speed = stopped ? 0 : (L.potty === 'sniff' ? 0.3 : (L.pulling ? 1.3 : 0.75));
+  // 걷는 빠르기는 강아지 다리에 맞춤 (작은 강아지와는 천천히 걸음)
+  const pace = rig && rig.gait ? clamp(rig.gait.Walk * dog.scale.x * 1.35, 0.42, 0.75) : 0.75, run = rig && rig.gait ? clamp(rig.gait.Gallop * dog.scale.x * 1.4, 0.8, 1.3) : 1.3;
+  let speed = stopped ? 0 : (L.potty === 'sniff' ? 0.3 : (L.pulling ? run : pace));
   if (binStation.visible && binStation.position.z > -2.6 && binStation.position.z < 0.6) speed *= 0.5; // 수거함 앞에선 천천히
   if (spot.on) { spot.pos.z += speed * dt; if (spot.pos.z > 2.2) showSpot(false); }
   if (binStation.visible) {
@@ -1784,12 +2220,15 @@ function updateLeash(dt) {
     if (!cleanup.binsNear && binStation.position.z > -2.6) { cleanup.binsNear = true; send('binsNear'); }
     if (binStation.position.z > 2.4) { hideBins(); if (cleanup.carrying) send('binMissed'); }
   }
+  leashSpd = Math.hypot(speed, Math.abs(target.x - dog.position.x) * k / Math.max(dt, 1e-3) * 0.5);
+  updateTurn(dt);
   pathTex.offset.y += speed * dt * pathTex.repeat.y / 80;   // 길 길이 80m
   grassTex.offset.y += speed * dt * grassTex.repeat.y / 80;
   if (curbs[0]) curbs[0].offset.x += speed * dt * 2;
   for (const t of walkTrees) { t.position.z += speed * dt; if (t.position.z > 3) t.position.z -= 26; }
   // 리드줄 곡선
   const collar = new THREE.Vector3();
+  if (!(neckBone || headBone)) return;      // 강아지를 아직 불러오는 중
   (neckBone || headBone).getWorldPosition(collar);
   // 손: 카메라 기준 오른쪽 아래 (세로 화면이면 안쪽으로). 당기면 앞으로 끌려가고, 줄을 짧게 잡으면 몸 쪽으로
   const half = Math.tan(camera.fov * Math.PI / 360) * 0.7, tall = camera.aspect < 1;
@@ -2142,7 +2581,7 @@ function cancelSpecial() {
   leashState.on = false; leash.visible = false; hand.visible = false; clipRing.visible = false;
   salon.on = false; clearClips();
   bath.on = false; clearBubbles(); bath.wet = 0; bath.aim = null; bath.aiming = false; bath.out = false; bath.hop = null; bath.afterHop = null; bath.moving = false;
-  stopMove();
+  stopMove(); clearLife();
 }
 
 // ============================================================
@@ -2160,8 +2599,11 @@ function applyScene(id) {
   hemi.groundColor.set(outdoor ? 0x7aa055 : (sceneId === 'bath' ? 0xd5e6e3 : (sceneId === 'salon' ? 0xeedde2 : 0xcdb79a)));
   for (const k in PROPS) PROPS[k].el.style.visibility = sceneId === 'home' ? 'visible' : 'hidden';
   if (sceneId !== 'walk') { showSpot(false); leashState.potty = null; setCarry(false); hideBins(); cleanup.mode = null; }
+  emptyBowl.visible = true;
+  emptyBowl.position.y = rugTop(BOWL_POS.x, BOWL_POS.z);
   if (sceneId === 'home') {
     cancelSpecial();
+    if (autoSlept) { autoSlept = false; base = 'Idle'; }
     dog.position.set(0, 0, 0); dog.rotation.y = 0.35; faceGoal = 0.35;
     if (base === 'Sleep') goSleep(); else { setMode('wander'); wanderWait = 1.5; startBase(); }
   }
@@ -2289,7 +2731,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (mode === 'walk') { walkTap(e); return; }
   if (mode === 'bath' || mode === 'salon') return;
   const hit = dogHit(e);
-  if (hit && sceneId === 'home' && mode === 'wander') { stopMove(); turnTo(camera.position.x, camera.position.z); }
+  if (hit && sceneId === 'home' && mode === 'wander') { stopMove(); turnTo(camera.position.x, camera.position.z); life.glance = clock + 2; satisfy('play', 0.06); }
   send(hit ? 'tapDog' : 'tapGround', { x: nx, y: ny });
 });
 
@@ -2344,10 +2786,16 @@ let ballWanted = false;
 function showProp(name, on) {
   if (name === 'bowl') {
     bowl.visible = !!on;
+    emptyBowl.visible = true;
     if (on) {
-      const f = new THREE.Vector3(Math.sin(dog.rotation.y), 0, Math.cos(dog.rotation.y));
-      bowl.position.copy(dog.position).addScaledVector(f, dogReach ? dogReach + 0.03 : 0.27); bowl.position.y = 0;
+      if (sceneId === 'home' && (mode === 'wander' || nearPos(BOWL_POS, (dogReach || 0.2) + 0.25))) {      // 집에서는 늘 그 밥그릇에 밥을 담아 줌 (멀리 있으면 먹으러 걸어감)
+        bowl.position.copy(BOWL_POS).setY(emptyBowl.position.y); emptyBowl.visible = false; turnTo(BOWL_POS.x, BOWL_POS.z);
+      } else {
+        const f = new THREE.Vector3(Math.sin(dog.rotation.y), 0, Math.cos(dog.rotation.y));
+        bowl.position.copy(dog.position).addScaledVector(f, dogReach ? dogReach + 0.03 : 0.27); bowl.position.y = sceneId === 'home' ? rugTop(bowl.position.x, bowl.position.z) : 0;
+      }
       stopMove(); if (mode === 'wander') wanderWait = 4;
+      satisfy('hunger', 1);
     }
     return;
   }
@@ -2388,6 +2836,67 @@ function placeProps() {
 }
 
 // ============================================================
+// 소리 (petory.setSound, 기본 끔): 파일 없이 Web Audio 로 만든 작은 소리
+// 발소리·헥헥·오독오독 먹기·몸 털 때 귀 펄럭·하품·잘 때 숨소리·조를 때 낑낑
+// ============================================================
+const sfx = { on: false, ctx: null, out: null, noise: null, step: -1, next: 0, clip: '', yawn: -9, shake: false };
+function sfxInit() {
+  if (sfx.ctx) return;
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  sfx.ctx = new C(); sfx.out = sfx.ctx.createGain(); sfx.out.gain.value = 0.55; sfx.out.connect(sfx.ctx.destination);
+  const n = sfx.ctx.sampleRate * 2, b = sfx.ctx.createBuffer(1, n, sfx.ctx.sampleRate), d = b.getChannelData(0);
+  let pink = 0; for (let i = 0; i < n; i++) { pink = pink * 0.86 + (Math.random() * 2 - 1) * 0.14; d[i] = pink * 2.2 + (Math.random() * 2 - 1) * 0.25; }
+  sfx.noise = b;
+}
+// 걸러 낸 잡음 한 번: f=가운데 주파수, q, dur, gain, a=올라가는 시간, f2=끝 주파수(쓸어내림), am=떨림(Hz)
+function hiss({ f = 1000, q = 1, dur = 0.1, gain = 0.2, a = 0.005, f2 = null, type = 'bandpass', am = 0, at = 0 }) {
+  if (!sfx.on || !sfx.ctx) return;
+  const c = sfx.ctx, t = c.currentTime + at, src = c.createBufferSource(), flt = c.createBiquadFilter(), g = c.createGain();
+  src.buffer = sfx.noise; src.playbackRate.value = rand(0.9, 1.1);
+  flt.type = type; flt.frequency.setValueAtTime(f, t); flt.Q.value = q; if (f2) flt.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  let node = g;
+  if (am) { const lfo = c.createOscillator(), lg = c.createGain(), m = c.createGain(); lfo.frequency.value = am; lg.gain.value = 0.5; m.gain.value = 0.5; lfo.connect(lg).connect(m.gain); g.connect(m); node = m; lfo.start(t); lfo.stop(t + dur + 0.05); }
+  src.connect(flt).connect(g); node.connect(sfx.out);
+  src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.05);
+}
+// 낑낑: 높은 소리가 살짝 떨리며 오르내림 (아주 작게)
+function whine() {
+  if (!sfx.on || !sfx.ctx) return;
+  const c = sfx.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(), flt = c.createBiquadFilter(), vib = c.createOscillator(), vg = c.createGain();
+  const f0 = rand(780, 980) / Math.sqrt(dog.scale.x), dur = rand(0.45, 0.7);
+  o.type = 'triangle'; o.frequency.setValueAtTime(f0 * 0.9, t); o.frequency.linearRampToValueAtTime(f0 * 1.12, t + dur * 0.4); o.frequency.linearRampToValueAtTime(f0 * 0.82, t + dur);
+  vib.frequency.value = 7; vg.gain.value = f0 * 0.018; vib.connect(vg).connect(o.frequency);
+  flt.type = 'bandpass'; flt.frequency.value = f0 * 1.3; flt.Q.value = 2;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.06); g.gain.setValueAtTime(0.05, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(flt).connect(g).connect(sfx.out); o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
+  hiss({ f: f0 * 1.6, q: 3, dur, gain: 0.012, a: 0.05 });
+}
+function updateSound(dt) {
+  if (!sfx.on || !sfx.ctx || !rig || !rig.real) return;
+  const n = currentName, a = rig.playing, small = 1 / Math.sqrt(dog.scale.x);
+  // 발소리: 걷기·달리기 클립 한 바퀴에 네 번
+  const walking = (n === 'Walk' || n === 'Gallop' || stepTurn) && a && (mode === 'walk' || moveSpd > 0.03 || stepTurn);
+  if (walking) {
+    const k = Math.floor(a.time / a.getClip().duration * 4) % 4;
+    if (k !== sfx.step) {
+      sfx.step = k;
+      const outdoor = sceneId === 'walk' || sceneId === 'yard', stone = sceneId === 'walk', run = n === 'Gallop';
+      hiss({ f: (stone ? 2600 : outdoor ? 900 : 1800) * small * rand(0.85, 1.15), q: stone ? 1.4 : 0.8, dur: stone ? 0.035 : 0.05, gain: (run ? 0.09 : 0.05) * (outdoor && !stone ? 0.8 : 1), a: 0.002 });
+    }
+  } else sfx.step = -1;
+  if (clock < sfx.next) return;
+  const m = moodNow();
+  if (n === 'Eating') { hiss({ f: rand(2200, 3800), q: 1.2, dur: 0.05, gain: 0.08, a: 0.002 }); if (Math.random() < 0.5) hiss({ f: rand(1500, 2500), q: 2, dur: 0.03, gain: 0.05, at: 0.04 }); sfx.next = clock + rand(0.12, 0.26); }
+  else if (n === 'Sleep') { hiss({ f: 380, q: 0.7, dur: 1.4, gain: 0.03, a: 0.6, type: 'lowpass' }); sfx.next = clock + 3.9; }
+  else if (m.tongue && !once) { hiss({ f: 1300 * small, q: 1.5, dur: 0.13, gain: 0.035, a: 0.02, f2: 1000 * small }); hiss({ f: 1100 * small, q: 1.5, dur: 0.12, gain: 0.03, a: 0.02, at: 0.16 }); sfx.next = clock + 0.33; }
+  else sfx.next = clock + 0.1;
+  if (n === 'Shake' && !sfx.shake) { sfx.shake = true; hiss({ f: 700, q: 0.6, dur: 0.9, gain: 0.1, a: 0.05, am: 13, type: 'lowpass' }); }
+  if (n !== 'Shake') sfx.shake = false;
+  if (yawnAt !== sfx.yawn && clock >= yawnAt && clock - yawnAt < 0.5) { sfx.yawn = yawnAt; hiss({ f: 900 * small, q: 0.9, dur: 1.4, gain: 0.05, a: 0.35, f2: 420 * small }); }
+}
+
+// ============================================================
 // 매 프레임
 // ============================================================
 let last = performance.now(), clock = 0, blinkAt = 3, blinkT = -1;
@@ -2403,7 +2912,10 @@ function frame(now) {
   last = now; clock += dt;
   updatePose(dt);
 
-  if (sceneId === 'home' && mode === 'wander' && !faceCam) homeWander(dt);
+  runTimers();
+  updateNeeds(dt);
+  if (sceneId === 'home') emptyBowl.position.y = rugTop(BOWL_POS.x, BOWL_POS.z);
+  if (sceneId === 'home' && mode === 'wander' && !faceCam) homeLife(dt);
   if (mode !== 'walk') updateMove(dt);
   updateLeash(dt);
 
@@ -2439,6 +2951,7 @@ function frame(now) {
   for (const b of bubbles) b.position.y += Math.sin(clock * 3 + b.userData.phase) * 0.0004;
   if (water) water.position.y = 0.12 + Math.sin(clock * 2) * 0.004;
 
+  updateSound(dt);
   updateCamera(dt);
   placeProps();
   placeSolids();
@@ -2453,7 +2966,13 @@ window.petory = {
   play: (name, opts = {}) => {
     if (opts.base) base = opts.base;
     if (mode === 'wander') { stopMove(); wanderWait = 3; }
-    if (name === 'Eating' || name.startsWith('Idle_HitReact')) turnTo(camera.position.x, camera.position.z);
+    if (name === 'Eating' && bowl.visible && sceneId === 'home' && mode === 'wander' && !nearPos(bowl.position, (dogReach || 0.2) + 0.12)) {
+      const [x, z] = standBy(bowl.position, 0.02), reps = opts.repetitions || 1;      // 밥그릇까지 걸어가서 먹음
+      moveTo(x, z, 0.55, 'Walk', () => { turnTo(bowl.position.x, bowl.position.z); playOnce('Eating', reps); });
+      return;
+    }
+    if (name === 'Eating' && bowl.visible) turnTo(bowl.position.x, bowl.position.z);
+    else if (name === 'Eating' || name.startsWith('Idle_HitReact')) turnTo(camera.position.x, camera.position.z);
     playOnce(name, opts.repetitions || 1);
   },
   loop: (name) => { base = name; once = false; start(name, true); },
@@ -2488,7 +3007,7 @@ window.petory = {
   pottySniff: () => { leashState.potty = 'sniff'; leashState.pulling = false; },
   pottyGo: () => { leashState.potty = 'go'; },
   pottyDone: (poop) => {
-    leashState.potty = 'wait';
+    leashState.potty = 'wait'; satisfy('potty', 1);
     spot.el.textContent = poop ? '💩' : '💧';
     spot.pos.set(dog.position.x + 0.02, 0.02, dog.position.z + 0.14);
     showSpot(true);
@@ -2504,6 +3023,31 @@ window.petory = {
   startSalon: (long) => startSalon(!!long),
   salonTurn: () => { if (sceneId === 'salon') faceGoal = (faceGoal ?? dog.rotation.y) + Math.PI / 2; },
   get busy() { return once; },
+  // 스스로 지내기: 집에서 혼자 놀고, 욕구(hunger walk play sleep potty)가 차면 조르며 need 이벤트를 보냄.
+  // speed: 욕구가 차는 빠르기 배율 (기본 1 = 몇 분 안에 조름)
+  setAuto: (on, speed) => { auto = !!on; if (speed > 0) needSpeed = speed; if (!auto) { ask = null; askFace = null; } },
+  // 앱의 상태 수치로 욕구를 맞춤: { hunger: 0~1, ... } (1 = 몹시 원함). setAuto 가 꺼져 있어도 이벤트는 보냄
+  setNeeds: (obj) => { for (const k in obj || {}) if (k in needs) needs[k] = clamp(+obj[k] || 0, 0, 1); for (const k in needs) { const lv = needs[k], st = lv >= 0.92 ? 2 : lv >= 0.7 ? 1 : 0; if (st > (asked[k] || 0)) { asked[k] = st; send('need', { need: k, level: Math.round(lv * 100) / 100 }); } else if (asked[k] && lv < 0.45) { asked[k] = 0; send('needMet', { need: k }); if (ask === k) { ask = null; askFace = null; } } } },
+  // 돌봄을 받았음 (욕구를 amount 만큼 낮춤, 기본 전부)
+  satisfy: (need, amount) => satisfy(need, amount == null ? 1 : amount),
+  // 하품 한 번
+  yawn: () => { yawnAt = clock; },
+  // 스스로 하는 몸짓을 바로 시킴: 'sit' 'lie' 'beg' 'scratch' 'stretch' 'shake' 'sniff' 'yawn' 'glance' (집에서 돌아다닐 때만)
+  act: (name) => {
+    if (sceneId !== 'home' || mode !== 'wander') return;
+    stopMove(); life.sniff = false;
+    const L = { sit: 'Sit', lie: 'Lie', beg: 'Beg' }[name], O = { scratch: 'Scratch', stretch: 'Stretch', shake: 'Shake', sniff: 'Sniff' }[name];
+    if (L) { start(L, true); wanderWait = rand(8, 12); }
+    else if (O) { playOnce(O); wanderWait = rand(2, 4); }
+    else if (name === 'yawn') yawnAt = clock;
+    else if (name === 'glance') { turnTo(...camXZ()); life.glance = clock + 3; wanderWait = 4; }
+    lifeAct(name);
+  },
+  // 소리 켜기/끄기 (기본 끔). 브라우저 규칙상 사용자가 누른 뒤에 켜야 들림
+  setSound: (on) => { sfx.on = !!on; if (sfx.on) { sfxInit(); if (sfx.ctx && sfx.ctx.state === 'suspended') sfx.ctx.resume(); } },
+  // 테스트용: 몸 돌리기, 지금 상태
+  debugTurn: (a) => { faceGoal = a; },
+  debugState: () => ({ dark: rig && rig.face ? +rig.face.u.uDark.value.toFixed(2) : null, noseY: rig && rig.nose ? +rig.nose.getWorldPosition(new THREE.Vector3()).y.toFixed(3) : null, look: rig && rig.look ? [+rig.look.x.toFixed(2), +rig.look.y.toFixed(2)] : null, needs: { ...needs }, ask, auto, mode, scene: sceneId, anim: currentName, base, move: !!move, moveSpd: +moveSpd.toFixed(3), gait: rig && rig.gait, timeScale: rig && rig.playing ? +rig.playing.timeScale.toFixed(2) : null, life: life.last }),
 };
 window.addEventListener('message', e => {
   const c = e.data && e.data.petoryCall;

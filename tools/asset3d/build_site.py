@@ -4,7 +4,7 @@ here = os.path.dirname(os.path.abspath(__file__)); src = os.path.join(here, '../
 os.makedirs(out, exist_ok=True)
 for f in os.listdir(src):
     if f != 'stage.html': shutil.copy(os.path.join(src, f), out)
-s = open(os.path.join(src, 'stage.html'), encoding='utf-8').read(); ui = open(os.path.join(here, 'site_ui.html'), encoding='utf-8').read()
+s = open(os.path.join(src, 'stage.html'), encoding='utf-8').read(); ui = open(os.path.join(here, 'site_ui.html'), encoding='utf-8').read().replace('/*COST*/', open(os.path.join(here, 'cost.js'), encoding='utf-8').read())
 def put(a, b):
     global s; assert s.count(a) == 1, a; s = s.replace(a, b)
 put('<title>Petorial Stage</title>', """<title>펫토리얼 3D 강아지</title>

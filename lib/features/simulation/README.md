@@ -41,12 +41,22 @@ assets/simulation/stage/stage.html  three.js 장면 + 미니게임 + 강아지(�
 - 강아지: `dog_<견종>.glb` 20종 (실사 모델 + 뼈대 + 동작). `glb.js` 로 읽고 `buildRealDog` 가 털 셸을 입힘. 크기·털 길이는 `REAL`, 동작 이름은 `ANIMS`(시간·콜백)와 GLB 클립을 `CLIP` 으로 연결. GLB 를 못 읽으면 `BREEDS` 값으로 만든 도형 강아지가 대신 나옴. 견종 특성(비용·활동량)은 `data/breeds.dart`.
 - 표정: `petory.setMood('smile'|'happy'|'sad'|'angry'|'sulky'|'flustered'|'hungry'|'sleepy'|null, 약하게)`. 값은 `MOODS`, 견종별 눈·입 자리는 `FACE`. 앱에서는 `_syncStage` 가 상태 수치에 맞춰 부름. `petory.lookFace(true)` 는 얼굴 가까이 보기.
   턱·입꼬리·윗입술·눈썹·귀는 정점을 실제로 움직임(`FACE_GLSL`). 입 자리·길이(jl)·너비(jw)는 `FACE` 에서 견종별로 조절.
+  눈은 원본 사진 그대로 쓰고 눈꺼풀만 덮음. 화난 얼굴은 이빨 없이 눈썹·귀·콧등으로 표현. 얼굴 텍스처를 다시 만드는 법은 `tools/asset3d/face/README.md`.
 - 잠자기: 방석(`BED_POS`)에 올라가 몸을 말고 잠. 각도는 `CURL`. 카펫·방석 높이만큼 강아지를 올림(`rugTop`, `bedTop`).
 - 화면을 가리는 창이 있으면 `petory.setInset(오른쪽px, 아래px)` 로 알려 주면 강아지와 손이 그 뒤로 숨지 않음.
 - 야외: 원경 `tex_park.jpg`, 나무·관목은 `tex_leaf.png` 카드로 코드에서 만듦. 리드줄 쥔 손은 `prop_hand.glb` (`tools/asset3d/make_hand.py`).
-- 웹 체험판: `python tools/asset3d/build_site.py 나갈폴더` → main 의 `demo/3d/` 에 넣으면 https://window7458.github.io/Petorial/3d/ 로 배포됨.
+- 웹 체험판: `python tools/asset3d/build_site.py 나갈폴더` → main 의 `demo/3d/` 에 넣으면 https://window7458.github.io/Petorial/3d/ 로 배포됨. 주소 뒤에 `?breed=labrador&scene=walk` 처럼 견종(`dog_<견종>`)과 장면(home yard walk bath salon)을 붙여 열 수 있음, `&auto=0` 이면 조르기 끔. 체험판은 조르기가 켜져 있고, 조를 때 왼쪽 위에 작은 말풍선("배고파 보여요 — 밥 주기")이 떠서 누르면 그 돌봄을 함. 오른쪽 위(가로 화면은 왼쪽 아래) "소리" 버튼.
 - 소품·바닥: `prop_*.glb` 는 `useProp` 이 도형 가구 자리에 끼워 넣음, 바닥·벽 사진은 `tex_*.jpg`. 새 GLB 는 `tools/asset3d/pack_app.py` 로 줄여서 이 폴더에 바로(하위 폴더 없이) 넣음 (모바일 서버가 파일 이름만 봄).
-- 장면(집·마당·산책로·욕실)은 `stage.html` 안에서 three.js 도형으로 만듦. 집에서는 강아지가 스스로 돌아다님(`homeWander`).
+- 장면(집·마당·산책로·욕실)은 `stage.html` 안에서 three.js 도형으로 만듦. 집에서는 강아지가 스스로 지냄(`homeLife`): 돌아다니기·킁킁·앉기(`Sit`)·눕기(`Lie`)·뒷발로 긁기(`Scratch`)·기지개(`Stretch`)·몸 털기(`Shake`)·하품·보호자 쳐다보기·장난감 바구니/밥그릇 들르기. 앱이 `setBase` 로 다른 기본 동작(아픔 등)을 정하면 예전처럼 느긋하게 걷기만 함.
+- 욕구와 조르기: `petory.setAuto(true, 빠르기)` 를 켜면 hunger·walk·play·sleep·potty 가 시간이 지나며 차오르고(0~1), 0.7 을 넘으면 강아지가 조름 — 배고프면 밥그릇(`BOWL_POS`) 앞에 앉아 보호자와 그릇을 번갈아 봄, 산책·놀이는 보호자 앞으로 와서 엎드려 기지개(놀자 자세)·깡충, 졸리면 하품하고 눕다가 더 졸리면 방석으로 가서 한 바퀴 돌고 잠(다 자면 스스로 일어남), 배변은 킁킁대며 맴돎. 기본은 꺼짐(앱의 상태 수치를 쓰려면 `setNeeds` 로 넣어 주면 됨).
+  - 부르는 것: `setAuto(on, speed)`, `setNeeds({hunger:0.8, ...})`, `satisfy(need, amount)`, `act('sit'|'lie'|'beg'|'scratch'|'stretch'|'shake'|'sniff'|'yawn'|'glance')`, `yawn()`, `setSound(on)`
+  - 받는 이벤트: `need{need, level}` (0.7·0.92 를 넘을 때 한 번씩), `needMet{need}` (0.45 아래로 내려가면), `life{act, need?}` (지금 하는 몸짓: wander sniff sit lie scratch stretch shake glance toy bowl ask sleep wake)
+  - 저절로 채워지는 것: 밥그릇 `showProp('bowl', true)` → hunger, 간식 → hunger·play 조금, 공 물어 오기·쓰다듬기 → play, 산책 → walk·potty, `pottyDone` → potty, 잠 → sleep.
+  - 집에서 밥을 주면 늘 밥그릇 자리에 담기고, 강아지가 멀리 있으면 `play('Eating')` 때 걸어가서 먹음.
+- 움직임: 몸이 보는 쪽으로만 걷고(크게 돌 땐 제자리에서 발을 떼며 돎), 속도는 서서히 붙고 도착 전에 줄어듦. 걷기·달리기 클립의 제 속도를 GLB 에서 재서(`measureGait`) 실제 속도에 맞춰 빠르기를 바꾸므로 발이 미끄러지지 않음. 같은 이동 안에서 속도에 따라 걷기 ↔ 달리기. 고개가 갈 쪽·공·간식·보호자를 먼저 봄(`gazeTarget`, `lookFx`), 꼬리는 기분에 따라 빠르기·폭·높이가 바뀜(`bodyFx`). 산책길 빠르기도 강아지 다리 길이에 맞춤.
+- 까만 개(래브라도·믹스·보더 콜리 등): 눈 둘레 털색으로 까만 정도(`uDark`)를 재서 털 윤기, 비스듬한 면의 은은한 테두리 빛, 눈 아래 물기, 주둥이·눈썹 둘레 명암을 조금 더함(그린 무늬 없음).
+- 테스트용: `petory.debugState()` (욕구·동작·걸음 빠르기 등 지금 상태), `petory.debugTurn(각도)`.
+- 소리: `petory.setSound(true)` (기본 끔). 파일 없이 Web Audio 로 만든 발소리·헥헥·먹는 소리·몸 털 때 펄럭·하품·잘 때 숨소리·조를 때 작은 낑낑.
 - 건강 관련 이벤트(`medical: true`)는 결과 화면에 "진단 아님, 병원 방문" 안내가 자동으로 붙음. 수의사 감수 전 정보라 출처 확인 필요.
 
 ## B영역(공통)과 맞출 것
@@ -54,3 +64,5 @@ assets/simulation/stage/stage.html  three.js 장면 + 미니게임 + 강아지(�
 - `lib/app/app.dart` 는 지금 바로 시뮬레이션 화면을 띄움 → 스플래시·온보딩·모드 선택이 생기면 연결.
 - `lib/core/theme/app_theme.dart` 색·글꼴은 임시값 → 공통 디자인 시스템으로 교체.
 - `SimulationHomeScreen(controller: ...)` 로 컨트롤러를 바깥에서 넣을 수 있음 (하단 내비 등에서 공유할 때).
+
+- 양육비(웹 체험판): 계산은 `tools/asset3d/cost.js`(`PetCost`). 밥·간식·미용·병원·날짜 보내기에 따라 견종별로 누적. 진료비는 2025년 농식품부 전국 평균, 사료 1kg 값과 미용비는 가정값. 앱(Flutter)에는 아직 없음.
