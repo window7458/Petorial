@@ -9,6 +9,7 @@ import '../../core/state/app_state.dart';
 import '../../core/state/notification_center.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
+import '../tutorial/tutorial_progress.dart';
 
 /// 설정: 알림, 모드, 프로필, 반려견, 데이터 관리
 class SettingsScreen extends StatelessWidget {
@@ -43,7 +44,9 @@ class SettingsScreen extends StatelessWidget {
     final center = context.read<NotificationCenter>();
     await center.clearAll();
     if (!context.mounted) return;
+    final tutorial = context.read<TutorialProgress>();
     await context.read<AppState>().resetAll();
+    tutorial.reload();
     center.reloadFromStore();
     if (context.mounted) context.go('/onboarding');
   }
