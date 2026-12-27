@@ -51,6 +51,9 @@ class AppState extends ChangeNotifier {
         _dogs.firstOrNull;
   }
 
+  String get adoptionEntry =>
+      realDogs.isEmpty ? '/dogs/new?first=1' : '/post/roadmap';
+
   List<Dog> get realDogs => _dogs.where((d) => !d.isVirtual).toList();
   List<Dog> get virtualDogs => _dogs.where((d) => d.isVirtual).toList();
 
@@ -90,8 +93,7 @@ class AppState extends ChangeNotifier {
     _mode = mode;
     // 모드에 맞지 않는 강아지를 보고 있었으면 맞는 강아지로 바꿔요.
     final current = activeDog;
-    if (current != null &&
-        current.isVirtual != (mode == AppMode.preAdoption)) {
+    if (current != null && current.isVirtual != (mode == AppMode.preAdoption)) {
       final match = _dogs
           .where((d) => d.isVirtual == (mode == AppMode.preAdoption))
           .firstOrNull;
@@ -166,8 +168,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _saveDogs() async {
-    await _store.setJson(
-        StoreKeys.dogs, _dogs.map((d) => d.toJson()).toList());
+    await _store.setJson(StoreKeys.dogs, _dogs.map((d) => d.toJson()).toList());
     if (_activeDogId != null) {
       await _store.setString(StoreKeys.activeDogId, _activeDogId!);
     } else {

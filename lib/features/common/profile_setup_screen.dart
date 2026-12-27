@@ -47,7 +47,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (widget.editing && context.canPop()) {
       context.pop();
     } else {
-      context.go(state.mode?.homePath ?? AppMode.preAdoption.homePath);
+      context.go(state.mode == AppMode.postAdoption
+          ? state.adoptionEntry
+          : AppMode.preAdoption.homePath);
     }
   }
 
@@ -158,8 +160,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 children: [
                   IconButton.outlined(
                     onPressed: _p.householdSize > 1
-                        ? () => setState(() => _p = _p.copyWith(
-                            householdSize: _p.householdSize - 1))
+                        ? () => setState(() => _p =
+                            _p.copyWith(householdSize: _p.householdSize - 1))
                         : null,
                     icon: const Icon(Icons.remove),
                   ),
@@ -171,8 +173,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   ),
                   IconButton.outlined(
                     onPressed: _p.householdSize < 10
-                        ? () => setState(() => _p = _p.copyWith(
-                            householdSize: _p.householdSize + 1))
+                        ? () => setState(() => _p =
+                            _p.copyWith(householdSize: _p.householdSize + 1))
                         : null,
                     icon: const Icon(Icons.add),
                   ),

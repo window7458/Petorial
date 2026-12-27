@@ -17,10 +17,15 @@ import '../../core/widgets/widgets.dart';
 /// - 입양 전 가상 강아지는 `/match`(견종 찾기)에서 만들고, 여기서는 고치기만 해요
 /// - `/dogs/:id/edit` 수정
 class DogFormScreen extends StatefulWidget {
-  const DogFormScreen({super.key, this.dogId, this.virtual = false});
+  const DogFormScreen(
+      {super.key,
+      this.dogId,
+      this.virtual = false,
+      this.firstAdoption = false});
 
   final String? dogId;
   final bool virtual;
+  final bool firstAdoption;
 
   @override
   State<DogFormScreen> createState() => _DogFormScreenState();
@@ -166,7 +171,9 @@ class _DogFormScreenState extends State<DogFormScreen> {
       await state.selectDog(saved.id);
     }
     if (!mounted) return;
-    if (context.canPop()) {
+    if (widget.firstAdoption) {
+      context.go('/post/roadmap');
+    } else if (context.canPop()) {
       context.pop();
     } else {
       context.go(state.mode?.homePath ?? '/');
@@ -188,12 +195,13 @@ class _DogFormScreenState extends State<DogFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _isEdit
-        ? '반려견 정보 수정'
-        : (_virtual ? '가상 강아지 만들기' : '반려견 등록');
+    final title = _isEdit ? '반려견 정보 수정' : (_virtual ? '가상 강아지 만들기' : '반려견 등록');
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
+        leading: widget.firstAdoption
+            ? BackButton(onPressed: () => context.go('/mode'))
+            : null,
         actions: [
           if (_isEdit)
             IconButton(
@@ -208,6 +216,19 @@ class _DogFormScreenState extends State<DogFormScreen> {
         child: ListView(
           padding: AppSpacing.page.copyWith(top: 8, bottom: 24),
           children: [
+            if (widget.firstAdoption) ...[
+              ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Image.asset('assets/welcome/after.webp',
+                      height: 146,
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(0, -.5))),
+              const SizedBox(height: 18),
+              const Text('우리 강아지를 소개해 주세요',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16)
+            ],
             Center(
               child: GestureDetector(
                 onTap: _photoSheet,
@@ -216,7 +237,8 @@ class _DogFormScreenState extends State<DogFormScreen> {
                     DogAvatar(
                       photoBase64: _photo,
                       size: 112,
-                      dog: Dog(id: '', name: '', breed: '', isVirtual: _virtual),
+                      dog:
+                          Dog(id: '', name: '', breed: '', isVirtual: _virtual),
                     ),
                     Positioned(
                       right: 0,
@@ -259,10 +281,12 @@ class _DogFormScreenState extends State<DogFormScreen> {
                     DropdownMenuItem(value: b, child: Text(b)),
                 ],
                 // 체험 중인 강아지의 견종은 처음 고른 그대로예요
-                onChanged: _virtual ? null : (v) => setState(() {
-                  _breed = v;
-                  _size = commonBreeds[v] ?? _size;
-                }),
+                onChanged: _virtual
+                    ? null
+                    : (v) => setState(() {
+                          _breed = v;
+                          _size = commonBreeds[v] ?? _size;
+                        }),
                 validator: (v) => v == null ? '견종을 골라 주세요' : null,
               ),
             ),
@@ -335,8 +359,8 @@ class _DogFormScreenState extends State<DogFormScreen> {
               child: TextFormField(
                 controller: _memo,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                    hintText: '알레르기, 성격, 특이사항 등을 적어 두세요'),
+                decoration:
+                    const InputDecoration(hintText: '알레르기, 성격, 특이사항 등을 적어 두세요'),
               ),
             ),
           ],
@@ -345,7 +369,11 @@ class _DogFormScreenState extends State<DogFormScreen> {
       bottomNavigationBar: BottomActionBar(
         child: PetorialPrimaryButton(
           key: const ValueKey('dog-save'),
-          label: _isEdit ? '저장' : '등록하기',
+          label: _isEdit
+              ? '저장'
+              : widget.firstAdoption
+                  ? '첫 주 로드맵 보기'
+                  : '등록하기',
           loading: _saving,
           onPressed: _save,
         ),
@@ -373,7 +401,9 @@ class _DateField extends StatelessWidget {
         child: Text(
           value == null ? placeholder : Fmt.date(value!),
           style: TextStyle(
-              color: value == null ? AppColors.textSecondary : AppColors.textPrimary),
+              color: value == null
+                  ? AppColors.textSecondary
+                  : AppColors.textPrimary),
         ),
       ),
     );

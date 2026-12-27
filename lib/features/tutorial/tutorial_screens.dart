@@ -6,10 +6,10 @@ import 'package:provider/provider.dart';
 import '../../core/state/app_state.dart';
 import 'tutorial_progress.dart';
 
-const ink = Color(0xff52351f);
-const leaf = Color(0xff696d39);
-const paper = Color(0xfffff5e3);
-const line = Color(0xffdfcba9);
+const ink = Color(0xff31251d);
+const leaf = Color(0xffa44e20);
+const paper = Color(0xfffbf6ee);
+const line = Color(0xfff2e8dc);
 const lessons = [
   (
     '첫날',
@@ -89,14 +89,16 @@ class _TutorialScreenState extends State<TutorialScreen> {
         builder: (ctx) => Scaffold(
           backgroundColor: paper,
           body: SafeArea(
-            child: CustomPaint(
-              painter: const Grain(),
+            child: SizedBox.expand(
               child: ListView(
                 children: [
                   Stack(
                     alignment: Alignment.center,
                     children: [
-                      heading('실천 미션', lesson.$1),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Text('실천 미션  ·  ${lesson.$1}', style: subhead),
+                      ),
                       const Positioned(
                         left: 6,
                         top: 14,
@@ -156,286 +158,419 @@ class _TutorialScreenState extends State<TutorialScreen> {
     await context.read<TutorialProgress>().toggle(i);
   }
 
+  String query = '';
   Widget stamp(String value) => CircleAvatar(
-    radius: 14,
-    backgroundColor: leaf,
-    child: Text(
-      value,
-      style: const TextStyle(
-        fontFamily: 'serif',
-        color: paper,
-        fontWeight: FontWeight.bold,
-      ),
-    ),
-  );
-  Widget action(String text, VoidCallback tap) => FilledButton.icon(
-    style: FilledButton.styleFrom(
-      backgroundColor: leaf,
-      foregroundColor: paper,
-      minimumSize: const Size(0, 52),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-    ),
-    onPressed: tap,
-    icon: const Icon(Icons.pets, size: 17),
-    label: Text(
-      text,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-    ),
-  );
-  Widget row(int i, {String? question}) => Column(
-    children: [
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        minVerticalPadding: 10,
-        leading: sprite([6, 8, 3, 3, 8, 8, 7][i], 48, 47),
-        title: Text(
-          question ?? lessons[i].$2,
-          style: const TextStyle(
-            color: ink,
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-          ),
+        radius: 14,
+        backgroundColor: lavender,
+        child: Text(value, style: caption),
+      );
+  Widget action(String text, VoidCallback tap) => FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: leaf,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(0, 54),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
         ),
-        subtitle: question == null ? Text(lessons[i].$1, style: caption) : null,
-        trailing: Icon(
-          done.contains(i) ? Icons.check_circle : Icons.chevron_right,
-          color: leaf,
-          size: 21,
-        ),
-        onTap: () => detail(i),
-      ),
-      const Divider(height: 1, color: line),
-    ],
-  );
-
-  Widget home(int next) => ListView(
-    children: [
-      heading('오늘의 돌봄', name.isEmpty ? '입양 첫 주' : '$name의 첫 주'),
-      scene(0),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(22, 16, 22, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        onPressed: tap,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              done.length == 7
-                  ? '첫 주 미션을 모두 마쳤어요'
-                  : '${lessons[next].$1}  ·  오늘의 미션',
-              style: caption,
+              text,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 5),
-            Text(lessons[next].$2, style: headline),
-            const SizedBox(height: 6),
-            Text(lessons[next].$4, style: body),
-            const SizedBox(height: 14),
-            action(
-              done.length == 7 ? '마지막 활동 돌아보기' : '미션 시작하기',
-              () => detail(next),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Expanded(child: Text('첫 주 여정', style: subhead)),
-                TextButton(
-                  onPressed: () => context.go('/post/roadmap'),
-                  child: Text('로드맵  ${done.length}/7  ›', style: caption),
-                ),
-              ],
-            ),
-            for (int i = 0; i < 7; i++)
-              if (done.length == 7 || (!done.contains(i) && i != next)) row(i),
-            TextButton(
-              onPressed: () => context.go('/post/home/record'),
-              child: const Text('우리의 기록 보기  ›', style: caption),
-            ),
+            const SizedBox(width: 9),
+            const Icon(Icons.arrow_forward_rounded, size: 19),
           ],
         ),
+      );
+  Widget row(int i, {String? question}) {
+    const icons = [
+      Icons.bedtime_outlined,
+      Icons.rice_bowl_outlined,
+      Icons.water_drop_outlined,
+      Icons.waving_hand_outlined,
+      Icons.directions_walk_rounded,
+      Icons.sports_baseball_outlined,
+      Icons.favorite_border_rounded,
+    ];
+    const colors = [
+      0xff6653cc,
+      0xffd57139,
+      0xff287ecb,
+      0xffbf6630,
+      0xff198478,
+      0xff5262c4,
+      0xffce5488,
+    ];
+    final tint = Color(colors[i]);
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
+      horizontalTitleGap: 12,
+      leading: Container(
+        width: 41,
+        height: 41,
+        decoration: BoxDecoration(
+          color: tint.withAlpha(28),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Icon(icons[i], color: tint, size: 22),
       ),
-    ],
-  );
-  Widget guide() => ListView(
-    children: [
-      heading('돌봄 가이드', '입양 첫 주'),
-      scene(2),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('자주 묻는 질문', style: subhead),
-            const SizedBox(height: 8),
-            for (final (i, q) in [
-              '첫날 어디에서 재울까요?',
-              '밥그릇은 어디에 놓을까요?',
-              '배변 패드는 언제 보여줄까요?',
-              '이름을 불러도 반응이 없어요',
-              '하네스를 낯설어해요',
-              '어떤 장난감을 좋아할까요?',
-            ].indexed)
-              row(i, question: q),
-          ],
+      title: Text(
+        question ?? lessons[i].$2,
+        style: const TextStyle(
+          fontWeight: FontWeight.w600,
+          fontSize: 15,
+          letterSpacing: -.45,
+          color: ink,
         ),
       ),
-    ],
-  );
-  Widget pet() => ListView(
-    children: [
-      Stack(
-        alignment: Alignment.center,
-        children: [
-          heading('우리의 기록', '입양 첫 주'),
-          const Positioned(
-            left: 6,
-            top: 14,
-            child: BackButton(color: ink),
-          ),
-        ],
+      subtitle: question == null ? Text(lessons[i].$1, style: small) : null,
+      trailing: Icon(
+        done.contains(i)
+            ? Icons.check_circle_rounded
+            : Icons.chevron_right_rounded,
+        color: done.contains(i) ? leaf : const Color(0xffafb1be),
+        size: 21,
       ),
-      scene(3),
-      Padding(
-        padding: const EdgeInsets.all(22),
+      onTap: () => detail(i),
+    );
+  }
+
+  Widget group(List<Widget> rows) => Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(name.isEmpty ? '우리 강아지' : name, style: headline),
-                ),
-                IconButton(
-                  onPressed: () => context.push('/dogs'),
-                  tooltip: '반려견 정보',
-                  icon: const Icon(Icons.edit_outlined, color: ink),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text('첫 주 발자국  ·  ${done.length} / 7', style: caption),
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (int i = 0; i < 7; i++)
-                  Icon(
-                    Icons.pets,
-                    color: done.contains(i) ? leaf : line,
-                    size: 28,
-                  ),
-              ],
-            ),
-            const Divider(height: 42, color: line),
-            const Text('완료한 미션', style: subhead),
-            if (done.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 15),
-                child: action('첫 미션 만나기', () => detail(0)),
+            for (final (i, r) in rows.indexed) ...[
+              if (i > 0) const Divider(indent: 68, height: 1, color: line),
+              r,
+            ],
+          ],
+        ),
+      );
+  Widget page(List<Widget> children) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 120),
+        children: children,
+      );
+  Widget home(int next) => page([
+        Row(
+          children: [
+            const Icon(Icons.pets_rounded, color: leaf, size: 25),
+            const SizedBox(width: 7),
+            const Text(
+              'Petorial',
+              style: TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -1,
+                color: ink,
               ),
-            for (int i = 0; i < 7; i++)
-              if (done.contains(i)) row(i),
+            ),
+            const Spacer(),
+            IconButton(
+              onPressed: () => context.go('/post/my'),
+              tooltip: '마이펫',
+              icon: ClipOval(
+                child: SizedBox.square(dimension: 39, child: photo(3, 1)),
+              ),
+            ),
           ],
         ),
-      ),
-    ],
-  );
-  Widget map(int next) => Column(
-    children: [
-      Stack(
-        alignment: Alignment.center,
-        children: [
-          heading('첫 만남의 들판', '입양 첫 주'),
-          Positioned(
-            right: 18,
-            bottom: 10,
-            child: Text('${done.length} / 7', style: subhead),
-          ),
-        ],
-      ),
-      Expanded(
-        child: LayoutBuilder(
-          builder: (context, box) {
-            const points = [
-              Offset(.29, .822),
-              Offset(.69, .71),
-              Offset(.58, .58),
-              Offset(.36, .483),
-              Offset(.59, .36),
-              Offset(.84, .27),
-              Offset(.63, .193),
-            ];
-            final w = box.maxWidth;
-            final h = math.max(box.maxHeight, w * 1.57);
-            final x = points[next].dx * w, y = points[next].dy * h;
-            final right = x < w * .45;
-            return SingleChildScrollView(
-              reverse: true,
-              child: SizedBox(
-                height: h,
-                width: w,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: Image.asset('assets/tutorial/meadow.png', fit: BoxFit.fill),
+        const SizedBox(height: 18),
+        Text(name.isEmpty ? '오늘의 돌봄' : '$name의 하루', style: headline),
+        const SizedBox(height: 15),
+        Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Stack(
+                children: [
+                  AspectRatio(aspectRatio: 1.94, child: photo(0, 1.94)),
+                  Positioned(
+                    left: 15,
+                    top: 15,
+                    child: pill(
+                      done.length == 7
+                          ? '첫 주 완료'
+                          : '입양 첫 주  ·  ${lessons[next].$1}',
                     ),
-                    for (final (i, point) in points.indexed)
-                      Positioned(
-                        left: w * point.dx - 45,
-                        top: h * point.dy - 30,
-                        child: stone(i, next),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      lessons[next].$2,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -.7,
+                        color: ink,
                       ),
-                    if (done.length < 7) ...[
-                      Positioned(
-                        left: right ? x + 30 : x - 106,
-                        top: y - 54,
-                        child: IgnorePointer(
-                          child: Transform.flip(
-                            flipX: right,
-                            child: sprite(3, 78, 80),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: (w * [.08, .65, .64, .05, .11, .18, .49][next])
-                            .clamp(0.0, w - 129),
-                        top: y - [96, 95, 95, 96, 87, 62, 98][next],
-                        child: Transform.rotate(
-                          angle: -.08,
-                          child: GestureDetector(
-                            onTap: () => detail(next),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                sprite(4, 129, 69),
-                                SizedBox(
-                                  width: 92,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      lessons[next].$2.replaceFirst(' ', '\n'),
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        height: 1.15,
-                                        color: ink,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(lessons[next].$4, style: body),
+                    const SizedBox(height: 15),
+                    action(
+                      done.length == 7 ? '마지막 미션 보기' : '미션 시작하기',
+                      () => detail(next),
+                    ),
                   ],
                 ),
               ),
-            );
-          },
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            const Expanded(child: Text('첫 주 미션', style: subhead)),
+            TextButton(
+              onPressed: () => context.go('/post/roadmap'),
+              child: const Text('로드맵 보기  ›', style: caption),
+            ),
+          ],
+        ),
+        group([
+          for (final completed in [false, true])
+            for (int i = 0; i < 7; i++)
+              if (done.contains(i) == completed) row(i),
+        ]),
+        TextButton(
+            onPressed: () => context.go('/post/home/record'),
+            child: const Text('우리의 기록 보기  ›')),
+      ]);
+  Widget guide() {
+    const questions = [
+      '첫날 어디에서 재울까요?',
+      '밥그릇은 어디에 놓을까요?',
+      '배변 패드는 언제 보여줄까요?',
+      '이름을 불러도 반응이 없어요',
+      '하네스를 낯설어해요',
+      '어떤 장난감을 좋아할까요?',
+    ];
+    final results = [
+      for (final (i, q) in questions.indexed)
+        if (('$q ${lessons[i].$2} ${lessons[i].$3}').contains(query.trim()))
+          row(i, question: q),
+    ];
+    return page([
+      const Text('돌봄 가이드', style: headline),
+      const SizedBox(height: 18),
+      TextField(
+        onChanged: (v) => setState(() => query = v),
+        decoration: InputDecoration(
+          hintText: '식사, 배변, 하네스 검색',
+          prefixIcon: const Icon(Icons.search_rounded),
+          filled: true,
+          fillColor: const Color(0xfff5eadf),
+          border: OutlineInputBorder(
+            borderSide: BorderSide.none,
+            borderRadius: BorderRadius.circular(16),
+          ),
         ),
       ),
-    ],
-  );
+      const SizedBox(height: 18),
+      if (query.isEmpty) ...[
+        ClipRRect(
+          borderRadius: BorderRadius.circular(23),
+          child: AspectRatio(aspectRatio: 2.5, child: photo(2, 2.5)),
+        ),
+        const SizedBox(height: 22),
+      ],
+      Text(
+        query.isEmpty ? '자주 묻는 질문' : '검색 결과 ${results.length}개',
+        style: subhead,
+      ),
+      const SizedBox(height: 14),
+      if (results.isEmpty)
+        const Text('일치하는 질문이 없어요. 다른 단어로 검색해 보세요.', style: body)
+      else
+        group(results),
+    ]);
+  }
+
+  Widget pet() => ListView(
+        children: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              heading('우리의 기록', '입양 첫 주'),
+              const Positioned(
+                left: 6,
+                top: 14,
+                child: BackButton(color: ink),
+              ),
+            ],
+          ),
+          scene(3),
+          Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child:
+                          Text(name.isEmpty ? '우리 강아지' : name, style: headline),
+                    ),
+                    IconButton(
+                      onPressed: () => context.push('/dogs'),
+                      tooltip: '반려견 정보',
+                      icon: const Icon(Icons.edit_outlined, color: ink),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text('첫 주 발자국  ·  ${done.length} / 7', style: caption),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (int i = 0; i < 7; i++)
+                      Icon(
+                        Icons.pets,
+                        color: done.contains(i) ? leaf : line,
+                        size: 28,
+                      ),
+                  ],
+                ),
+                const Divider(height: 42, color: line),
+                const Text('완료한 미션', style: subhead),
+                if (done.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 15),
+                    child: action('첫 미션 만나기', () => detail(0)),
+                  ),
+                for (int i = 0; i < 7; i++)
+                  if (done.contains(i)) row(i),
+              ],
+            ),
+          ),
+        ],
+      );
+  Widget map(int next) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: '홈으로 돌아가기',
+                  onPressed: () => context.go('/mode'),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
+                ),
+                const Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text('첫 만남의 들판', style: headline),
+                  ),
+                ),
+                pill('${done.length} / 7'),
+              ],
+            ),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                const points = [
+                  Offset(.29, .822),
+                  Offset(.69, .71),
+                  Offset(.58, .58),
+                  Offset(.36, .483),
+                  Offset(.59, .36),
+                  Offset(.84, .27),
+                  Offset(.63, .193),
+                ];
+                final w = box.maxWidth;
+                final h = math.max(box.maxHeight, math.max(675.0, w * 1.72));
+                final x = points[next].dx * w, y = points[next].dy * h;
+                final right = x < w * .45;
+                return SingleChildScrollView(
+                  reverse: true,
+                  child: SizedBox(
+                    height: h,
+                    width: w,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: Image.asset('assets/tutorial/meadow.png',
+                              fit: BoxFit.fill),
+                        ),
+                        for (final (i, point) in points.indexed)
+                          Positioned(
+                            left: w * point.dx - 45,
+                            top: h * point.dy - 30,
+                            child: stone(i, next),
+                          ),
+                        if (done.length < 7) ...[
+                          Positioned(
+                            left: right ? x + 30 : x - 106,
+                            top: y - 54,
+                            child: IgnorePointer(
+                              child: Transform.flip(
+                                flipX: right,
+                                child: sprite(3, 78, 80),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left:
+                                (w * [.08, .65, .64, .05, .11, .18, .49][next])
+                                    .clamp(0.0, w - 129),
+                            top: y - [96, 95, 95, 96, 87, 62, 98][next],
+                            child: Transform.rotate(
+                              angle: -.08,
+                              child: GestureDetector(
+                                onTap: () => detail(next),
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    sprite(4, 129, 69),
+                                    SizedBox(
+                                      width: 92,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          lessons[next]
+                                              .$2
+                                              .replaceFirst(' ', '\n'),
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            height: 1.15,
+                                            color: ink,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      );
   Widget stone(int i, int next) {
     final active = i == next && !done.contains(i);
     final size = active ? 91.0 : 80.0 - i * 3;
@@ -470,8 +605,8 @@ class _TutorialScreenState extends State<TutorialScreen> {
                 done.contains(i)
                     ? 0
                     : active
-                    ? 1
-                    : 2,
+                        ? 1
+                        : 2,
                 size,
                 size * .64,
               ),
@@ -480,7 +615,6 @@ class _TutorialScreenState extends State<TutorialScreen> {
                 child: Text(
                   '${i + 1}',
                   style: TextStyle(
-                    fontFamily: 'serif',
                     fontWeight: FontWeight.w900,
                     fontSize: size * .34,
                     color: active ? ink : paper,
@@ -508,15 +642,15 @@ class _TutorialScreenState extends State<TutorialScreen> {
   Widget build(BuildContext context) {
     final progress = context.watch<TutorialProgress>();
     done = progress.done;
-    name = context.watch<AppState>().activeDog?.name ?? '';
+    final dog = context.watch<AppState>().activeDog;
+    name = dog == null || dog.isVirtual ? '' : dog.name;
     return Scaffold(
       backgroundColor: paper,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 590),
-            child: CustomPaint(
-              painter: const Grain(),
+            child: SizedBox(
               child: switch (widget.page) {
                 TutorialPage.home => home(progress.next),
                 TutorialPage.roadmap => map(progress.next),
@@ -531,81 +665,57 @@ class _TutorialScreenState extends State<TutorialScreen> {
   }
 }
 
+const lavender = Color(0xfff9ecdc);
 const headline = TextStyle(
-  fontSize: 26,
-  fontWeight: FontWeight.w900,
+  fontSize: 28,
+  fontWeight: FontWeight.w800,
   color: ink,
-  letterSpacing: -.8,
+  letterSpacing: -1.1,
 );
 const subhead = TextStyle(
-  fontSize: 18,
-  fontWeight: FontWeight.bold,
+  fontSize: 19,
+  fontWeight: FontWeight.w700,
   color: ink,
+  letterSpacing: -.65,
 );
 const caption = TextStyle(
   fontSize: 14,
-  fontWeight: FontWeight.bold,
+  fontWeight: FontWeight.w700,
   color: leaf,
 );
-const body = TextStyle(fontSize: 16, height: 1.55, color: ink);
-Widget heading(String title, String subtitle) => Padding(
-  padding: const EdgeInsets.only(top: 7, bottom: 6),
-  child: Column(
-    children: [
-      const Icon(Icons.pets, color: ink, size: 18),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const RotatedBox(
-            quarterTurns: 3,
-            child: Icon(Icons.grass, color: leaf, size: 27),
-          ),
-          Flexible(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 11),
-              child: Text(title, style: headline),
-            ),
-          ),
-          const RotatedBox(
-            quarterTurns: 1,
-            child: Icon(Icons.grass, color: leaf, size: 27),
-          ),
-        ],
-      ),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const SizedBox(width: 53, child: Divider(color: ink)),
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              sprite(5, 118, 29),
-              SizedBox(
-                width: 88,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: paper,
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(width: 53, child: Divider(color: ink)),
-        ],
-      ),
-    ],
-  ),
+const small = TextStyle(fontSize: 13, color: Color(0xff737584));
+const body = TextStyle(
+  fontSize: 15,
+  height: 1.55,
+  letterSpacing: -.25,
+  color: Color(0xff525566),
 );
-Widget scene(int i) => AspectRatio(
-  aspectRatio: 2.72,
-  child: tile('scenes', 0, i / 4 + .002, 1, .246),
-);
+Widget pill(String text) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+      decoration: BoxDecoration(
+        color: const Color(0xfaffffff),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Text(text, style: caption),
+    );
+Widget scene(int i) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: AspectRatio(aspectRatio: 1.6, child: photo(i, 1.6)),
+      ),
+    );
+Widget photo(int i, double aspect) {
+  final h = .331 / aspect;
+  return tile(
+    'photos',
+    i % 2 * .5 + .001,
+    (i ~/ 2) * .5 + [.27, .23, .25, .244][i] - h / 2,
+    .496,
+    h,
+  );
+}
+
 Widget sprite(int i, double w, double h) {
   final top = [.077, .077, .077, .36, .424, .448, .73, .72, .75][i];
   final bottom = [.275, .275, .275, .64, .584, .56, .97, .95, .95][i];
@@ -617,43 +727,75 @@ Widget sprite(int i, double w, double h) {
 }
 
 Widget tile(String asset, double x, double y, double w, double h) => ClipRect(
-  child: LayoutBuilder(
-    builder: (_, box) => OverflowBox(
-      alignment: Alignment.topLeft,
-      minWidth: box.maxWidth / w,
-      maxWidth: box.maxWidth / w,
-      minHeight: box.maxHeight / h,
-      maxHeight: box.maxHeight / h,
-      child: FractionalTranslation(
-        translation: Offset(-x, -y),
-        child: Image.asset(
-          'assets/tutorial/$asset.png',
-          fit: BoxFit.fill,
-          excludeFromSemantics: true,
+      child: LayoutBuilder(
+        builder: (_, box) => OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: box.maxWidth / w,
+          maxWidth: box.maxWidth / w,
+          minHeight: box.maxHeight / h,
+          maxHeight: box.maxHeight / h,
+          child: FractionalTranslation(
+            translation: Offset(-x, -y),
+            child: Image.asset(
+              'assets/tutorial/$asset.png',
+              fit: BoxFit.fill,
+              excludeFromSemantics: true,
+            ),
+          ),
         ),
       ),
-    ),
-  ),
-);
-
-class Grain extends CustomPainter {
-  const Grain();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final random = math.Random(4);
-    final paint = Paint()..color = const Color(0x12653f1b);
-    for (int i = 0; i < size.width * size.height / 19; i++) {
-      canvas.drawCircle(
-        Offset(
-          random.nextDouble() * size.width,
-          random.nextDouble() * size.height,
-        ),
-        random.nextDouble() * .95,
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(Grain oldDelegate) => false;
-}
+    );
+Widget heading(String title, String subtitle) => Padding(
+      padding: const EdgeInsets.only(top: 7, bottom: 6),
+      child: Column(
+        children: [
+          const Icon(Icons.pets, color: ink, size: 18),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const RotatedBox(
+                quarterTurns: 3,
+                child: Icon(Icons.grass, color: leaf, size: 27),
+              ),
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                  child: Text(title, style: headline),
+                ),
+              ),
+              const RotatedBox(
+                quarterTurns: 1,
+                child: Icon(Icons.grass, color: leaf, size: 27),
+              ),
+            ],
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(width: 53, child: Divider(color: ink)),
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  sprite(5, 118, 29),
+                  SizedBox(
+                    width: 88,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        subtitle,
+                        style: const TextStyle(
+                          color: paper,
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 53, child: Divider(color: ink)),
+            ],
+          ),
+        ],
+      ),
+    );

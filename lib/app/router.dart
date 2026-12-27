@@ -70,6 +70,7 @@ String? setupRedirect(AppState s, String location) {
   }
 
   // 설정이 끝났는데 첫 진입 화면으로 가면 홈으로
+  if (location == Routes.mode) return null;
   if (setupPaths.contains(location)) return s.mode!.homePath;
 
   // 다른 모드의 탭으로 가려고 하면 지금 모드의 홈으로
@@ -108,15 +109,19 @@ StatefulShellRoute _modeShell(AppMode mode, List<TabSpec> featureTabs) {
   );
 }
 
-GoRouter createRouter(AppState appState, {String initialLocation = Routes.splash}) {
+GoRouter createRouter(AppState appState,
+    {String initialLocation = Routes.splash}) {
   return GoRouter(
     initialLocation: initialLocation,
     refreshListenable: appState.routeSignal,
-    redirect: (context, state) => setupRedirect(appState, state.matchedLocation),
+    redirect: (context, state) =>
+        setupRedirect(appState, state.matchedLocation),
     routes: [
       GoRoute(path: '/', redirect: (_, __) => Routes.splash),
       GoRoute(path: Routes.splash, builder: (_, __) => const SplashScreen()),
-      GoRoute(path: Routes.onboarding, builder: (_, __) => const OnboardingScreen()),
+      GoRoute(
+          path: Routes.onboarding,
+          builder: (_, __) => const OnboardingScreen()),
       GoRoute(path: Routes.mode, builder: (_, __) => const ModeSelectScreen()),
       GoRoute(
           path: Routes.modeChange,
@@ -133,7 +138,8 @@ GoRouter createRouter(AppState appState, {String initialLocation = Routes.splash
         // 가상 강아지는 견종 찾기에서만 만들어요
         redirect: (_, s) =>
             s.uri.queryParameters['virtual'] == '1' ? Routes.match : null,
-        builder: (_, __) => const DogFormScreen(),
+        builder: (_, s) =>
+            DogFormScreen(firstAdoption: s.uri.queryParameters['first'] == '1'),
       ),
       GoRoute(
         path: '/dogs/:id/edit',
@@ -142,14 +148,15 @@ GoRouter createRouter(AppState appState, {String initialLocation = Routes.splash
       GoRoute(
           path: Routes.notifications,
           builder: (_, __) => const NotificationCenterScreen()),
-      GoRoute(path: Routes.settings, builder: (_, __) => const SettingsScreen()),
+      GoRoute(
+          path: Routes.settings, builder: (_, __) => const SettingsScreen()),
       GoRoute(path: Routes.match, builder: (_, __) => const MatchScreen()),
       GoRoute(
         path: Routes.chat,
-        builder: (_, s) =>
-            CareChatScreen(question: s.uri.queryParameters['q']),
+        builder: (_, s) => CareChatScreen(question: s.uri.queryParameters['q']),
       ),
-      GoRoute(path: Routes.hospital, builder: (_, __) => const HospitalScreen()),
+      GoRoute(
+          path: Routes.hospital, builder: (_, __) => const HospitalScreen()),
       GoRoute(path: Routes.cost, builder: (_, __) => const CostLedgerScreen()),
       _modeShell(AppMode.preAdoption, simulationTabs),
       _modeShell(AppMode.postAdoption, tutorialTabs),
