@@ -43,7 +43,22 @@ class _DogStageViewState extends State<DogStageView> {
 
   @override
   Widget build(BuildContext context) {
-    return HtmlElementView.fromTagName(
+    // 터치는 앱이 받아서 넘겨 줘요. iframe 이 직접 받으면 메뉴 창 바깥을 눌러도 닫히지 않고
+    // 버튼이 안 눌리거나 밀어서 넘기기가 끊겨요.
+    void send(String type, PointerEvent e) {
+      if (!widget.controller.isReady) return;
+      final p = e.localPosition;
+      widget.controller.call('pointer', [type, p.dx, p.dy]);
+    }
+
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (e) => send('down', e),
+      onPointerMove: (e) => send('move', e),
+      onPointerHover: (e) => send('move', e),
+      onPointerUp: (e) => send('up', e),
+      onPointerCancel: (e) => send('cancel', e),
+      child: HtmlElementView.fromTagName(
       tagName: 'iframe',
       onElementCreated: (Object el) {
         final f = el as web.HTMLIFrameElement;
@@ -52,6 +67,7 @@ class _DogStageViewState extends State<DogStageView> {
           ..border = '0'
           ..width = '100%'
           ..height = '100%'
+          ..pointerEvents = 'none'
           ..display = 'block';
         f.allow = 'autoplay; fullscreen';
         _frame = f;
@@ -64,6 +80,7 @@ class _DogStageViewState extends State<DogStageView> {
           );
         });
       },
+      ),
     );
   }
 }

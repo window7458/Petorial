@@ -37,7 +37,7 @@ class ModeSelectScreen extends StatelessWidget {
                       const Text(
                         '어떤 상황인가요?',
                         style: TextStyle(
-                          fontSize: 25,
+                          fontSize: 21,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -1,
                         ),
@@ -136,7 +136,7 @@ class ModeSelectScreen extends StatelessWidget {
                           child: Text(
                             before ? '아직 입양 전이에요' : '입양했어요',
                             style: const TextStyle(
-                              fontSize: 20,
+                              fontSize: 17,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -.7,
                             ),

@@ -121,7 +121,7 @@ class _MatchScreenState extends State<MatchScreen> {
                   _answers[q.id] == v
                       ? Icons.check_circle_rounded
                       : Icons.circle_outlined,
-                  size: 25,
+                  size: 21,
                   color: _answers[q.id] == v
                       ? AppColors.primary
                       : AppColors.trackDark),

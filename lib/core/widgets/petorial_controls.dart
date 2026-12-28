@@ -108,9 +108,9 @@ class PetorialSwitch extends StatelessWidget {
               child: AnimatedContainer(
                 duration: d,
                 curve: Curves.easeOut,
-                width: 52,
-                height: 32,
-                padding: const EdgeInsets.all(4),
+                width: 44,
+                height: 27,
+                padding: const EdgeInsets.all(3.5),
                 alignment: value ? Alignment.centerRight : Alignment.centerLeft,
                 decoration: BoxDecoration(
                   color: value ? AppColors.primary : AppColors.trackDark,
@@ -225,7 +225,7 @@ class PetorialCheckTile extends StatelessWidget {
             children: [
               Icon(
                   value ? Icons.check_circle_rounded : Icons.circle_outlined,
-                  size: 25,
+                  size: 21,
                   color: value ? AppColors.primary : AppColors.trackDark),
               const SizedBox(width: 11),
               Expanded(
@@ -252,7 +252,7 @@ class PetorialCheckTile extends StatelessWidget {
 
 /// 연한 바탕의 둥근 아이콘 상자 (미션·메뉴 목록 앞에 붙어요)
 class PetorialIconBox extends StatelessWidget {
-  const PetorialIconBox(this.icon, {super.key, this.color, this.size = 41});
+  const PetorialIconBox(this.icon, {super.key, this.color, this.size = 35});
   final IconData icon;
   final Color? color;
   final double size;

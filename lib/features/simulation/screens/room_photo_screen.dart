@@ -146,7 +146,7 @@ class _RoomPhotoScreenState extends State<RoomPhotoScreen> {
                   ? _editor()
                   : const Center(
                       child: Icon(Icons.add_a_photo_outlined,
-                          size: 72, color: AppColors.primary)),
+                          size: 56, color: AppColors.primary)),
             ),
             const SizedBox(height: 12),
             Text(

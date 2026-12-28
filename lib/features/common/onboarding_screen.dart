@@ -53,7 +53,7 @@ class OnboardingScreen extends StatelessWidget {
                                     Text(
                                       '펫토리얼',
                                       style: TextStyle(
-                                        fontSize: 26,
+                                        fontSize: 22,
                                         fontWeight: FontWeight.w800,
                                         color: Colors.white,
                                         letterSpacing: -1,
@@ -81,7 +81,7 @@ class OnboardingScreen extends StatelessWidget {
                                 '처음 반려견과\n함께하시나요?',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 29,
+                                  fontSize: 24,
                                   height: 1.32,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: -1.4,
@@ -92,7 +92,7 @@ class OnboardingScreen extends StatelessWidget {
                                 '입양 전에는 미리 키워 보고,\n입양 후에는 단계별로 함께 배워요.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 16,
+                                  fontSize: 14.5,
                                   color: Color(0xff74685d),
                                   height: 1.6,
                                 ),

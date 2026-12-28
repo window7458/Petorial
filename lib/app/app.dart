@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
@@ -96,6 +97,12 @@ class _PetorialAppState extends State<PetorialApp> {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
         routerConfig: _router,
+        // 손가락뿐 아니라 마우스·트랙패드로 끌어도 목록이 밀려요
+        scrollBehavior: const MaterialScrollBehavior()
+            .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+        // 폰 글자 크기를 아주 크게 해 두어도 화면이 깨지지 않게 1.2배까지만
+        builder: (context, child) => MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.2, child: child!),
         locale: const Locale('ko'),
         supportedLocales: const [Locale('ko'), Locale('en')],
         localizationsDelegates: const [

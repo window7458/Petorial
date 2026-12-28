@@ -60,7 +60,7 @@ class EventOverlay extends StatelessWidget {
                             chosen == null
                                 ? e.emoji
                                 : (chosen.correct ? '👍' : '🤔'),
-                            style: const TextStyle(fontSize: 36),
+                            style: const TextStyle(fontSize: 28),
                           ),
                           const SizedBox(width: 12),
                           Expanded(

@@ -292,7 +292,7 @@ class _MenuTile extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 28, color: PetColors.orange),
+            Icon(icon, size: 21, color: PetColors.orange),
             const SizedBox(height: 6),
             Text(
               label,

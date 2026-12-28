@@ -1,8 +1,11 @@
-# demo/ 폴더와 앱 미리보기(Flutter 웹 빌드)를 GitHub Pages로 배포한다. main에서 demo나 앱이 바뀌면 자동으로 다시 배포.
+# demo/ 폴더와 앱 미리보기(Flutter 웹 빌드)를 GitHub Pages로 배포한다.
+#   main    → https://window7458.github.io/Petorial/ (공개 사이트)
+#   juyoung → https://window7458.github.io/Petorial/preview/juyoung/ (작업 중인 화면 확인용)
+# 어느 쪽이 바뀌어도 두 브랜치를 함께 빌드해서, 서로의 주소가 지워지지 않는다.
 name: Deploy demo to Pages
 on:
   push:
-    branches: [main]
+    branches: [main, juyoung]
     paths: ["demo/**", "lib/**", "assets/**", "web/**", "pubspec.*", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
@@ -13,26 +16,58 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { branch: main, base: /Petorial/preview/app/ }
+          - { branch: juyoung, base: /Petorial/preview/juyoung/app/ }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.22.0
+          cache: true
+      - run: flutter build web --release --no-web-resources-cdn --pwa-strategy=none --base-href ${{ matrix.base }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.branch }}
+          path: build/web
+          include-hidden-files: true
+          retention-days: 1
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Remove server-only files
-        run: rm -rf demo/__pycache__ demo/server.py
-      - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.22.0
-          cache: true
-      - name: Build app preview
+          ref: main
+          path: main
+      - uses: actions/checkout@v4
+        with:
+          ref: juyoung
+          path: juyoung
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-main
+          path: main/demo/preview/app
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-juyoung
+          path: main/demo/preview/juyoung/app
+      - name: Assemble site
         run: |
-          flutter build web --release --no-web-resources-cdn --pwa-strategy=none --base-href /Petorial/preview/app/
-          mv build/web demo/preview/app
+          rm -rf main/demo/__pycache__ main/demo/server.py
+          cp juyoung/demo/preview/index.html main/demo/preview/juyoung/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: demo
+          path: main/demo
       - id: deployment
         uses: actions/deploy-pages@v4
