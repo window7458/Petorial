@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -37,6 +38,25 @@ class _SimulationHomeScreenState extends State<SimulationHomeScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _findPlace();
+  }
+
+  /// 병원 찾기에서 위치를 이미 허락했을 때만 그 동네 날씨를 써요. 여기서 새로 묻지 않아요
+  Future<void> _findPlace() async {
+    try {
+      final p = await Geolocator.checkPermission();
+      if (p != LocationPermission.always &&
+          p != LocationPermission.whileInUse) {
+        return;
+      }
+      final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.low,
+              timeLimit: Duration(seconds: 12)));
+      if (mounted) c.setPlace(pos.latitude, pos.longitude);
+    } catch (_) {
+      // 못 찾으면 서울 날씨
+    }
   }
 
   @override
@@ -104,17 +124,6 @@ class _SimulationHomeScreenState extends State<SimulationHomeScreen>
               return Stack(
                 fit: StackFit.expand,
                 children: [
-                  // 밤에는 화면을 어둡게
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: AnimatedContainer(
-                        duration: const Duration(seconds: 2),
-                        color: c.s.isNight && c.mode == SimMode.home
-                            ? const Color(0x55101A3A)
-                            : Colors.transparent,
-                      ),
-                    ),
-                  ),
                   SafeArea(
                     child: Padding(
                       padding: const EdgeInsets.all(12),
@@ -186,6 +195,17 @@ class _SimulationHomeScreenState extends State<SimulationHomeScreen>
 // 우리 집 HUD
 // ======================================================================
 
+String _weatherText(SimController c) {
+  final name = switch (c.weather) {
+    'clear' => '맑음',
+    'cloud' => '흐림',
+    'rain' => '비',
+    'snow' => '눈',
+    _ => null,
+  };
+  return name == null ? '' : '  ·  $name ${c.temp}°';
+}
+
 class _HomeHud extends StatelessWidget {
   const _HomeHud({required this.c});
   final SimController c;
@@ -209,7 +229,8 @@ class _HomeHud extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                         letterSpacing: -1,
                         color: Color(0xff151515))),
-                Text('함께한 지 ${s.day}일  ·  ${formatClock(s.simNow)}',
+                Text(
+                    '함께한 지 ${s.day}일  ·  ${formatClock(s.simNow)}${_weatherText(c)}',
                     style: const TextStyle(
                         fontSize: 12,
                         color: Colors.black87,
@@ -269,7 +290,7 @@ class _HomeHud extends StatelessWidget {
               ],
             ),
           )
-        else if (!s.sleeping && need == null)
+        else if (!s.sleeping && need == null && s.pets < 3)
           const Padding(
             padding: EdgeInsets.only(bottom: 10),
             child: _PromptPill(
@@ -719,7 +740,7 @@ class _WalkHud extends StatelessWidget {
                       decoration: const BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: LinearGradient(
-                          colors: [PetColors.mint, Color(0xFF2F9E83)],
+                          colors: [PetColors.orange, PetColors.orangeDeep],
                         ),
                       ),
                       child: const Icon(Icons.directions_walk_rounded,
@@ -741,7 +762,7 @@ class _WalkHud extends StatelessWidget {
                                 value: w.progress,
                                 minHeight: 7,
                                 backgroundColor: AppColors.track,
-                                color: PetColors.mint,
+                                color: PetColors.orange,
                               ),
                             ),
                           ),
@@ -883,7 +904,7 @@ class _GuideCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(4),
                         color: i < now
-                            ? PetColors.mint
+                            ? const Color(0xffffb8a3)
                             : i == now
                                 ? PetColors.orange
                                 : AppColors.track,
@@ -1089,7 +1110,7 @@ class _QuestPanelState extends State<_QuestPanel> {
                   children: [
                     Row(children: [
                       const Icon(Icons.star_rounded,
-                          size: 16, color: Color(0xFFFFB020)),
+                          size: 16, color: PetColors.orange),
                       const SizedBox(width: 4),
                       Expanded(
                           child: Text(
@@ -1153,7 +1174,7 @@ class _QuestLine extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         if (done)
-          const Icon(Icons.check_circle_rounded, size: 17, color: PetColors.mint)
+          const Icon(Icons.check_circle_rounded, size: 17, color: PetColors.orange)
         else
           Text('$n/${q.goal}',
               style: const TextStyle(
@@ -1418,7 +1439,7 @@ class _MiniGameHud extends StatelessWidget {
     required this.endLabel,
     required this.onEnd,
     this.progress,
-    this.color = PetColors.mint,
+    this.color = PetColors.orange,
     this.steps,
     this.trailing,
   });
@@ -1553,7 +1574,7 @@ class _BathHud extends StatelessWidget {
       title: done ? '목욕 끝!' : '$emoji $name',
       subtitle: done ? '뽀송뽀송해졌어요' : '${i + 1}단계 / ${bathSteps.length}단계',
       progress: done ? 1 : c.bathProgress,
-      color: const Color(0xFF5BB8F0),
+      color: PetColors.orange,
       instruction: done ? '부르르~ 물기를 털어요! 💦' : '$guide (강아지 위를 문지르기)',
       endLabel: done ? '집으로' : '그만하기',
       onEnd: c.cancelBath,
@@ -1571,7 +1592,7 @@ class _BathHud extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: k < c.bathStep || done
-                      ? const Color(0xFF5BB8F0)
+                      ? PetColors.orange
                       : (k == i ? PetColors.toast : const Color(0x66202022)),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
@@ -1605,7 +1626,7 @@ class _SalonHud extends StatelessWidget {
     final i = c.groomStep.clamp(0, steps.length - 1);
     final done = c.groomStep >= steps.length || c.groomDone;
     final (emoji, name, guide) = steps[i];
-    const color = Color(0xFFF08FB0);
+    const color = PetColors.orange;
     return _MiniGameHud(
       icon: '✂️',
       title: done ? '미용 완성!' : '$emoji $name',
@@ -1680,7 +1701,7 @@ class _PottyButton extends StatelessWidget {
           '✋',
           '멈추기',
           '기다려 주기',
-          [const Color(0xFFFFC94A), const Color(0xFFE59A12)],
+          [PetColors.orange, PetColors.orangeDeep],
           c.pottyStop,
           w.guided ? 0.0 : 5.0,
         ),
@@ -1688,7 +1709,7 @@ class _PottyButton extends StatelessWidget {
           '🍪',
           '칭찬하기',
           '지금 바로!',
-          [PetColors.mint, const Color(0xFF2F9E83)],
+          [PetColors.orange, PetColors.orangeDeep],
           c.pottyPraise,
           w.guided ? 0.0 : 4.0,
         ),
@@ -1696,7 +1717,7 @@ class _PottyButton extends StatelessWidget {
           w.pottyPoop ? '🛍️' : '💦',
           w.pottyPoop ? '줍기' : '물 뿌리기',
           w.pottyPoop ? '💩를 탭해요' : '💧를 탭해요',
-          [const Color(0xff7ba3dd), const Color(0xff5382c9)],
+          [PetColors.orange, PetColors.orangeDeep],
           null,
           0.0,
         ),
@@ -1913,8 +1934,8 @@ class _WalkResultOverlay extends StatelessWidget {
                             '${g.key.emoji} ${g.key.label} ${g.value > 0 ? '+' : ''}${g.value.round()}',
                           ),
                           backgroundColor: g.value > 0
-                              ? const Color(0xFFDDF5E6)
-                              : const Color(0xFFFFE1DC),
+                              ? AppColors.field
+                              : AppColors.primaryLight,
                           side: BorderSide.none,
                         ),
                     ],

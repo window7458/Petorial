@@ -14,7 +14,7 @@ class PetColors {
   static const brown = AppColors.textPrimary;
   static const purple = AppColors.primary;
   static const mint = AppColors.success;
-  static const pink = Color(0xFFFF6F91);
+  static const pink = AppColors.primary;
 
   /// 3D 화면 위 패널 (우리 집 화면의 버튼 줄과 같은 흰색)
   static const hud = Color(0xf5ffffff);

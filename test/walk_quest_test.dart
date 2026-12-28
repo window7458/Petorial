@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -9,6 +11,7 @@ import 'package:petorial/features/simulation/data/walk_quests.dart';
 import 'package:petorial/features/simulation/models/sim_state.dart';
 import 'package:petorial/features/simulation/models/stat.dart';
 import 'package:petorial/features/simulation/screens/simulation_home_screen.dart';
+import 'package:petorial/features/simulation/widgets/feedback_layer.dart';
 
 SimController _controller() {
   final c = SimController(storage: SimStorage(MemoryStore({})));
@@ -134,6 +137,63 @@ void main() {
     c.s.outdoorPotty = 1;
     c.startWalk();
     expect(c.walk!.guided, isFalse);
+  });
+
+  testWidgets('안내 말은 겹치지 않고 한 번에 하나만, 수치는 한 줄로 모여요', (t) async {
+    final s = StreamController<SimFeedback>();
+    await t.pumpWidget(MaterialApp(home: FeedbackLayer(stream: s.stream)));
+    s
+      ..add(const SimFeedback('첫 번째', big: true))
+      ..add(const SimFeedback('두 번째', big: true))
+      ..add(const SimFeedback('기분 +4'))
+      ..add(const SimFeedback('포만감 +8'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('첫 번째'), findsNothing);
+    expect(find.text('두 번째'), findsOneWidget);
+    expect(find.text('기분 +4   포만감 +8'), findsOneWidget);
+    expect(t.getRect(find.text('두 번째')).bottom,
+        lessThan(t.getRect(find.textContaining('기분')).top));
+    await t.pump(const Duration(seconds: 5));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('두 번째'), findsNothing);
+    await s.close();
+  });
+
+  test('날씨를 받으면 저장되고, 비 오는 날 산책은 더 지저분해져요', () async {
+    final c = _controller();
+    addTearDown(c.dispose);
+    expect(c.weather, isNull);
+    await _event(c, '{"type":"weather","kind":"rain","temp":7}');
+    expect((c.weather, c.temp), ('rain', 7));
+    c.s.stats[Stat.cleanliness] = 90;
+    c.startWalk();
+    c.walk!.progress = 1;
+    c.finishWalk();
+    expect(c.lastWalk!.gains[Stat.cleanliness], closeTo(-16, .01));
+  });
+
+  test('자리를 비운 밤에는 스스로 자고, 아침 6시가 지나면 일어나요', () {
+    final c = _controller();
+    addTearDown(c.dispose);
+    c.s
+      ..simNow = DateTime(2026, 12, 28, 23)
+      ..stats[Stat.energy] = 70
+      ..stats[Stat.bladder] = 5;
+    c.passTimeForTest(1);
+    expect(c.s.sleeping, isTrue);
+    c.passTimeForTest(5);
+    expect(c.s.sleeping, isTrue);
+    c.passTimeForTest(2);
+    expect(c.s.sleeping, isFalse);
+  });
+
+  test('낮에 기운이 있으면 스스로 자지 않아요', () {
+    final c = _controller();
+    addTearDown(c.dispose);
+    c.s.simNow = DateTime(2026, 12, 28, 13);
+    c.passTimeForTest(1);
+    expect(c.s.sleeping, isFalse);
   });
 
   for (final w in [320.0, 360.0, 430.0]) {

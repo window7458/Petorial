@@ -279,6 +279,32 @@ class SimController extends ChangeNotifier {
   /// 3D 강아지가 화면에 나왔는지
   bool dogShown = false;
 
+  /// 바깥 날씨: clear / cloud / rain / snow, 기온. 아직 모르면 null
+  String? weather;
+  int temp = 0;
+
+  /// 날씨를 볼 곳. 위치를 허락하지 않았으면 서울
+  (double, double) _place = (37.6, 127.0);
+  double _clockSent = -9;
+  DateTime _lastAction = DateTime.now();
+
+  /// 위치를 이미 허락한 경우에만 불러요. 10km 안팎으로 뭉뚱그려서 써요
+  void setPlace(double lat, double lon) {
+    double r(double v) => (v * 10).round() / 10;
+    _place = (r(lat), r(lon));
+    if (stage.isReady) stage.call('syncWeather', [_place.$1, _place.$2]);
+  }
+
+  /// 3D 장면의 해·달을 지금 시각에 맞추고, 가끔 날씨를 새로 봐요
+  void _syncSky({bool force = false}) {
+    final h = s.simNow.hour + s.simNow.minute / 60;
+    if (!force && (h - _clockSent).abs() < 0.08) return;
+    _clockSent = h;
+    stage
+      ..call('setClock', [h])
+      ..call('syncWeather', [_place.$1, _place.$2]);
+  }
+
   /// 간식 던질 곳을 고르는 중
   bool treatAiming = false;
 
@@ -536,9 +562,13 @@ class SimController extends ChangeNotifier {
     if (padTraining != null) _tickPad(realSec);
     _advance(realSec * s.speed / 3600);
     _syncNight();
+    if (stage.isReady) _syncSky();
     if (now.difference(_lastSave).inSeconds > 15) save();
     notifyListeners();
   }
+
+  @visibleForTesting
+  void passTimeForTest(double hours) => _advance(hours, quiet: true);
 
   void _advance(double hours, {bool quiet = false}) {
     var left = hours;
@@ -561,11 +591,21 @@ class SimController extends ChangeNotifier {
       st.add(Stat.fullness, -3 * dt);
       st.add(Stat.bladder, 5 * dt);
       st.add(Stat.happiness, -1 * dt);
-      if (st[Stat.energy] >= 99) {
+      // 밤에는 푹 자고 아침 6시가 지나야 일어나요
+      if (st[Stat.energy] >= 99 && !s.isNight) {
         s.sleeping = false;
         _log('☀️', '푹 자고 일어났어요');
         if (!quiet) _say('푹 잤어요! ☀️');
         stage.showProp('zzz', false);
+      }
+    } else if (!walking && _wantsSleep(quiet)) {
+      // 졸리면 스스로 방석으로 가서 자요
+      s.sleeping = true;
+      _nightSleep = _evening;
+      _log('💤', '졸려서 스스로 자러 갔어요');
+      if (!quiet) {
+        _say('졸려서 스스로 자러 가요 💤');
+        _syncStage();
       }
     } else if (!walking) {
       st.add(Stat.energy, -4 * dt);
@@ -1251,6 +1291,7 @@ class SimController extends ChangeNotifier {
   }
 
   void _backHome() {
+    _lastAction = DateTime.now();
     mode = SimMode.home;
     stage.setScene('home');
     if (s.poopOnFloor) stage.showProp('poop', true);
@@ -1325,7 +1366,7 @@ class SimController extends ChangeNotifier {
       _after();
       return;
     }
-    if (s.stats[Stat.energy] > 85) {
+    if (s.stats[Stat.energy] > 85 && !s.isNight) {
       _say('아직 안 졸려요! 놀고 싶어요', color: Colors.white70, big: true);
       stage.play('Idle_2');
       return;
@@ -1336,6 +1377,21 @@ class SimController extends ChangeNotifier {
     _log('💤', '잠들었어요');
     _say('쿨쿨… 💤');
     _after();
+  }
+
+  /// 스스로 자러 갈 때: 아주 지쳤거나, 밤 10시가 넘어 조금 졸릴 때.
+  /// 돌봐 주는 중이면 40초쯤 기다렸다가 가요
+  bool _wantsSleep(bool quiet) {
+    final e = s.stats[Stat.energy];
+    if (!(e < 12 || (s.isNight && e < 80))) return false;
+    if (s.stats[Stat.bladder] > 85) return false; // 쉬가 마려우면 못 자요
+    if (quiet) return true;
+    return pendingEvent == null &&
+        padTraining == null &&
+        !treatAiming &&
+        !mannersOpen &&
+        lastWalk == null &&
+        DateTime.now().difference(_lastAction).inSeconds > 40;
   }
 
   bool get hasMess => s.poopOnFloor || s.peeOnFloor || s.messes.isNotEmpty;
@@ -1602,6 +1658,11 @@ class SimController extends ChangeNotifier {
         big: true,
       );
     }
+    if (weather == 'rain') {
+      _say('☔ 비가 와요. 다녀와서 발과 배를 꼭 말려 주세요', big: true);
+    } else if (weather == 'snow' || (weather != null && temp <= 0)) {
+      _say('❄️ 추운 날이에요. 제설제가 묻을 수 있어 다녀와서 발을 닦아 주세요', big: true);
+    }
     final w = walk = WalkSession(s.simNow);
     // 방광이 찼으면 초반에, 조금 찼으면 중반에 볼일 신호
     final b = s.stats[Stat.bladder];
@@ -1689,11 +1750,6 @@ class SimController extends ChangeNotifier {
           w.potty = PottyPhase.sniffing;
           w.pottyT = 0;
           stage.call('pottySniff');
-          _say(
-            '킁킁… 볼일 볼 자리를 찾아요! 멈춰서 기다려 주세요',
-            color: const Color(0xFFFFD36B),
-            big: true,
-          );
         }
       case PottyPhase.sniffing:
         if (!w.guided) w.pottyT += sec;
@@ -1722,11 +1778,6 @@ class SimController extends ChangeNotifier {
           s.stats[Stat.bladder] = 6;
           s.outdoorPotty++;
           stage.call('pottyDone', [w.pottyPoop]);
-          _say(
-            '다 쌌어요! 지금 바로 칭찬해 주세요 🎉',
-            color: const Color(0xFFB9F6CA),
-            big: true,
-          );
         }
       case PottyPhase.praise:
         if (!w.guided) w.pottyT += sec;
@@ -1752,7 +1803,6 @@ class SimController extends ChangeNotifier {
     w.pottyT = 0;
     if (w.short) setLeashShort(false);
     stage.call('pottyGo', [w.pottyPoop]);
-    _say('잘 기다려 줬어요. 볼일 보는 중…', color: Colors.white70);
     notifyListeners();
   }
 
@@ -1952,7 +2002,8 @@ class SimController extends ChangeNotifier {
       Stat.health: 3 * p,
       // 볼일을 봤으면 이미 비웠고, 못 봤으면 조금만 줄어요
       Stat.bladder: w.relieved ? 0 : -15 * p,
-      Stat.cleanliness: -8 * p,
+      // 비나 눈이 오면 더 지저분해져요
+      Stat.cleanliness: (weather == 'rain' || weather == 'snow' ? -16 : -8) * p,
       Stat.fullness: -6 * p,
     };
     if (w.pullsOk > 0) gains[Stat.bond] = gains[Stat.bond]! + w.pullsOk * 1.5;
@@ -2432,7 +2483,9 @@ class SimController extends ChangeNotifier {
   void _syncNight({bool force = false}) {
     var k = 0.0;
     if (mode == SimMode.home && s.sleeping && _nightSleep) {
-      k = ((99 - s.stats[Stat.energy]) / 14).clamp(0.12, 1.0);
+      k = s.isNight
+          ? 1
+          : ((99 - s.stats[Stat.energy]) / 14).clamp(0.12, 1.0).toDouble();
     }
     if (force || (k - _night).abs() > 0.02 || (k == 0) != (_night == 0)) {
       _night = k;
@@ -2474,6 +2527,11 @@ class SimController extends ChangeNotifier {
         _syncHabits();
         if (s.sleeping) _nightSleep = _evening;
         _syncNight(force: true);
+        _syncSky(force: true);
+      case 'weather':
+        weather = e.data['kind'] as String?;
+        temp = (e.data['temp'] as num?)?.toInt() ?? 0;
+        notifyListeners();
       case 'padArrived':
         final p = padTraining;
         if (p != null && p.phase == PadPhase.leading) {
@@ -2495,11 +2553,6 @@ class SimController extends ChangeNotifier {
         if (m != null && m.phase == MeetPhase.coming) {
           m.phase = MeetPhase.spotted;
           m.t = 0;
-          _say(
-            '앞에서 강아지가 와요! 멈춰서 물어볼까요, 그냥 지나갈까요?',
-            color: const Color(0xFFFFD36B),
-            big: true,
-          );
           notifyListeners();
         }
       case 'meetRush':
@@ -2765,6 +2818,7 @@ class SimController extends ChangeNotifier {
   }
 
   void _after({bool saveNow = true}) {
+    _lastAction = DateTime.now();
     _syncStage();
     if (saveNow) save();
     notifyListeners();

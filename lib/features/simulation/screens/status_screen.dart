@@ -313,19 +313,19 @@ class _BreedCare extends StatelessWidget {
           bar(
             '🤝 신뢰도',
             s.trust,
-            const Color(0xFF6CCB6F),
+            PetColors.orange,
             '바르게 대처하면 오르고, 혼내면 떨어져요. 높을수록 말썽이 줄어요.',
           ),
           bar(
             '😰 불안',
             s.anxiety,
-            const Color(0xff5382c9),
+            PetColors.orange,
             '혼내거나 오래 혼자 두면 올라가요. 높으면 말썽이 늘어요.',
           ),
           bar(
             '⚖️ 비만도',
             s.obesity,
-            const Color(0xFFF5A54A),
+            PetColors.orange,
             s.breedId == 'dachshund' || s.breedId == 'corgi'
                 ? '간식이 많으면 올라가요. 허리가 긴 견종이라 디스크 위험이 함께 커져요!'
                 : '간식·과식으로 오르고 산책으로 내려가요. 50을 넘으면 건강이 떨어져요.',
