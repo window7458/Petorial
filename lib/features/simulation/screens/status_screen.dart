@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/widgets.dart';
 import '../controller/sim_controller.dart';
 import '../data/breed_profiles.dart';
 import '../models/stat.dart';
@@ -34,29 +36,25 @@ class StatusScreen extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFFC37A), PetColors.orange],
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                ),
+                decoration: AppTheme.card,
                 child: Row(
                   children: [
-                    const CircleAvatar(
-                      radius: 30,
-                      backgroundColor: Colors.white,
-                      child: Text('🐕', style: TextStyle(fontSize: 32)),
+                    CircleAvatar(
+                      radius: 32,
+                      backgroundColor: AppColors.primaryLight,
+                      backgroundImage:
+                          AssetImage('assets/breeds/${s.breedId}.webp'),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(s.dogName, style: AppTheme.display(24)),
+                          Text(s.dogName, style: AppTheme.display(24, color: PetColors.brown)),
                           Text(
                             '${s.breed} · 생후 약 ${3 + s.elapsedDays ~/ 30}개월 · 체험 ${s.day}일째',
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: AppColors.textSecondary,
                               fontWeight: FontWeight.w700,
                               fontSize: 12.5,
                             ),
@@ -110,19 +108,18 @@ class _StatRow extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-      ),
+      decoration: AppTheme.card,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              PetorialIconBox(stat.icon, color: stat.color, size: 34),
+              const SizedBox(width: 10),
               Text(
-                '${stat.emoji}  ${stat.label}',
+                stat.label,
                 style: const TextStyle(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   fontSize: 15,
                 ),
               ),
@@ -130,7 +127,7 @@ class _StatRow extends StatelessWidget {
               Text(
                 '${value.round()}',
                 style: const TextStyle(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   fontSize: 15,
                 ),
               ),
@@ -145,7 +142,7 @@ class _StatRow extends StatelessWidget {
                   w,
                   style: TextStyle(
                     color: wc,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w800,
                     fontSize: 12,
                   ),
                 ),
@@ -153,7 +150,12 @@ class _StatRow extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          StatGauge(stat: stat, value: value, dark: false, height: 10),
+          StatGauge(
+              stat: stat,
+              value: value,
+              dark: false,
+              height: 8,
+              showIcon: false),
           const SizedBox(height: 6),
           Text(
             tip,
@@ -177,11 +179,11 @@ class _Facts extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = c.s;
     final items = [
-      ('🍖', '밥', '${s.meals}번'),
-      ('🦮', '산책', '${s.walks}번'),
-      ('🤚', '쓰다듬기', '${s.pets}번'),
-      ('💦', '배변 실수', '${s.accidents}번'),
-      ('🚽', '실외배변', '${s.pottyTraining.round()}점'),
+      (Icons.restaurant_rounded, '밥', '${s.meals}번'),
+      (Icons.directions_walk_rounded, '산책', '${s.walks}번'),
+      (Icons.waving_hand_outlined, '쓰다듬기', '${s.pets}번'),
+      (Icons.water_drop_outlined, '배변 실수', '${s.accidents}번'),
+      (Icons.park_outlined, '실외배변', '${s.pottyTraining.round()}점'),
     ];
     return Row(
       children: [
@@ -190,15 +192,12 @@ class _Facts extends StatelessWidget {
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 3),
               padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-              ),
+              decoration: AppTheme.card,
               child: Column(
                 children: [
-                  Text(e, style: const TextStyle(fontSize: 20)),
+                  Icon(e, size: 21, color: PetColors.orange),
                   const SizedBox(height: 4),
-                  Text(v, style: const TextStyle(fontWeight: FontWeight.w900)),
+                  Text(v, style: const TextStyle(fontWeight: FontWeight.w800)),
                   Text(
                     l,
                     style: const TextStyle(fontSize: 11, color: Colors.black54),
@@ -264,10 +263,7 @@ class _BreedCare extends StatelessWidget {
     );
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: AppTheme.card,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -287,7 +283,7 @@ class _BreedCare extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: PetColors.cream,
+                    color: PetColors.tile,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -322,7 +318,7 @@ class _BreedCare extends StatelessWidget {
           bar(
             '😰 불안',
             s.anxiety,
-            const Color(0xFF8E7CF0),
+            const Color(0xff5382c9),
             '혼내거나 오래 혼자 두면 올라가요. 높으면 말썽이 늘어요.',
           ),
           bar(

@@ -200,7 +200,7 @@ class _CareChatScreenState extends State<CareChatScreen> {
                 children: [
                   if (_turns.isEmpty) ...[
                     const SizedBox(height: 12),
-                    Text('어떤 게 궁금해요?', style: t.headlineSmall),
+                    Text('어떤 게 궁금해요?', style: t.displaySmall),
                     const SizedBox(height: 6),
                     Text('증상, 행동, 음식, 돌봄을 편하게 적어 주세요. 출처가 있는 자료에서만 답을 찾아요.',
                         style: t.bodyLarge!
@@ -226,7 +226,7 @@ class _CareChatScreenState extends State<CareChatScreen> {
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+              padding: const EdgeInsets.fromLTRB(20, 10, 14, 10),
               child: Row(children: [
                 Expanded(
                   child: TextField(
@@ -238,12 +238,15 @@ class _CareChatScreenState extends State<CareChatScreen> {
                         const InputDecoration(hintText: '예) 밥을 안 먹어요'),
                   ),
                 ),
-                IconButton(
+                const SizedBox(width: 8),
+                IconButton.filled(
                   key: const ValueKey('chat-send'),
                   tooltip: '보내기',
                   onPressed: () => _ask(_input.text),
-                  color: AppColors.primary,
-                  icon: const Icon(Icons.send_rounded),
+                  style: IconButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      fixedSize: const Size.square(48)),
+                  icon: const Icon(Icons.arrow_upward_rounded),
                 ),
               ]),
             ),

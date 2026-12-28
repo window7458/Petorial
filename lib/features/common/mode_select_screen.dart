@@ -38,7 +38,7 @@ class ModeSelectScreen extends StatelessWidget {
                         '어떤 상황인가요?',
                         style: TextStyle(
                           fontSize: 25,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           letterSpacing: -1,
                         ),
                       ),

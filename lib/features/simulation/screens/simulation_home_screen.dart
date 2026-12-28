@@ -2,7 +2,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/petorial_controls.dart';
 import '../controller/sim_controller.dart';
 import '../data/walk_manners.dart';
 import '../models/expense.dart';
@@ -188,7 +190,7 @@ class _HomeHud extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                         fontSize: 29,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         letterSpacing: -1,
                         color: Color(0xff151515))),
                 Text('함께한 지 ${s.day}일  ·  ${formatClock(s.simNow)}',
@@ -198,17 +200,20 @@ class _HomeHud extends StatelessWidget {
                         fontWeight: FontWeight.w600)),
               ])),
           if (s.speed != 1)
-            TextButton(
-                onPressed: () => showSpeedPicker(context, c),
-                child: Text('×${s.speed.round()}')),
-          IconButton.filledTonal(
-              tooltip: '양육 메뉴',
-              onPressed: () => showSimMenu(context, c),
-              icon: const Icon(Icons.more_horiz_rounded))
+            PointerInterceptor(
+                child: TextButton(
+                    onPressed: () => showSpeedPicker(context, c),
+                    child: Text('×${s.speed.round()}'))),
+          // 웹에서는 3D 화면(iframe)이 클릭을 가져가서, 누르는 곳마다 감싸요
+          PointerInterceptor(
+              child: IconButton.filledTonal(
+                  tooltip: '양육 메뉴',
+                  onPressed: () => showSimMenu(context, c),
+                  icon: const Icon(Icons.more_horiz_rounded)))
         ]),
         if (MediaQuery.sizeOf(context).height > 570) ...[
           const SizedBox(height: 10),
-          _StatusCard(c: c),
+          PointerInterceptor(child: _StatusCard(c: c)),
         ],
         const SizedBox(height: 8),
         // ---- 말풍선 ----
@@ -244,7 +249,7 @@ class _HomeHud extends StatelessWidget {
               text: '강아지를 탭해서 쓰다듬어 주세요',
             ),
           ),
-        _ActionDock(c: c),
+        PointerInterceptor(child: _ActionDock(c: c)),
       ],
     );
   }
@@ -321,7 +326,7 @@ class _PromptPill extends StatelessWidget {
           vertical: big ? 11 : 7,
         ),
         decoration: BoxDecoration(
-          color: big ? PetColors.hud : const Color(0x99221B2E),
+          color: big ? PetColors.toast : const Color(0x99202022),
           borderRadius: BorderRadius.circular(22),
         ),
         child: Row(
@@ -450,8 +455,12 @@ class _ActionDock extends StatelessWidget {
                   onPressed: () => showModalBottomSheet<void>(
                       context: context,
                       showDragHandle: true,
-                      builder: (ctx) => SafeArea(
-                          child: Padding(
+                      backgroundColor: AppColors.surface,
+                      constraints: const BoxConstraints(
+                          minWidth: double.infinity),
+                      builder: (ctx) => PointerInterceptor(
+                          child: SafeArea(
+                              child: Padding(
                               padding: const EdgeInsets.only(bottom: 24),
                               child: Wrap(
                                   alignment: WrapAlignment.center,
@@ -462,7 +471,7 @@ class _ActionDock extends StatelessWidget {
                                         Navigator.pop(ctx);
                                         b.onTap();
                                       }, alert: b.alert)
-                                  ]))))))
+                                  ])))))))
         ]));
   }
 
@@ -583,7 +592,7 @@ class _ActionBtn extends StatelessWidget {
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 11,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
@@ -658,13 +667,13 @@ class _SheetOption extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: Colors.white,
+        color: PetColors.tile,
         borderRadius: BorderRadius.circular(18),
         child: ListTile(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          leading: Icon(icon, size: 28, color: PetColors.orange),
+          leading: PetorialIconBox(icon),
           title: Text(
             title,
             style: const TextStyle(fontWeight: FontWeight.w800),
@@ -721,7 +730,7 @@ class _WalkHud extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(c.activityTitle, style: AppTheme.display(19)),
+                          Text(c.activityTitle, style: AppTheme.display(19, color: PetColors.brown)),
                           const SizedBox(height: 4),
                           SizedBox(
                             width: 150,
@@ -730,7 +739,7 @@ class _WalkHud extends StatelessWidget {
                               child: LinearProgressIndicator(
                                 value: w.progress,
                                 minHeight: 7,
-                                backgroundColor: Colors.white12,
+                                backgroundColor: AppColors.track,
                                 color: PetColors.mint,
                               ),
                             ),
@@ -740,7 +749,7 @@ class _WalkHud extends StatelessWidget {
                             '공원 산책로 · ${(w.progress * 100).round()}% · 줄 훈련 ${w.pullsOk}/${w.pullsTotal}'
                             '${w.potty == PottyPhase.carry ? ' · 🛍️ 봉투 들고 있음' : (w.relieved ? ' · 배변 ✓' : '')}',
                             style: const TextStyle(
-                              color: Colors.white70,
+                              color: AppColors.textSecondary,
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                             ),
@@ -774,7 +783,7 @@ class _WalkHud extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Text(s.dogName, style: AppTheme.display(16)),
+                            Text(s.dogName, style: AppTheme.display(16, color: PetColors.brown)),
                             const Spacer(),
                             BondHearts(bond: s.stats[Stat.bond], size: 13),
                           ],
@@ -783,16 +792,19 @@ class _WalkHud extends StatelessWidget {
                         StatGauge(
                           stat: Stat.energy,
                           value: s.stats[Stat.energy],
+                          dark: false,
                         ),
                         const SizedBox(height: 5),
                         StatGauge(
                           stat: Stat.happiness,
                           value: s.stats[Stat.happiness],
+                          dark: false,
                         ),
                         const SizedBox(height: 5),
                         StatGauge(
                           stat: Stat.bladder,
                           value: s.stats[Stat.bladder],
+                          dark: false,
                         ),
                       ],
                     ),
@@ -894,13 +906,13 @@ class _MeetPanel extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(title, style: AppTheme.display(16)),
+              Text(title, style: AppTheme.display(16, color: PetColors.brown)),
               if (body.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
                   body,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: PetColors.brown,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     height: 1.35,
@@ -914,9 +926,9 @@ class _MeetPanel extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: (m.t / 5.5).clamp(0.0, 1.0),
                     minHeight: 7,
-                    backgroundColor: Colors.white12,
+                    backgroundColor: AppColors.track,
                     color: m.t < 1.5
-                        ? Colors.white54
+                        ? AppColors.trackDark
                         : m.t < 4.5
                             ? PetColors.mint
                             : const Color(0xFFFF8A7A),
@@ -926,7 +938,7 @@ class _MeetPanel extends StatelessWidget {
               for (final (e, label, onTap) in btns) ...[
                 const SizedBox(height: 8),
                 Material(
-                  color: Colors.white.withOpacity(0.14),
+                  color: PetColors.tile,
                   borderRadius: BorderRadius.circular(14),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
@@ -941,7 +953,7 @@ class _MeetPanel extends StatelessWidget {
                           Text(e, style: const TextStyle(fontSize: 18)),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Text(label, style: AppTheme.display(14)),
+                            child: Text(label, style: AppTheme.display(14, color: PetColors.brown)),
                           ),
                         ],
                       ),
@@ -1075,7 +1087,7 @@ class _MiniGameHud extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(title, style: AppTheme.display(19)),
+                          Text(title, style: AppTheme.display(19, color: PetColors.brown)),
                           if (progress != null) ...[
                             const SizedBox(height: 4),
                             SizedBox(
@@ -1085,7 +1097,7 @@ class _MiniGameHud extends StatelessWidget {
                                 child: LinearProgressIndicator(
                                   value: progress,
                                   minHeight: 7,
-                                  backgroundColor: Colors.white12,
+                                  backgroundColor: AppColors.track,
                                   color: color,
                                 ),
                               ),
@@ -1095,7 +1107,7 @@ class _MiniGameHud extends StatelessWidget {
                           Text(
                             subtitle,
                             style: const TextStyle(
-                              color: Colors.white70,
+                              color: AppColors.textSecondary,
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                             ),
@@ -1181,7 +1193,7 @@ class _BathHud extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: k < c.bathStep || done
                       ? const Color(0xFF5BB8F0)
-                      : (k == i ? PetColors.hud : const Color(0x66221B2E)),
+                      : (k == i ? PetColors.toast : const Color(0x66202022)),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: k == i && !done ? Colors.white : Colors.transparent,
@@ -1253,7 +1265,7 @@ class _SalonHud extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: k < c.groomStep || done
                       ? color
-                      : (k == i ? PetColors.hud : const Color(0x66221B2E)),
+                      : (k == i ? PetColors.toast : const Color(0x66202022)),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: k == i && !done ? Colors.white : Colors.transparent,
@@ -1305,7 +1317,7 @@ class _PottyButton extends StatelessWidget {
           w.pottyPoop ? '🛍️' : '💦',
           w.pottyPoop ? '줍기' : '물 뿌리기',
           w.pottyPoop ? '💩를 탭해요' : '💧를 탭해요',
-          [const Color(0xFF8E7CF0), const Color(0xFF6A55D8)],
+          [const Color(0xff7ba3dd), const Color(0xff5382c9)],
           null,
           0.0,
         ),
@@ -1572,7 +1584,7 @@ class _WalkResultOverlay extends StatelessWidget {
                         backgroundColor: PetColors.orange,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(19),
                         ),
                       ),
                       onPressed: c.clearWalkResult,

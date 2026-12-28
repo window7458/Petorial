@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../controller/sim_controller.dart';
 import '../data/sim_events.dart';
@@ -48,8 +49,8 @@ class EventOverlay extends StatelessWidget {
                               : chosen.correct
                               ? [PetColors.mint, const Color(0xFF6FD3B8)]
                               : [
-                                  const Color(0xFF9A8BB5),
-                                  const Color(0xFFB3A6CC),
+                                  const Color(0xff77777f),
+                                  const Color(0xff9c9ca4),
                                 ],
                         ),
                       ),
@@ -162,7 +163,7 @@ class EventOverlay extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: PetColors.tile,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
@@ -171,7 +172,7 @@ class EventOverlay extends StatelessWidget {
               const Text(
                 '💡 알아 두면 좋아요',
                 style: TextStyle(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   fontSize: 13,
                   color: PetColors.orangeDeep,
                 ),
@@ -201,7 +202,7 @@ class EventOverlay extends StatelessWidget {
             backgroundColor: PetColors.orange,
             padding: const EdgeInsets.symmetric(vertical: 14),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(19),
             ),
           ),
           onPressed: c.dismissEvent,
@@ -234,7 +235,7 @@ class _ChoiceButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFF1DFC6), width: 1.5),
+            border: Border.all(color: AppColors.border, width: 1.5),
           ),
           child: Row(
             children: [

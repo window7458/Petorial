@@ -4,7 +4,7 @@ import 'app_colors.dart';
 import 'app_spacing.dart';
 import 'app_text_styles.dart';
 
-/// 앱 전체 테마. 모든 모드에서 같은 보라 브랜드 테마를 써요.
+/// 앱 전체 테마. 모든 모드에서 같은 주황 브랜드 테마를 써요.
 class AppTheme {
   AppTheme._();
 
@@ -35,13 +35,14 @@ class AppTheme {
         bodySmall: AppTextStyles.caption,
         labelLarge: AppTextStyles.button,
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        titleTextStyle: AppTextStyles.cardTitle,
+        titleTextStyle: AppTextStyles.sectionTitle
+            .copyWith(fontFamily: AppTextStyles.fontFamily),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -63,27 +64,27 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surface,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        fillColor: WidgetStateColor.resolveWith((s) =>
+            s.contains(WidgetState.focused)
+                ? AppColors.primaryLight
+                : AppColors.field),
         hintStyle: AppTextStyles.bodySecondary,
-        border: OutlineInputBorder(
-            borderRadius: AppRadius.button,
-            borderSide: const BorderSide(color: AppColors.border)),
-        enabledBorder: OutlineInputBorder(
-            borderRadius: AppRadius.button,
-            borderSide: const BorderSide(color: AppColors.border)),
-        focusedBorder: OutlineInputBorder(
-            borderRadius: AppRadius.button,
-            borderSide: const BorderSide(color: AppColors.primary, width: 1.5)),
+        border: UnderlineInputBorder(
+            borderRadius: AppRadius.input, borderSide: BorderSide.none),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surface,
         selectedColor: AppColors.primaryLight,
-        side: const BorderSide(color: AppColors.border),
+        side: WidgetStateBorderSide.resolveWith((s) => BorderSide(
+            color: s.contains(WidgetState.selected)
+                ? AppColors.primary
+                : AppColors.border)),
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.pill)),
       ),
+      textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+              textStyle: AppTextStyles.button.copyWith(fontSize: 15))),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surface,
         indicatorColor: Colors.transparent,

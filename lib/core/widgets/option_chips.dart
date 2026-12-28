@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/app_colors.dart';
+
 /// 하나만 고르는 칩 묶음. enum 선택지에 써요.
 ///
 /// ```dart
@@ -32,7 +34,11 @@ class OptionChips<T> extends StatelessWidget {
       children: [
         for (final v in values)
           ChoiceChip(
-            label: Text(labelOf(v)),
+            label: Text(labelOf(v),
+                style: TextStyle(
+                    fontWeight:
+                        v == selected ? FontWeight.w700 : FontWeight.w500,
+                    color: v == selected ? AppColors.primaryDark : null)),
             selected: v == selected,
             showCheckmark: false,
             onSelected: (_) => onSelected(v),

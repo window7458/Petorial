@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/widgets.dart';
 import '../controller/sim_controller.dart';
 import '../data/shop_items.dart';
 import '../models/expense.dart';
@@ -8,9 +10,17 @@ import '../util/josa.dart';
 import 'room_photo_screen.dart';
 
 /// 집 꾸미기 상점: 가구·소품·벽지를 사고, 방에 놓거나 치우기
-class ShopScreen extends StatelessWidget {
+class ShopScreen extends StatefulWidget {
   const ShopScreen({super.key, required this.c});
   final SimController c;
+
+  @override
+  State<ShopScreen> createState() => _ShopScreenState();
+}
+
+class _ShopScreenState extends State<ShopScreen> {
+  SimController get c => widget.c;
+  ShopKind _kind = ShopKind.furniture;
 
   static const _wallColors = {
     'cream': Color(0xFFF2E4CF),
@@ -40,13 +50,10 @@ class ShopScreen extends StatelessWidget {
                   horizontal: 16,
                   vertical: 12,
                 ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                ),
+                decoration: AppTheme.card,
                 child: Row(
                   children: [
-                    const Text('💰', style: TextStyle(fontSize: 22)),
+                    const PetorialIconBox(Icons.account_balance_wallet_outlined),
                     const SizedBox(width: 10),
                     const Text(
                       '남은 예산',
@@ -73,24 +80,28 @@ class ShopScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              Card(
-                elevation: 0,
-                margin: const EdgeInsets.only(bottom: 14),
-                child: ListTile(
-                  leading: const Icon(Icons.add_a_photo_rounded,
-                      color: PetColors.orange),
-                  title: const Text('우리 집 사진으로 꾸미기'),
-                  subtitle: Text(c.room == null
+              PetorialCard(
+                padding: EdgeInsets.zero,
+                child: MenuTile(
+                  icon: Icons.add_a_photo_outlined,
+                  title: '우리 집 사진으로 꾸미기',
+                  subtitle: c.room == null
                       ? '내 방에서 강아지와 지내 봐요'
-                      : '지금 우리 집이에요. 사진 방에서는 산 가구가 안 보여요'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                      : '지금 우리 집이에요. 사진 방에서는 산 가구가 안 보여요',
                   onTap: () => RoomPhotoScreen.open(context, c),
                 ),
               ),
-              const _Header('가구·소품'),
-              for (final item in furniture) _ItemCard(c: c, item: item),
-              const SizedBox(height: 10),
-              const _Header('벽지'),
+              const SizedBox(height: 16),
+              PetorialSegmented<ShopKind>(
+                values: const [ShopKind.furniture, ShopKind.wallpaper],
+                selected: _kind,
+                labelOf: (k) => k == ShopKind.furniture ? '가구·소품' : '벽지',
+                onChanged: (k) => setState(() => _kind = k),
+              ),
+              const SizedBox(height: 14),
+              if (_kind == ShopKind.furniture)
+                for (final item in furniture) _ItemCard(c: c, item: item)
+              else
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
@@ -120,16 +131,6 @@ class ShopScreen extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 4, bottom: 8),
-    child: Text(text, style: AppTheme.display(18, color: PetColors.brown)),
-  );
-}
-
 class _ItemCard extends StatelessWidget {
   const _ItemCard({required this.c, required this.item});
   final SimController c;
@@ -147,8 +148,8 @@ class _ItemCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: placed ? PetColors.mint : Colors.transparent,
-          width: 2,
+          color: placed ? PetColors.orange : AppColors.border,
+          width: 1.5,
         ),
       ),
       child: Row(
@@ -158,7 +159,7 @@ class _ItemCard extends StatelessWidget {
             height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: PetColors.cream,
+              color: PetColors.tile,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(item.emoji, style: const TextStyle(fontSize: 28)),
@@ -174,7 +175,7 @@ class _ItemCard extends StatelessWidget {
                       child: Text(
                         item.name,
                         style: const TextStyle(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           fontSize: 15,
                         ),
                       ),
@@ -212,10 +213,8 @@ class _ItemCard extends StatelessWidget {
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: afford ? PetColors.orange : Colors.black26,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -246,7 +245,7 @@ class _ItemCard extends StatelessWidget {
               child: Text(
                 formatWon(item.price),
                 style: const TextStyle(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   fontSize: 12.5,
                 ),
               ),
@@ -254,9 +253,9 @@ class _ItemCard extends StatelessWidget {
           else
             Column(
               children: [
-                Switch(
+                PetorialSwitch(
                   value: placed,
-                  activeColor: PetColors.mint,
+                  label: '${item.name} 방에 놓기',
                   onChanged: (_) => c.togglePlace(item.id),
                 ),
                 Text(
@@ -321,8 +320,8 @@ class _WallCard extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: using ? PetColors.mint : Colors.transparent,
-                width: 2,
+                color: using ? PetColors.orange : AppColors.border,
+                width: 1.5,
               ),
             ),
             child: Column(
@@ -347,7 +346,7 @@ class _WallCard extends StatelessWidget {
                   using ? '사용 중' : (owned ? '탭해서 바꾸기' : formatWon(price)),
                   style: TextStyle(
                     fontSize: 12,
-                    color: using ? PetColors.mint : Colors.black54,
+                    color: using ? PetColors.orangeDeep : Colors.black54,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

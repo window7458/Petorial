@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../controller/sim_controller.dart';
 import '../util/format.dart';
 
@@ -23,10 +24,7 @@ class CareLogScreen extends StatelessWidget {
             itemBuilder: (context, i) {
               final e = log[i];
               return Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                ),
+                decoration: AppTheme.card,
                 child: ListTile(
                   leading: Text(e.emoji, style: const TextStyle(fontSize: 22)),
                   title: Text(

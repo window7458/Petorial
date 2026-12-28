@@ -50,6 +50,7 @@ class _CostLedgerScreenState extends State<CostLedgerScreen> {
       .toList();
   late final TextEditingController _kg, _price, _bag;
   int _shown = 20;
+  bool _byKind = false;
 
   @override
   void initState() {
@@ -226,18 +227,27 @@ class _CostLedgerScreenState extends State<CostLedgerScreen> {
           ),
           if (log.isNotEmpty) ...[
             const SizedBox(height: 20),
-            const SectionHeader('달마다 쓴 돈'),
-            _bars([
-              for (final m in recent)
-                ('${m.substring(0, 4)}년 ${int.parse(m.substring(5))}월', months[m]!)
-            ]),
-            const SizedBox(height: 20),
-            const SectionHeader('어디에 썼어요?'),
-            _bars([
-              for (final k in CostKind.values)
-                if (log.any((e) => e.kind == k))
-                  (k.label, sum(log.where((e) => e.kind == k)))
-            ]),
+            const SectionHeader('얼마나 썼어요?'),
+            PetorialSegmented<bool>(
+              values: const [false, true],
+              selected: _byKind,
+              labelOf: (v) => v ? '종류별' : '달마다',
+              onChanged: (v) => setState(() => _byKind = v),
+            ),
+            const SizedBox(height: 12),
+            _bars(_byKind
+                ? [
+                    for (final k in CostKind.values)
+                      if (log.any((e) => e.kind == k))
+                        (k.label, sum(log.where((e) => e.kind == k)))
+                  ]
+                : [
+                    for (final m in recent)
+                      (
+                        '${m.substring(0, 4)}년 ${int.parse(m.substring(5))}월',
+                        months[m]!
+                      )
+                  ]),
             const SizedBox(height: 20),
             SectionHeader('기록 ${log.length}개'),
             PetorialCard(

@@ -82,7 +82,7 @@ class _MatchScreenState extends State<MatchScreen> {
       child: Scaffold(
         appBar: AppBar(
           leading: BackButton(onPressed: _back),
-          title: Text(asking ? '나와 맞는 견종 찾기' : (_all ? '전체 견종' : '추천 결과')),
+          title: Text(asking ? '나와 맞는 견종 찾기' : '추천 결과'),
         ),
         body: asking
             ? _question(matchQuestions[_step])
@@ -103,16 +103,29 @@ class _MatchScreenState extends State<MatchScreen> {
       children: [
         PetorialProgressBar(value: (_step + 1) / matchQuestions.length),
         const SizedBox(height: 8),
-        Text('${_step + 1} / ${matchQuestions.length}', style: t.bodySmall),
+        Text('질문 ${_step + 1} / ${matchQuestions.length}',
+            style: t.bodyMedium!.copyWith(
+                color: AppColors.primary, fontWeight: FontWeight.w700)),
         const SizedBox(height: 20),
-        Text(q.text, style: t.headlineSmall),
+        Text(q.text, style: t.displaySmall),
         const SizedBox(height: 20),
         for (final (v, label) in q.options) ...[
           PetorialCard(
             key: ValueKey('match-${q.id}-$v'),
             selected: _answers[q.id] == v,
             onTap: () => _pick(q, v),
-            child: Text(label, style: t.titleMedium),
+            child: Row(children: [
+              Expanded(child: Text(label, style: t.titleMedium)),
+              const SizedBox(width: 8),
+              Icon(
+                  _answers[q.id] == v
+                      ? Icons.check_circle_rounded
+                      : Icons.circle_outlined,
+                  size: 25,
+                  color: _answers[q.id] == v
+                      ? AppColors.primary
+                      : AppColors.trackDark),
+            ]),
           ),
           const SizedBox(height: 10),
         ],
@@ -129,6 +142,13 @@ class _MatchScreenState extends State<MatchScreen> {
     return ListView(
       padding: AppSpacing.page.copyWith(top: 8, bottom: 32),
       children: [
+        PetorialSegmented<bool>(
+          values: const [false, true],
+          selected: _all,
+          labelOf: (v) => v ? '전체 견종' : '추천 3종',
+          onChanged: (v) => setState(() => _all = v),
+        ),
+        const SizedBox(height: 20),
         Text(_all ? '잘 맞는 순서예요' : '${p.nickname}님과 잘 맞는 견종이에요',
             style: t.headlineSmall),
         const SizedBox(height: 4),
@@ -169,11 +189,6 @@ class _MatchScreenState extends State<MatchScreen> {
           ]),
         ),
         const SizedBox(height: 16),
-        if (!_all)
-          PetorialSecondaryButton(
-            label: '다른 견종도 보기',
-            onPressed: () => setState(() => _all = true),
-          ),
         TextButton(
           onPressed: () => setState(() {
             _answers.clear();
@@ -298,10 +313,21 @@ class _BreedRow extends StatelessWidget {
 }
 
 /// 견종 자세히: 특징·말썽·건강·비용을 보고 "이 아이와 살아보기"
-class BreedDetailScreen extends StatelessWidget {
+class BreedDetailScreen extends StatefulWidget {
   const BreedDetailScreen({super.key, required this.breedId, this.match});
   final String breedId;
   final BreedMatch? match;
+
+  @override
+  State<BreedDetailScreen> createState() => _BreedDetailScreenState();
+}
+
+class _BreedDetailScreenState extends State<BreedDetailScreen> {
+  static const _tabs = ['성격·건강', '키우는 법', '비용'];
+  int _tab = 0;
+
+  String get breedId => widget.breedId;
+  BreedMatch? get match => widget.match;
 
   Future<void> _start(BuildContext context) async {
     final name = await PetorialModal.show<String>(context,
@@ -379,14 +405,26 @@ class BreedDetailScreen extends StatelessWidget {
                 ),
             ],
           ),
-          if (match != null && match!.care.isNotEmpty)
+          const SizedBox(height: 20),
+          PetorialSegmented<int>(
+            values: const [0, 1, 2],
+            selected: _tab,
+            labelOf: (i) => _tabs[i],
+            onChanged: (i) => setState(() => _tab = i),
+          ),
+          if (_tab == 0 && match != null && match!.care.isNotEmpty)
             section('내 생활에서 미리 볼 점',
                 BulletList(match!.care, color: AppColors.warning)),
-          section('이런 말썽을 부려요', Text(p.mischief, style: t.bodyLarge)),
-          section('조심할 건강 문제', Text(p.health, style: t.bodyLarge)),
-          section('이렇게 키워요', BulletList(p.good, color: AppColors.success)),
-          section('이건 피해요', BulletList(p.bad, color: AppColors.error)),
-          section(
+          if (_tab == 0) ...[
+            section('이런 말썽을 부려요', Text(p.mischief, style: t.bodyLarge)),
+            section('조심할 건강 문제', Text(p.health, style: t.bodyLarge)),
+          ],
+          if (_tab == 1) ...[
+            section('이렇게 키워요', BulletList(p.good, color: AppColors.success)),
+            section('이건 피해요', BulletList(p.bad, color: AppColors.error)),
+          ],
+          if (_tab == 2)
+            section(
             '한 달 양육비 약 ${PetCost.won(PetCost.monthlyTotal(breedId))}',
             Column(children: [
               for (final (k, v) in costs)
@@ -409,6 +447,7 @@ class BreedDetailScreen extends StatelessWidget {
         child: PetorialPrimaryButton(
           key: const ValueKey('breed-start'),
           label: '이 아이와 살아보기',
+          arrow: true,
           onPressed: () => _start(context),
         ),
       ),

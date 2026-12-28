@@ -16,7 +16,7 @@ class PetorialProgressBar extends StatelessWidget {
   final double value;
   final String? label;
 
-  /// 기본 보라. 상태를 나타낼 때만 success·warning·error를 넣어요.
+  /// 기본 주황. 상태를 나타낼 때만 success·warning·error를 넣어요.
   final Color? color;
   final double height;
 
@@ -29,7 +29,7 @@ class PetorialProgressBar extends StatelessWidget {
         value: v,
         minHeight: height,
         color: color ?? AppColors.primary,
-        backgroundColor: AppColors.primaryLight,
+        backgroundColor: AppColors.track,
       ),
     );
     if (label == null) return bar;

@@ -54,7 +54,7 @@ class OnboardingScreen extends StatelessWidget {
                                       '펫토리얼',
                                       style: TextStyle(
                                         fontSize: 26,
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w800,
                                         color: Colors.white,
                                         letterSpacing: -1,
                                       ),
@@ -83,7 +83,7 @@ class OnboardingScreen extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 29,
                                   height: 1.32,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w800,
                                   letterSpacing: -1.4,
                                 ),
                               ),

@@ -23,7 +23,7 @@ class AppSpacing {
   /// 카드 사이 간격 12~16
   static const double cardGap = 12;
 
-  static const double buttonHeight = 52;
+  static const double buttonHeight = 54;
   static const double minTouch = 48;
 }
 
@@ -36,10 +36,11 @@ class AppRadius {
   static const double large = 24;
   static const double pill = 999;
 
-  /// 기본 카드 20, 주요 버튼 16
+  /// 기본 카드 20, 주요 버튼 19
   static const double cardValue = 20;
   static final card = BorderRadius.circular(cardValue);
-  static final button = BorderRadius.circular(medium);
+  static final button = BorderRadius.circular(19);
+  static final input = BorderRadius.circular(medium);
   static const sheet = BorderRadius.vertical(top: Radius.circular(large));
 }
 

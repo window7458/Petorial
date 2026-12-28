@@ -2,30 +2,52 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/widgets.dart';
 import '../controller/sim_controller.dart';
 import '../models/expense.dart';
 import '../util/format.dart';
 
 /// 비용 리포트: 지금까지 쓴 돈, 분류별 비율, 1년 예상 비용
-class CostReportScreen extends StatelessWidget {
+class CostReportScreen extends StatefulWidget {
   const CostReportScreen({super.key, required this.c});
   final SimController c;
 
+  @override
+  State<CostReportScreen> createState() => _CostReportScreenState();
+}
+
+class _CostReportScreenState extends State<CostReportScreen> {
+  SimController get c => widget.c;
+  bool _list = false;
+
+  static const _icons = {
+    ExpenseCategory.setup: Icons.shopping_basket_outlined,
+    ExpenseCategory.food: Icons.rice_bowl_outlined,
+    ExpenseCategory.hygiene: Icons.water_drop_outlined,
+    ExpenseCategory.medical: Icons.local_hospital_outlined,
+    ExpenseCategory.grooming: Icons.content_cut_rounded,
+    ExpenseCategory.home: Icons.chair_outlined,
+    ExpenseCategory.etc: Icons.inventory_2_outlined,
+  };
+
   static const _colors = {
-    ExpenseCategory.setup: Color(0xFF8B6CF0),
-    ExpenseCategory.food: Color(0xFFF59E3B),
-    ExpenseCategory.hygiene: Color(0xFF5BB8F0),
-    ExpenseCategory.medical: Color(0xFFE5675C),
-    ExpenseCategory.grooming: Color(0xFF4CC3A5),
-    ExpenseCategory.home: Color(0xFFFF6F91),
-    ExpenseCategory.etc: Color(0xFFB0A090),
+    ExpenseCategory.setup: Color(0xffff572b),
+    ExpenseCategory.food: Color(0xffffad55),
+    ExpenseCategory.hygiene: Color(0xff5382c9),
+    ExpenseCategory.medical: Color(0xffce5488),
+    ExpenseCategory.grooming: Color(0xff43836b),
+    ExpenseCategory.home: Color(0xff8c6842),
+    ExpenseCategory.etc: Color(0xffa5a5ac),
   };
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('비용 리포트')),
+      appBar: ModalRoute.of(context)?.canPop == true
+          ? AppBar(title: const Text('비용 리포트'))
+          : const PetorialTabAppBar('양육비'),
       body: ListenableBuilder(
         listenable: c,
         builder: (context, _) {
@@ -52,9 +74,7 @@ class CostReportScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF8B6CF0), Color(0xFFA48BF5)],
-                  ),
+                  color: AppColors.primaryLight,
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Column(
@@ -63,12 +83,12 @@ class CostReportScreen extends StatelessWidget {
                     const Text(
                       '이번 체험 총 지출',
                       style: TextStyle(
-                        color: Colors.white70,
+                        color: AppColors.textSecondary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(formatWon(s.spent), style: AppTheme.display(34)),
+                    Text(formatWon(s.spent), style: AppTheme.display(34, color: PetColors.brown)),
                     const SizedBox(height: 10),
                     Row(
                       children: [
@@ -86,17 +106,14 @@ class CostReportScreen extends StatelessWidget {
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
+                decoration: AppTheme.card,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      '📆 이대로 1년 키우면?',
+                      '이대로 1년 키우면?',
                       style: TextStyle(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         fontSize: 15,
                       ),
                     ),
@@ -126,19 +143,24 @@ class CostReportScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
+              PetorialSegmented<bool>(
+                values: const [false, true],
+                selected: _list,
+                labelOf: (v) => v ? '지출 내역' : '분류별',
+                onChanged: (v) => setState(() => _list = v),
+              ),
+              const SizedBox(height: 12),
+              if (!_list)
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
+                decoration: AppTheme.card,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
                       '분류별 지출',
                       style: TextStyle(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         fontSize: 15,
                       ),
                     ),
@@ -173,7 +195,7 @@ class CostReportScreen extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              '${e.key.emoji} ${e.key.label}',
+                              e.key.label,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -200,28 +222,16 @@ class CostReportScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              const Padding(
-                padding: EdgeInsets.only(left: 4, bottom: 8),
-                child: Text(
-                  '지출 내역',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
-                ),
-              ),
+              if (_list)
               Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
+                decoration: AppTheme.card,
                 child: Column(
                   children: [
                     for (final e in recent)
                       ListTile(
                         dense: true,
-                        leading: Text(
-                          e.category.emoji,
-                          style: const TextStyle(fontSize: 20),
-                        ),
+                        leading: PetorialIconBox(_icons[e.category]!,
+                            color: _colors[e.category], size: 36),
                         title: Text(
                           e.title,
                           style: const TextStyle(fontWeight: FontWeight.w700),
@@ -258,7 +268,7 @@ class _MiniStat extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            color: Colors.white70,
+            color: AppColors.textSecondary,
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
           ),
@@ -266,8 +276,8 @@ class _MiniStat extends StatelessWidget {
         Text(
           value,
           style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w900,
+            color: PetColors.brown,
+            fontWeight: FontWeight.w800,
             fontSize: 14,
           ),
         ),

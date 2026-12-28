@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/state/app_state.dart';
+import '../../core/widgets/petorial_controls.dart';
 import 'tutorial_progress.dart';
 
 const ink = Color(0xff161618);
@@ -372,6 +373,33 @@ class _TutorialScreenState extends State<TutorialScreen> {
           child: AspectRatio(aspectRatio: 2.5, child: photo(2, 2.5)),
         ),
         const SizedBox(height: 22),
+        const Text('바로 도움받기', style: subhead),
+        const SizedBox(height: 14),
+        Row(children: [
+          for (final (icon, label, path) in const [
+            (Icons.chat_bubble_outline_rounded, '돌봄 상담', '/chat'),
+            (Icons.local_hospital_outlined, '동물병원', '/hospital'),
+            (Icons.receipt_long_outlined, '양육비 기록', '/cost'),
+          ])
+            Expanded(
+              child: InkWell(
+                key: ValueKey('help$path'),
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => context.push(path),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(children: [
+                    PetorialIconBox(icon, size: 52),
+                    const SizedBox(height: 8),
+                    Text(label,
+                        style: small.copyWith(
+                            color: ink, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 18),
       ],
       Text(
         query.isEmpty ? '주제별 가이드' : '검색 결과 ${results.length}개',
@@ -639,7 +667,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                                 size: 29, color: Color(0xff378037))
                             : Text('${i + 1}',
                                 style: TextStyle(
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w800,
                                     fontSize: active ? 26 : 21,
                                     color: active
                                         ? Colors.white

@@ -41,7 +41,7 @@ class ReportScreen extends StatelessWidget {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('함께한 기록')),
+      appBar: const PetorialTabAppBar('함께한 기록'),
       body: ListView(
         padding: AppSpacing.page.copyWith(top: 8, bottom: 24),
         children: [

@@ -7,6 +7,8 @@ import 'package:petorial/core/data/local_store.dart';
 import 'package:petorial/core/models/dog.dart';
 import 'package:petorial/core/models/user_profile.dart';
 import 'package:petorial/core/services/device_notifier.dart';
+import 'package:petorial/core/widgets/widgets.dart';
+import 'package:petorial/features/care/hospital_screen.dart';
 import 'package:petorial/features/cost/pet_cost.dart';
 import 'package:petorial/features/match/breed_match.dart';
 import 'package:petorial/features/simulation/controller/sim_controller.dart';
@@ -72,6 +74,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('32,000원'), findsWidgets);
     expect(store.getJsonList('cost.log').single['won'], 32000);
+  });
+
+  testWidgets('체크리스트: 체크하면 저장되고 "남은 것"에서 빠져요', (tester) async {
+    final store = _store();
+    await _open(tester, '/pre/prep/checklist', store);
+    final first = find.byType(PetorialCheckTile).first;
+    final title = tester.widget<PetorialCheckTile>(first).title;
+    await tester.tap(find.text(title).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(store.getJson('prep.checks'), hasLength(1));
+    await tester.tap(find.text('남은 것 13'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+        tester
+            .widgetList<PetorialCheckTile>(find.byType(PetorialCheckTile))
+            .every((w) => !w.value),
+        isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('설정 토글을 누르면 꺼지고, 전체를 끄면 나머지는 안 눌려요', (tester) async {
+    final store = _store();
+    await _open(tester, '/settings', store);
+    await tester.tap(find.text('알림 받기'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(store.getJson('core.settings').toString(),
+        contains('notificationsEnabled: false'));
+    final others = tester
+        .widgetList<PetorialSwitchTile>(find.byType(PetorialSwitchTile))
+        .skip(1);
+    expect(others.every((w) => w.onChanged == null), isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('24시 병원만 보기: 24시로 보이는 병원만, 가까운 순서로 나와요', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    bool is24(Hospital h) => h.nameSays24;
+    final near = await HospitalData.nearest(37.4563, 126.7052,
+        urgent: false, is24: is24, only24: true);
+    expect(near, isNotEmpty);
+    expect(near.every((x) => is24(x.h) && x.km! <= 60), isTrue);
+    for (var i = 1; i < near.length; i++) {
+      expect(near[i].km, greaterThanOrEqualTo(near[i - 1].km!));
+    }
   });
 
   test('우리 집 사진: 모서리는 뒤집히지 않고, 강아지를 다시 시작해도 남아요', () async {

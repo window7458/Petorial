@@ -2,7 +2,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/widgets.dart';
 import '../controller/sim_controller.dart';
 import '../util/josa.dart';
 
@@ -10,6 +12,15 @@ import '../util/josa.dart';
 class ReadinessScreen extends StatelessWidget {
   const ReadinessScreen({super.key, required this.c});
   final SimController c;
+
+  static const _icons = {
+    '🍖': Icons.rice_bowl_outlined,
+    '⚠️': Icons.bolt_rounded,
+    '🦮': Icons.directions_walk_rounded,
+    '💗': Icons.favorite_border_rounded,
+    '💰': Icons.account_balance_wallet_outlined,
+    '📅': Icons.event_available_outlined,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -27,10 +38,7 @@ class ReadinessScreen extends StatelessWidget {
                   vertical: 26,
                   horizontal: 20,
                 ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(26),
-                ),
+                decoration: AppTheme.card,
                 child: Column(
                   children: [
                     SizedBox(
@@ -88,19 +96,20 @@ class ReadinessScreen extends StatelessWidget {
                 Container(
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
+                  decoration: AppTheme.card,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
+                          PetorialIconBox(
+                              _icons[p.emoji] ?? Icons.pets_rounded,
+                              size: 34),
+                          const SizedBox(width: 10),
                           Text(
-                            '${p.emoji}  ${p.label}',
+                            p.label,
                             style: const TextStyle(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                               fontSize: 15,
                             ),
                           ),
@@ -120,7 +129,7 @@ class ReadinessScreen extends StatelessWidget {
                         child: LinearProgressIndicator(
                           value: p.score,
                           minHeight: 9,
-                          backgroundColor: const Color(0xFFF3E9DC),
+                          backgroundColor: AppColors.track,
                           color: p.score >= 0.7
                               ? PetColors.mint
                               : (p.score >= 0.4
@@ -172,7 +181,7 @@ class _RingPainter extends CustomPainter {
       2 * pi,
       false,
       Paint()
-        ..color = const Color(0xFFF3E9DC)
+        ..color = AppColors.track
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke,
     );
@@ -182,15 +191,7 @@ class _RingPainter extends CustomPainter {
       2 * pi * v,
       false,
       Paint()
-        ..shader = const SweepGradient(
-          colors: [
-            PetColors.mint,
-            PetColors.orange,
-            PetColors.pink,
-            PetColors.mint,
-          ],
-          transform: GradientRotation(-pi / 2),
-        ).createShader(rect)
+        ..color = PetColors.orange
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeWidth = stroke,

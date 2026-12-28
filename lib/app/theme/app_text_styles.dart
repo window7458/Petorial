@@ -10,22 +10,26 @@ class AppTextStyles {
 
   static const largeTitle = TextStyle(
       fontSize: 28,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -1.1,
       color: AppColors.textPrimary,
       height: 1.3);
   static const pageTitle = TextStyle(
       fontSize: 24,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -.9,
       color: AppColors.textPrimary,
       height: 1.3);
   static const sectionTitle = TextStyle(
-      fontSize: 20,
-      fontWeight: FontWeight.w600,
+      fontSize: 19,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -.65,
       color: AppColors.textPrimary,
       height: 1.35);
   static const cardTitle = TextStyle(
       fontSize: 16,
       fontWeight: FontWeight.w600,
+      letterSpacing: -.45,
       color: AppColors.textPrimary,
       height: 1.4);
   static const body = TextStyle(
@@ -44,5 +48,5 @@ class AppTextStyles {
       color: AppColors.textSecondary,
       height: 1.4);
   static const button = TextStyle(
-      fontFamily: fontFamily, fontSize: 16, fontWeight: FontWeight.w600);
+      fontFamily: fontFamily, fontSize: 16, fontWeight: FontWeight.w700);
 }

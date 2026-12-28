@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../controller/sim_controller.dart';
 import '../data/walk_manners.dart';
@@ -91,7 +92,7 @@ class _MannersLessonOverlayState extends State<MannersLessonOverlay> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFE9C7),
+          color: AppColors.primaryLight,
           borderRadius: BorderRadius.circular(14),
         ),
         child: const Text(
@@ -139,12 +140,12 @@ class _MannersLessonOverlayState extends State<MannersLessonOverlay> {
         padding: const EdgeInsets.only(bottom: 8),
         child: Material(
           color: picked == null
-              ? Colors.white
+              ? PetColors.tile
               : k == q.answer
               ? const Color(0xFFDDF5E6)
               : k == picked
               ? const Color(0xFFFFE1DC)
-              : Colors.white,
+              : PetColors.tile,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),

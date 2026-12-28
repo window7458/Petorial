@@ -64,13 +64,8 @@ class MyScreen extends StatelessWidget {
     final progress = context.watch<TutorialProgress>();
 
     return Scaffold(
-      appBar: AppBar(
-        centerTitle: false,
-        title: const Text('마이',
-            style: TextStyle(
-                fontFamily: 'Pretendard',
-                fontSize: 28,
-                fontWeight: FontWeight.w800)),
+      appBar: PetorialTabAppBar(
+        '마이',
         actions: [
           const NotificationBell(),
           IconButton(
@@ -202,8 +197,8 @@ class MyScreen extends StatelessWidget {
             const SizedBox(height: 20),
             PetorialPrimaryButton(
               key: const ValueKey('graduate'),
-              icon: Icons.rocket_launch_rounded,
               label: '실전으로 넘어가기',
+              arrow: true,
               onPressed: () => _graduate(context),
             ),
           ],

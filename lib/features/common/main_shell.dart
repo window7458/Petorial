@@ -1,8 +1,6 @@
-import '../../core/widgets/notification_bell.dart';
 import 'package:provider/provider.dart';
 import '../../core/models/app_mode.dart';
 import '../../core/state/app_state.dart';
-import '../../app/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -72,64 +70,20 @@ class _Worlds extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mode = context.select<AppState, AppMode?>((s) => s.mode);
-    return DecoratedBox(
-        decoration: BoxDecoration(
-            color: const Color(0xffefeff1),
-            borderRadius: BorderRadius.circular(40)),
-        child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Row(children: [
-              for (final m in AppMode.values)
-                Expanded(
-                    child: Semantics(
-                        selected: m == mode,
-                        button: true,
-                        child: GestureDetector(
-                            key: ValueKey('world-${m.name}'),
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () async {
-                              final state = context.read<AppState>();
-                              if (m == state.mode) {
-                                context.go(m.homePath);
-                                return;
-                              }
-                              await state.setMode(m);
-                              if (context.mounted && state.mode == m) {
-                                context.go(m.homePath);
-                              }
-                            },
-                            child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 190),
-                                curve: Curves.easeOut,
-                                padding: const EdgeInsets.symmetric(
-                                    vertical: 10, horizontal: 4),
-                                decoration: BoxDecoration(
-                                    color: m == mode
-                                        ? Colors.white
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(32),
-                                    boxShadow: m == mode
-                                        ? const [
-                                            BoxShadow(
-                                                color: Color(0x14000000),
-                                                blurRadius: 6,
-                                                offset: Offset(0, 2))
-                                          ]
-                                        : null),
-                                child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(m.label,
-                                              style: TextStyle(
-                                                  fontSize: 15,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: m == mode
-                                                      ? AppColors.textPrimary
-                                                      : AppColors
-                                                          .textSecondary))
-                                        ]))))))
-            ])));
+    return PetorialSegmented<AppMode>(
+      values: AppMode.values,
+      selected: mode,
+      labelOf: (m) => m.label,
+      keyOf: (m) => ValueKey('world-${m.name}'),
+      onChanged: (m) async {
+        final state = context.read<AppState>();
+        if (m == state.mode) {
+          context.go(m.homePath);
+          return;
+        }
+        await state.setMode(m);
+        if (context.mounted && state.mode == m) context.go(m.homePath);
+      },
+    );
   }
 }

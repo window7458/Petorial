@@ -347,9 +347,9 @@ class _DogFormScreenState extends State<DogFormScreen> {
                 },
               ),
             ),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('중성화했어요'),
+            PetorialSwitchTile(
+              padding: EdgeInsets.zero,
+              title: '중성화했어요',
               value: _neutered,
               onChanged: (v) => setState(() => _neutered = v),
             ),
@@ -397,6 +397,8 @@ class _DateField extends StatelessWidget {
       borderRadius: AppRadius.button,
       child: InputDecorator(
         decoration: const InputDecoration(
+            contentPadding:
+                EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             suffixIcon: Icon(Icons.calendar_today_rounded, size: 20)),
         child: Text(
           value == null ? placeholder : Fmt.date(value!),

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_spacing.dart';
 import '../../core/models/app_notification.dart';
 import '../../core/state/app_state.dart';
 import '../../core/state/notification_center.dart';
@@ -59,79 +60,89 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('설정')),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 32),
+        padding: AppSpacing.page.copyWith(top: 8, bottom: 32),
         children: [
-          const _Group('알림'),
-          SwitchListTile.adaptive(
-            key: const ValueKey('settings-notifications'),
-            title: const Text('알림 받기'),
-            subtitle: const Text('꺼도 앱 안 알림 센터에는 기록이 남아요'),
-            value: s.notificationsEnabled,
-            onChanged: (v) => _toggleNotifications(context, v),
-          ),
-          for (final c in NotificationCategory.values)
-            SwitchListTile.adaptive(
-              title: Text('${c.label} 알림'),
-              secondary: Icon(c.icon, color: c.color),
-              value: s.isCategoryOn(c),
+          const SectionHeader('알림'),
+          _card([
+            PetorialSwitchTile(
+              key: const ValueKey('settings-notifications'),
+              title: '알림 받기',
+              subtitle: '꺼도 앱 안 알림 센터에는 기록이 남아요',
+              value: s.notificationsEnabled,
+              onChanged: (v) => _toggleNotifications(context, v),
+            ),
+            for (final c in NotificationCategory.values)
+              PetorialSwitchTile(
+                title: '${c.label} 알림',
+                icon: c.icon,
+                iconColor: c.color,
+                value: s.isCategoryOn(c),
+                onChanged: s.notificationsEnabled
+                    ? (v) {
+                        final off = {...s.disabledCategories};
+                        v ? off.remove(c) : off.add(c);
+                        state
+                            .updateSettings(s.copyWith(disabledCategories: off));
+                      }
+                    : null,
+              ),
+            PetorialSwitchTile(
+              title: '새벽·밤 알림 허용',
+              subtitle: s.allowNightAlerts
+                  ? '현실 체험을 위해 밤에도 알림이 와요'
+                  : '${Fmt.hour(s.quietStartHour)} ~ ${Fmt.hour(s.quietEndHour)}에는 기기 알림을 보내지 않아요',
+              value: s.allowNightAlerts,
               onChanged: s.notificationsEnabled
-                  ? (v) {
-                      final off = {...s.disabledCategories};
-                      v ? off.remove(c) : off.add(c);
-                      state.updateSettings(s.copyWith(disabledCategories: off));
-                    }
+                  ? (v) => state.updateSettings(s.copyWith(allowNightAlerts: v))
                   : null,
             ),
-          SwitchListTile.adaptive(
-            title: const Text('새벽·밤 알림 허용'),
-            subtitle: Text(s.allowNightAlerts
-                ? '현실 체험을 위해 밤에도 알림이 와요'
-                : '${Fmt.hour(s.quietStartHour)} ~ ${Fmt.hour(s.quietEndHour)}에는 기기 알림을 보내지 않아요'),
-            value: s.allowNightAlerts,
-            onChanged: s.notificationsEnabled
-                ? (v) => state.updateSettings(s.copyWith(allowNightAlerts: v))
-                : null,
-          ),
-          const _Group('내 정보'),
-          MenuTile(
-            icon: Icons.person_outline_rounded,
-            title: '프로필 수정',
-            subtitle: state.profile?.nickname,
-            onTap: () => context.push('/profile/edit'),
-          ),
-          MenuTile(
-            icon: Icons.pets_rounded,
-            title: '반려견 관리',
-            subtitle: '${state.dogs.length}마리',
-            onTap: () => context.push('/dogs'),
-          ),
-          MenuTile(
-            icon: Icons.swap_horiz_rounded,
-            title: '모드 변경',
-            subtitle: state.mode?.label,
-            onTap: () => context.push('/mode/change'),
-          ),
-          const _Group('데이터 관리'),
-          MenuTile(
-            icon: Icons.file_upload_outlined,
-            title: '내 데이터 내보내기',
-            subtitle: 'JSON으로 클립보드에 복사',
-            onTap: () => _export(context),
-          ),
-          MenuTile(
-            icon: Icons.delete_forever_outlined,
-            title: '데이터 초기화',
-            destructive: true,
-            onTap: () => _reset(context),
-          ),
-          const _Group('앱 정보'),
-          const MenuTile(
-            icon: Icons.info_outline_rounded,
-            title: '버전',
-            trailing: Text('0.1.0'),
-          ),
+          ]),
+          const SectionHeader('내 정보'),
+          _card([
+            MenuTile(
+              icon: Icons.person_outline_rounded,
+              title: '프로필 수정',
+              subtitle: state.profile?.nickname,
+              onTap: () => context.push('/profile/edit'),
+            ),
+            MenuTile(
+              icon: Icons.pets_rounded,
+              title: '반려견 관리',
+              subtitle: '${state.dogs.length}마리',
+              onTap: () => context.push('/dogs'),
+            ),
+            MenuTile(
+              icon: Icons.swap_horiz_rounded,
+              title: '모드 변경',
+              subtitle: state.mode?.label,
+              onTap: () => context.push('/mode/change'),
+            ),
+          ]),
+          const SectionHeader('데이터 관리'),
+          _card([
+            MenuTile(
+              icon: Icons.file_upload_outlined,
+              title: '내 데이터 내보내기',
+              subtitle: 'JSON으로 클립보드에 복사',
+              onTap: () => _export(context),
+            ),
+            MenuTile(
+              icon: Icons.delete_forever_outlined,
+              title: '데이터 초기화',
+              destructive: true,
+              onTap: () => _reset(context),
+            ),
+          ]),
+          const SectionHeader('앱 정보'),
+          _card([
+            const MenuTile(
+              icon: Icons.info_outline_rounded,
+              title: '버전',
+              trailing: Text('0.1.0'),
+            ),
+          ]),
           const Padding(
-            padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
+            padding: EdgeInsets.zero,
             child: Text(
               '앱의 건강·행동 정보는 참고용이에요. 진단이 아니니 이상이 있으면 동물병원에 가 주세요.',
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
@@ -143,17 +154,10 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-class _Group extends StatelessWidget {
-  const _Group(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
-        child: Text(text,
-            style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textSecondary)),
-      );
-}
+Widget _card(List<Widget> tiles) => Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: PetorialCard(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(children: withDividers(tiles)),
+      ),
+    );

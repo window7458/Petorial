@@ -88,6 +88,7 @@ class NeedsDog extends StatelessWidget {
                 PetorialPrimaryButton(
                   key: const ValueKey('find-breed'),
                   label: '나와 맞는 견종 찾기',
+                  arrow: true,
                   onPressed: () => context.push('/match'),
                 ),
                 TextButton.icon(

@@ -115,9 +115,9 @@ class _FloatUp extends StatelessWidget {
                 vertical: fb.big ? 10 : 6,
               ),
               decoration: BoxDecoration(
-                color: PetColors.hud,
+                color: PetColors.toast,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: PetColors.hudLine),
+                border: Border.all(color: Colors.white24),
               ),
               child: Text(
                 fb.text,

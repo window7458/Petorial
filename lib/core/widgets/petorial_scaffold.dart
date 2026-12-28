@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
+import '../../app/theme/app_text_styles.dart';
 import 'notification_bell.dart';
 
 /// 공통 앱바. [showBell]이면 오른쪽에 알림 종이 붙어요.
@@ -31,6 +32,29 @@ class PetorialAppBar extends StatelessWidget implements PreferredSizeWidget {
         leading: leading,
         actions: [...actions, if (showBell) const NotificationBell()],
         bottom: bottom,
+      );
+}
+
+/// 하단 탭 첫 화면의 앱바: 왼쪽에 큰 제목
+class PetorialTabAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const PetorialTabAppBar(this.title, {super.key, this.actions = const []});
+  final String title;
+  final List<Widget> actions;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 4);
+
+  @override
+  Widget build(BuildContext context) => AppBar(
+        toolbarHeight: kToolbarHeight + 4,
+        centerTitle: false,
+        titleSpacing: AppSpacing.pageHorizontal,
+        title: Text(title,
+            style: Theme.of(context)
+                .textTheme
+                .displaySmall!
+                .copyWith(fontFamily: AppTextStyles.fontFamily)),
+        actions: actions,
       );
 }
 

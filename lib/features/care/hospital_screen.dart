@@ -53,8 +53,11 @@ class HospitalData {
       ];
 
   /// 가까운 순서 5곳. [urgent]면 30km 안의 24시 병원 2곳을 먼저 보여 줘요.
+  /// [only24]면 60km 안의 24시 병원만 찾아요.
   static Future<List<NearHospital>> nearest(double lat, double lon,
-      {required bool urgent, required bool Function(Hospital) is24}) async {
+      {required bool urgent,
+      required bool Function(Hospital) is24,
+      bool only24 = false}) async {
     final near = [
       for (final r in await regions())
         if (r['bbox'] != null)
@@ -72,15 +75,16 @@ class HospitalData {
     ]..sort((x, y) => x.min.compareTo(y.min));
     final all = <NearHospital>[];
     for (final (:r, :min) in near) {
+      if (only24 && min > 60) break;
       final enough = all.length >= 5 && min > all[4].km!;
       final has24 = !urgent ||
           min > 30 ||
           all.where((x) => x.km! <= 30 && is24(x.h)).length >= 2;
       if (enough && has24) break;
       for (final h in await _file(r)) {
-        if (h.lat != null && h.lon != null) {
-          all.add((h: h, km: distanceKm(lat, lon, h.lat!, h.lon!)));
-        }
+        if (h.lat == null || h.lon == null || (only24 && !is24(h))) continue;
+        final km = distanceKm(lat, lon, h.lat!, h.lon!);
+        if (!only24 || km <= 60) all.add((h: h, km: km));
       }
       all.sort((x, y) => x.km!.compareTo(y.km!));
     }
@@ -93,11 +97,13 @@ class HospitalData {
   }
 
   static Future<List<NearHospital>> inRegion(String sido, String? gu,
-      {required bool urgent, required bool Function(Hospital) is24}) async {
+      {required bool urgent,
+      required bool Function(Hospital) is24,
+      bool only24 = false}) async {
     final region = (await regions()).where((r) => r['sido'] == sido).firstOrNull;
     if (region == null) return [];
     final rows = (await _file(region))
-        .where((h) => gu == null || h.sigungu == gu)
+        .where((h) => (gu == null || h.sigungu == gu) && (!only24 || is24(h)))
         .toList();
     int rank(Hospital h) =>
         (urgent && is24(h) ? 0 : 2) + (h.phone.isEmpty ? 1 : 0);
@@ -147,7 +153,11 @@ class _HospitalFinderState extends State<HospitalFinder> {
       _store.getJson(_checkedKey) ?? <String, dynamic>{};
   final _regions = HospitalData.regions();
   String? _sido, _gu, _status;
-  bool _busy = false, _located = false;
+  bool _busy = false, _only24 = false;
+
+  /// 내 위치로 찾았으면 그 위치 (기기 안에서만 써요)
+  Position? _at;
+  bool get _located => _at != null;
   List<NearHospital> _list = const [];
   int _limit = 5;
 
@@ -182,11 +192,27 @@ class _HospitalFinderState extends State<HospitalFinder> {
   }
 
   Future<void> _byRegion() {
-    _located = false;
+    _at = null;
     _status = null;
     _store.setJson(_regionKey, {'sido': _sido, 'gu': _gu});
     return _run(() => HospitalData.inRegion(_sido!, _gu,
-        urgent: widget.urgent, is24: _is24));
+        urgent: widget.urgent, is24: _is24, only24: _only24));
+  }
+
+  Future<void> _byPosition(Position at) {
+    _at = at;
+    return _run(() => HospitalData.nearest(at.latitude, at.longitude,
+        urgent: widget.urgent, is24: _is24, only24: _only24));
+  }
+
+  void _toggle24(bool v) {
+    setState(() => _only24 = v);
+    final at = _at;
+    if (at != null) {
+      _byPosition(at);
+    } else if (_sido != null) {
+      _byRegion();
+    }
   }
 
   Future<void> _locate() async {
@@ -226,10 +252,7 @@ class _HospitalFinderState extends State<HospitalFinder> {
       }
       return;
     }
-    final at = pos;
-    _located = true;
-    await _run(() => HospitalData.nearest(at.latitude, at.longitude,
-        urgent: widget.urgent, is24: _is24));
+    await _byPosition(pos);
   }
 
   void _mark(Hospital h, bool? v) {
@@ -267,10 +290,21 @@ class _HospitalFinderState extends State<HospitalFinder> {
             },
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 4),
+        PetorialSwitchTile(
+          key: const ValueKey('only-24'),
+          padding: EdgeInsets.zero,
+          title: '24시 병원만 보기',
+          subtitle: '병원 이름과 내가 적어 둔 내용으로 골라요',
+          value: _only24,
+          onChanged: _busy ? null : _toggle24,
+        ),
+        const SizedBox(height: 8),
         Text(
           _status ??
-              (shown.isEmpty
+              (shown.isEmpty && _only24 && !_busy && (_located || _sido != null)
+                  ? '${_located ? '60km 안에서' : '이 지역에서'} 24시로 보이는 병원을 찾지 못했어요. 토글을 끄고 가까운 병원에 전화해 보세요.'
+                  : shown.isEmpty
                   ? '위치는 이 기기 안에서만 계산하고 어디로도 보내지 않아요.'
                   : '${_located ? (widget.urgent ? '30km 안의 24시 병원을 먼저 보여드려요. ' : '가까운 순서예요. ') : ''}출발하기 전에 전화로 진료 중인지 확인해 주세요.'),
           style: t.bodyMedium,
@@ -335,7 +369,8 @@ class _HospitalCard extends StatelessWidget {
                 flex: 3,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(44)),
+                      minimumSize: const Size.fromHeight(48),
+                      padding: const EdgeInsets.symmetric(horizontal: 8)),
                   onPressed: () => openLink(context, 'tel:${h.phone}'),
                   child: Text(formatPhone(h.phone)),
                 ),
@@ -345,7 +380,8 @@ class _HospitalCard extends StatelessWidget {
               flex: 2,
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(44)),
+                    minimumSize: const Size.fromHeight(48),
+                      padding: const EdgeInsets.symmetric(horizontal: 8)),
                 onPressed: () => openLink(context, map),
                 child: const Text('길찾기'),
               ),

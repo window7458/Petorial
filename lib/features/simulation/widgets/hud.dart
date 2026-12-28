@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/stat.dart';
 
-/// 3D 화면 위에 올리는 반투명 패널. 웹에서 iframe 이 클릭을 가로채지 않도록 PointerInterceptor 로 감쌈.
+/// 3D 화면 위에 올리는 흰 패널. 웹에서 iframe 이 클릭을 가로채지 않도록 PointerInterceptor 로 감쌈.
 class HudPanel extends StatelessWidget {
   const HudPanel({
     super.key,
@@ -27,7 +28,7 @@ class HudPanel extends StatelessWidget {
           border: Border.all(color: PetColors.hudLine),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x40000000),
+              color: Color(0x1f000000),
               blurRadius: 12,
               offset: Offset(0, 4),
             ),
@@ -81,12 +82,12 @@ class ActivityBanner extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.display(17),
+                  style: AppTheme.display(17, color: PetColors.brown),
                 ),
                 Text(
                   subtitle,
                   style: const TextStyle(
-                    color: Colors.white70,
+                    color: AppColors.textSecondary,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -107,7 +108,7 @@ class HudChip extends StatelessWidget {
     required this.label,
     this.icon,
     this.onTap,
-    this.color = Colors.white,
+    this.color = PetColors.brown,
   });
   final String label;
   final IconData? icon;
@@ -178,7 +179,7 @@ class HudIconButton extends StatelessWidget {
               child: SizedBox(
                 width: 40,
                 height: 40,
-                child: Icon(icon, color: Colors.white, size: 21),
+                child: Icon(icon, color: PetColors.brown, size: 21),
               ),
             ),
           ),
@@ -220,7 +221,7 @@ class BondHearts extends StatelessWidget {
                   ? PetColors.pink
                   : v >= i + 0.5
                       ? PetColors.pink.withOpacity(0.5)
-                      : Colors.white38,
+                      : Colors.black26,
             ),
           ),
       ],
@@ -236,10 +237,11 @@ class StatGauge extends StatelessWidget {
     required this.value,
     this.dark = true,
     this.height = 8,
+    this.showIcon = true,
   });
   final Stat stat;
   final double value;
-  final bool dark;
+  final bool dark, showIcon;
   final double height;
 
   @override
@@ -247,11 +249,13 @@ class StatGauge extends StatelessWidget {
     final bad = stat.higherIsWorse ? value >= 80 : value < 25;
     return Row(
       children: [
-        SizedBox(
-          width: 20,
-          child: Icon(stat.icon, size: 15, color: stat.color),
-        ),
-        const SizedBox(width: 2),
+        if (showIcon)
+          SizedBox(
+            width: 22,
+            child: Align(
+                alignment: Alignment.centerLeft,
+                child: Icon(stat.icon, size: 15, color: stat.color)),
+          ),
         Expanded(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(height),
@@ -259,7 +263,7 @@ class StatGauge extends StatelessWidget {
               children: [
                 Container(
                   height: height,
-                  color: dark ? Colors.white12 : Colors.black12,
+                  color: dark ? Colors.white12 : AppColors.track,
                 ),
                 AnimatedFractionallySizedBox(
                   duration: const Duration(milliseconds: 400),

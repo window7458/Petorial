@@ -25,7 +25,7 @@ enum AppMode {
         AppMode.postAdoption => '우리 아이와 함께하는 생활을 단계별로 배워요',
       };
 
-  /// 모드 보조색 (입양 전 피치, 입양 후 민트). 브랜드·CTA 색은 모두 보라예요.
+  /// 모드 보조색 (입양 전 피치, 입양 후 민트). 브랜드·CTA 색은 모두 주황예요.
   Color get accent => switch (this) {
         AppMode.preAdoption => AppColors.peach,
         AppMode.postAdoption => AppColors.mint,

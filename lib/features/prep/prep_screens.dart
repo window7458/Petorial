@@ -120,8 +120,9 @@ class _PrepScreenState extends State<PrepScreen> {
               ),
               const SizedBox(height: 12),
               PetorialCard(
-                padding: EdgeInsets.zero,
-                child: Column(children: [
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                    children: withDividers(indent: 69, [
                   MenuTile(
                     icon: Icons.savings_outlined,
                     title: '양육비 미리 보기',
@@ -146,7 +147,7 @@ class _PrepScreenState extends State<PrepScreen> {
                     subtitle: '전국 동물보호센터',
                     onTap: () => _open('shelter'),
                   ),
-                ]),
+                ])),
               ),
               const SizedBox(height: 12),
               PetorialCard(
@@ -181,32 +182,36 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   late final AppState _app = context.read<AppState>();
   late final Set<String> _checks = _readChecks(_app);
 
+  bool _leftOnly = false;
+
   void _toggle(String id, bool on) {
     setState(() => on ? _checks.add(id) : _checks.remove(id));
     _app.store.setJson(_checksKey, {for (final c in _checks) c: true});
   }
 
-  Widget _group(String title, List<_CheckItem> items) {
-    final t = Theme.of(context).textTheme;
+  Widget _group(String title, List<_CheckItem> all) {
+    final items = [
+      for (final c in all)
+        if (!_leftOnly || !_checks.contains(c.id)) c
+    ];
+    if (items.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(title),
         PetorialCard(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(children: [
+          child: Column(
+              children: withDividers(indent: 50, [
             for (final c in items)
-              CheckboxListTile(
+              PetorialCheckTile(
                 key: ValueKey(c.id),
                 value: _checks.contains(c.id),
-                onChanged: (v) => _toggle(c.id, v ?? false),
-                controlAffinity: ListTileControlAffinity.leading,
-                title: Text(c.title, style: t.titleMedium),
-                subtitle: Text(
-                    c.extra == null ? c.text : '${c.text}\n${c.extra}',
-                    style: t.bodyMedium),
+                onChanged: (v) => _toggle(c.id, v),
+                title: c.title,
+                subtitle: c.extra == null ? c.text : '${c.text}\n${c.extra}',
               ),
-          ]),
+          ])),
         ),
         const SizedBox(height: 16),
       ],
@@ -220,9 +225,27 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
           future: _care,
           builder: (context, care) {
             final s = _source(care['korea_law']);
+            final all = [..._duties(care), ..._decide, ..._supplies];
+            final n = all.where((c) => _checks.contains(c.id)).length;
             return ListView(
               padding: AppSpacing.page.copyWith(top: 8, bottom: 24),
               children: [
+                PetorialSegmented<bool>(
+                  values: const [false, true],
+                  selected: _leftOnly,
+                  labelOf: (v) => v ? '남은 것 ${all.length - n}' : '전체 ${all.length}',
+                  onChanged: (v) => setState(() => _leftOnly = v),
+                ),
+                const SizedBox(height: 14),
+                PetorialProgressBar(value: n / all.length),
+                const SizedBox(height: 20),
+                if (_leftOnly && n == all.length)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: PetorialEmptyState(
+                        icon: Icons.check_circle_outline_rounded,
+                        title: '모두 준비했어요'),
+                  ),
                 _group('법으로 정해진 일', _duties(care)),
                 _group('먼저 정할 일', _decide),
                 _group('첫 달 준비물', _supplies),
@@ -406,8 +429,17 @@ class HealthPrepScreen extends StatelessWidget {
   }
 }
 
-class ToxicFoodScreen extends StatelessWidget {
+class ToxicFoodScreen extends StatefulWidget {
   const ToxicFoodScreen({super.key});
+
+  @override
+  State<ToxicFoodScreen> createState() => _ToxicFoodScreenState();
+}
+
+class _ToxicFoodScreenState extends State<ToxicFoodScreen> {
+  final _care = AppData.map('care.json');
+  String _query = '';
+  bool _highOnly = false;
 
   @override
   Widget build(BuildContext context) {
@@ -415,9 +447,16 @@ class ToxicFoodScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('먹으면 위험한 음식')),
       body: PetorialAsyncView<_Json>(
-        future: AppData.map('care.json'),
+        future: _care,
         builder: (context, care) {
           final tox = care['toxic_foods'] as _Json, s = _source(tox);
+          final q = _query.trim();
+          final items = [
+            for (final f in (tox['items'] as List).cast<_Json>())
+              if ((!_highOnly || f['risk'] == 'high') &&
+                  '${f['name']} ${f['note'] ?? ''}'.contains(q))
+                f
+          ];
           return ListView(
             padding: AppSpacing.page.copyWith(top: 8, bottom: 24),
             children: [
@@ -428,7 +467,26 @@ class ToxicFoodScreen extends StatelessWidget {
                 onPressed: () => context.push('/hospital'),
               ),
               const SizedBox(height: 16),
-              for (final f in (tox['items'] as List).cast<_Json>()) ...[
+              TextField(
+                onChanged: (v) => setState(() => _query = v),
+                decoration: const InputDecoration(
+                    hintText: '음식 이름으로 찾기',
+                    contentPadding: EdgeInsets.symmetric(vertical: 14),
+                    prefixIcon: Icon(Icons.search_rounded)),
+              ),
+              const SizedBox(height: 12),
+              PetorialSegmented<bool>(
+                values: const [false, true],
+                selected: _highOnly,
+                labelOf: (v) => v ? '위험 높음만' : '전체',
+                onChanged: (v) => setState(() => _highOnly = v),
+              ),
+              const SizedBox(height: 16),
+              if (items.isEmpty)
+                const NoteBox(
+                    '목록에 없는 음식이에요. 없다고 안전한 것은 아니니, 먹이기 전에 수의사에게 물어봐 주세요.',
+                    color: AppColors.peach),
+              for (final f in items) ...[
                 PetorialCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

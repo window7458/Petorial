@@ -136,7 +136,7 @@ class _RoomPhotoScreenState extends State<RoomPhotoScreen> {
           children: [
             Text(
               ready
-                  ? '맞은편 벽의 네 모서리에 흰 네모를 맞추고, 보라 점은 바닥 선들이 멀리서 만나는 곳에 놓아 주세요.'
+                  ? '맞은편 벽의 네 모서리에 흰 네모를 맞추고, 주황 점은 바닥 선들이 멀리서 만나는 곳에 놓아 주세요.'
                   : '방 한쪽 끝에 서서 바닥과 맞은편 벽이 같이 나오게 찍어 주세요.',
               style: t.bodyLarge,
             ),

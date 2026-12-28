@@ -9,7 +9,7 @@ class PetorialNavItem {
   final IconData selectedIcon;
 }
 
-/// 하단 내비게이션 (최대 4칸 권장, 선택된 탭은 보라). Safe Area는 NavigationBar가 처리해요.
+/// 하단 내비게이션 (최대 4칸 권장, 선택된 탭은 주황). Safe Area는 NavigationBar가 처리해요.
 class PetorialBottomNavigation extends StatelessWidget {
   const PetorialBottomNavigation({
     super.key,

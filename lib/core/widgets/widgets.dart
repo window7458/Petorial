@@ -10,6 +10,7 @@ export 'petorial_badge.dart';
 export 'petorial_bottom_navigation.dart';
 export 'petorial_buttons.dart';
 export 'petorial_card.dart';
+export 'petorial_controls.dart';
 export 'petorial_dialog.dart';
 export 'petorial_empty_state.dart';
 export 'petorial_loading_view.dart';

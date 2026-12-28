@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:provider/provider.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../controller/sim_controller.dart';
@@ -189,9 +190,11 @@ void showSpeedPicker(BuildContext context, SimController c) {
                 ListTile(
                   leading: Icon(
                     c.s.speed == v
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
-                    color: PetColors.orange,
+                        ? Icons.check_circle_rounded
+                        : Icons.circle_outlined,
+                    color: c.s.speed == v
+                        ? PetColors.orange
+                        : AppColors.trackDark,
                   ),
                   title: Text(
                     label,
@@ -281,7 +284,7 @@ class _MenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: PetColors.tile,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
