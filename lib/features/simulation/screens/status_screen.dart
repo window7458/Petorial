@@ -184,6 +184,7 @@ class _Facts extends StatelessWidget {
       (Icons.waving_hand_outlined, '쓰다듬기', '${s.pets}번'),
       (Icons.water_drop_outlined, '배변 실수', '${s.accidents}번'),
       (Icons.park_outlined, '실외배변', '${s.pottyTraining.round()}점'),
+      (Icons.layers_outlined, '패드 훈련', '${s.padSkill.round()}점'),
     ];
     return Row(
       children: [

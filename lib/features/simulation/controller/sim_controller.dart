@@ -44,6 +44,24 @@ class SimFeedback {
 /// going: 볼일 보는 중 / praise: 칭찬 타이밍
 /// cleanup: 직접 치우기 (💩 줍기 / 쉬에 물 뿌리기)
 /// carry: 봉투 들고 걷다가 수거함에 버리기 / done: 끝
+/// 집에서 하는 배변 패드 훈련
+/// signal: 킁킁대며 맴돎 (패드로 데려가야 함) / leading: 패드로 가는 중 / going: 볼일 보는 중
+/// praise: 칭찬 타이밍 / change: 패드 갈기
+enum PadPhase { signal, leading, going, praise, change }
+
+class PadSession {
+  PadSession({required this.dry, required this.guided, required this.poop});
+
+  /// 볼일이 마렵지 않을 때: 패드와 친해지는 연습만
+  final bool dry;
+
+  /// 처음 해 보는 훈련이면 시간 제한 없이 천천히
+  final bool guided;
+  final bool poop;
+  PadPhase phase = PadPhase.signal;
+  double t = 0;
+}
+
 enum PottyPhase { none, sniffing, going, praise, cleanup, carry, done }
 
 /// 산책 진행 상황
@@ -68,6 +86,9 @@ class WalkSession {
   bool relieved = false;
   bool secondChance = false;
   int pottyMissed = 0;
+
+  /// 실외배변을 처음 해 보는 산책: 누를 때까지 기다려 줘요
+  bool guided = false;
 
   /// 칭찬 결과: 'perfect' / 'late' / 'missed' / null(볼일 안 봄)
   String? praise;
@@ -250,6 +271,9 @@ class SimController extends ChangeNotifier {
   bool loaded = false;
   SimMode mode = SimMode.home;
   WalkSession? walk;
+
+  /// 집 배변 패드 훈련 중
+  PadSession? padTraining;
   WalkResult? lastWalk;
 
   /// 3D 강아지가 화면에 나왔는지
@@ -509,6 +533,7 @@ class SimController extends ChangeNotifier {
     }
     s.lastRealUpdate = now;
     if (walk != null) _tickWalk(realSec);
+    if (padTraining != null) _tickPad(realSec);
     _advance(realSec * s.speed / 3600);
     _syncNight();
     if (now.difference(_lastSave).inSeconds > 15) save();
@@ -613,7 +638,19 @@ class SimController extends ChangeNotifier {
     st.add(Stat.health, hp * dt);
 
     // 배변 실수
-    if (st[Stat.bladder] >= 100 && !walking) {
+    if (st[Stat.bladder] >= 100 &&
+        !walking &&
+        padTraining == null &&
+        !s.sleeping &&
+        _rng.nextDouble() * 100 < s.padSkill) {
+      // 패드 훈련이 된 만큼 스스로 패드에 가서 봐요
+      st[Stat.bladder] = 8;
+      _spend(ExpenseCategory.hygiene, '배변패드', 210, quiet: quiet);
+      _log('🧻', '스스로 배변 패드에 볼일을 봤어요');
+      if (!quiet) {
+        _say('스스로 패드에 볼일을 봤어요! 👏', color: const Color(0xFFB9F6CA), big: true);
+      }
+    } else if (st[Stat.bladder] >= 100 && !walking && padTraining == null) {
       st[Stat.bladder] = 12;
       s.accidents++;
       s.pottyTraining = max(0, s.pottyTraining - 3);
@@ -667,6 +704,7 @@ class SimController extends ChangeNotifier {
 
     // 돌발 이벤트
     if (!quiet &&
+        padTraining == null &&
         pendingEvent == null &&
         mode == SimMode.home &&
         !treatAiming) {
@@ -891,6 +929,7 @@ class SimController extends ChangeNotifier {
 
   /// 간식 던지기를 고르다가 다른 버튼을 누르면 조용히 취소
   void _stopAiming() {
+    stopPadTraining();
     if (!treatAiming) return;
     treatAiming = false;
     stage.call('cancelTreat');
@@ -916,6 +955,10 @@ class SimController extends ChangeNotifier {
       case SimMode.salon:
         cancelSalon();
       case SimMode.home:
+        if (padTraining != null) {
+          stopPadTraining();
+          break;
+        }
         if (!treatAiming) return false;
         cancelTreat();
     }
@@ -951,6 +994,126 @@ class SimController extends ChangeNotifier {
     _gain({Stat.happiness: 8, Stat.fullness: 4, Stat.bond: 2});
     _spend(ExpenseCategory.food, '간식', 500);
     _log('🦴', '던져 준 간식을 먹었어요');
+    _after();
+  }
+
+  // ---- 집 배변 패드 훈련 ----
+
+  /// 배변 버튼. 마려우면 진짜 훈련, 아니면 패드와 친해지기 연습
+  void startPadTraining() {
+    if (mode != SimMode.home) return;
+    if (padTraining != null) return stopPadTraining();
+    _wakeIfSleeping();
+    padTraining = PadSession(
+      dry: s.stats[Stat.bladder] < 20,
+      guided: s.padSkill == 0,
+      poop: _rng.nextDouble() < 0.4,
+    );
+    stage.call('padStart');
+    notifyListeners();
+  }
+
+  void stopPadTraining() {
+    if (padTraining == null) return;
+    padTraining = null;
+    stage
+      ..call('padClean')
+      ..call('padEnd');
+    notifyListeners();
+  }
+
+  void padLead() {
+    final p = padTraining;
+    if (p == null || p.phase != PadPhase.signal) return;
+    p.phase = PadPhase.leading;
+    p.t = 0;
+    stage.call('padLead', [p.dry]);
+    notifyListeners();
+  }
+
+  void padPraise() {
+    final p = padTraining;
+    if (p == null || p.phase != PadPhase.praise) return;
+    _padPraised(p, missed: false);
+  }
+
+  void padChange() {
+    final p = padTraining;
+    if (p == null || p.phase != PadPhase.change) return;
+    _spend(ExpenseCategory.hygiene, '배변패드', 210);
+    _say('새 패드로 갈았어요. 냄새가 조금 남은 패드 조각을 깔아 두면 자리를 더 잘 기억해요', big: true);
+    stopPadTraining();
+    _after();
+  }
+
+  void _tickPad(double sec) {
+    final p = padTraining!;
+    if (p.guided && p.phase != PadPhase.going) return;
+    p.t += sec;
+    switch (p.phase) {
+      case PadPhase.signal:
+        if (p.t < 10) return;
+        if (p.dry) return stopPadTraining();
+        // 신호를 놓치면 바닥에 실수
+        stopPadTraining();
+        s.stats[Stat.bladder] = 12;
+        s.accidents++;
+        s.padSkill = max(0, s.padSkill - 2);
+        s.peeOnFloor = true;
+        stage.showProp('pee', true);
+        _say(
+          '신호를 놓쳐 바닥에 쌌어요. 혼내지 말고 조용히 치워요',
+          color: const Color(0xFFFFB4A8),
+          big: true,
+        );
+        _log('💦', '패드로 데려가기 전에 바닥에 실수했어요');
+      case PadPhase.going:
+        if (p.t < 2.8) return;
+        s.stats[Stat.bladder] = 6;
+        stage.call('padDone', [p.poop]);
+        p.phase = PadPhase.praise;
+        p.t = 0;
+      case PadPhase.praise:
+        if (p.t > 5) _padPraised(p, missed: true);
+      case PadPhase.leading:
+      case PadPhase.change:
+        break;
+    }
+    notifyListeners();
+  }
+
+  void _padPraised(PadSession p, {required bool missed}) {
+    final gain = p.dry
+        ? (missed ? 0.0 : 2.0)
+        : missed
+            ? 3.0
+            : p.t <= 2.5
+                ? 12.0
+                : 7.0;
+    final before = s.padSkill;
+    s.padSkill = min(100, s.padSkill + gain);
+    stage.call('setPad', [true]);
+    if (!missed) {
+      s.stats.add(Stat.bond, 1);
+      s.stats.add(Stat.happiness, 4);
+      stage.call('padPraise');
+    }
+    _touch();
+    _say(
+      missed
+          ? '칭찬을 놓쳤어요. 볼일을 마치면 바로 칭찬해 주세요'
+          : '잘했어! 패드 훈련 +${(s.padSkill - before).round()}',
+      color: missed ? const Color(0xFFFFB4A8) : const Color(0xFFB9F6CA),
+      big: true,
+    );
+    if (p.dry) {
+      _log('🧻', '배변 패드와 친해지는 연습을 했어요');
+      stopPadTraining();
+    } else {
+      _log('🧻', '배변 패드에 ${p.poop ? '응가' : '쉬'}를 했어요');
+      p.phase = PadPhase.change;
+      p.t = 0;
+    }
     _after();
   }
 
@@ -1448,6 +1611,9 @@ class SimController extends ChangeNotifier {
       w.pottyAt = 0.45 + _rng.nextDouble() * 0.2;
     }
     w.pottyPoop = _rng.nextDouble() < 0.45;
+    // 실외배변을 아직 못 해 봤으면, 첫 산책에서 꼭 한 번 천천히 배워요
+    w.guided = s.outdoorPotty == 0;
+    if (w.guided) w.pottyAt = 0.08;
     // 산책 예절 연습: 초반에 사람, 중반에 강아지와 마주침
     w.personAt = 0.18 + _rng.nextDouble() * 0.1;
     w.dogAt = 0.48 + _rng.nextDouble() * 0.1;
@@ -1530,7 +1696,7 @@ class SimController extends ChangeNotifier {
           );
         }
       case PottyPhase.sniffing:
-        w.pottyT += sec;
+        if (!w.guided) w.pottyT += sec;
         if (w.pottyT > 5) {
           w.pottyMissed++;
           stage.call('pottyEnd');
@@ -1563,7 +1729,7 @@ class SimController extends ChangeNotifier {
           );
         }
       case PottyPhase.praise:
-        w.pottyT += sec;
+        if (!w.guided) w.pottyT += sec;
         if (w.pottyT > 4) _finishPraise(w, skipped: true);
       case PottyPhase.cleanup:
         w.pottyT += sec;
@@ -2284,6 +2450,8 @@ class SimController extends ChangeNotifier {
         dogShown = true;
       case 'ready':
         dogShown = false;
+        padTraining = null;
+        if (s.padSkill > 0) stage.call('setPad', [true]);
         // 저장된 상태를 3D 장면에 반영
         if (mode != SimMode.home) {
           walk = null;
@@ -2306,10 +2474,20 @@ class SimController extends ChangeNotifier {
         _syncHabits();
         if (s.sleeping) _nightSleep = _evening;
         _syncNight(force: true);
+      case 'padArrived':
+        final p = padTraining;
+        if (p != null && p.phase == PadPhase.leading) {
+          p.phase = p.dry ? PadPhase.praise : PadPhase.going;
+          p.t = 0;
+          notifyListeners();
+        }
       case 'tapMess':
         _cleanOne(e.data['kind'] as String? ?? '');
       case 'tapSofa':
-        if (mode == SimMode.home && pendingEvent == null && !treatAiming) {
+        if (mode == SimMode.home &&
+            pendingEvent == null &&
+            padTraining == null &&
+            !treatAiming) {
           openManners();
         }
       case 'meetNear':
@@ -2352,7 +2530,10 @@ class SimController extends ChangeNotifier {
           notifyListeners();
         }
       case 'tapDog':
-        if (mode == SimMode.home && pendingEvent == null && !treatAiming) {
+        if (mode == SimMode.home &&
+            pendingEvent == null &&
+            padTraining == null &&
+            !treatAiming) {
           pet(x: e.x, y: e.y);
         }
       case 'animFinished':
@@ -2596,10 +2777,10 @@ class SimController extends ChangeNotifier {
   /// 강아지가 지금 원하는 것 (말풍선)
   String? get need {
     final st = s.stats;
-    if (mode != SimMode.home || treatAiming) return null;
+    if (mode != SimMode.home || treatAiming || padTraining != null) return null;
     if (s.sleeping) return '쿨쿨… 💤';
     if (hasMess) return '바닥에 실수를 했어요… 🧻';
-    if (st[Stat.bladder] > 80) return '쉬 마려워요! 산책 가요 🚽';
+    if (st[Stat.bladder] > 80) return '쉬 마려워요! 산책이나 배변 패드로 🚽';
     if (st[Stat.fullness] < 25) return '배고파요… 🍖';
     if (st[Stat.health] < 40) return '몸이 안 좋아요… 🏥';
     if (st[Stat.energy] < 20) return '졸려요… 😪';

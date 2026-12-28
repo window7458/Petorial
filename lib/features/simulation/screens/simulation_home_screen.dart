@@ -63,6 +63,7 @@ class _SimulationHomeScreenState extends State<SimulationHomeScreen>
         canPop: !c.loaded ||
             (c.mode == SimMode.home &&
                 !c.treatAiming &&
+                c.padTraining == null &&
                 !c.mannersOpen &&
                 c.lastWalk == null),
         onPopInvoked: (did) {
@@ -242,7 +243,12 @@ class _HomeHud extends StatelessWidget {
         ),
         const Spacer(),
         // ---- 하단 ----
-        if (c.treatAiming)
+        if (c.padTraining != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _PadGuide(c: c, p: c.padTraining!),
+          )
+        else if (c.treatAiming)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Row(
@@ -466,6 +472,8 @@ class _ActionDock extends StatelessWidget {
           alert: st[Stat.happiness] < 30),
       _ActionBtn(Icons.directions_walk_rounded, '산책', c.startWalk,
           alert: st[Stat.bladder] > 80),
+      _ActionBtn(Icons.layers_rounded, '배변 훈련', c.startPadTraining,
+          on: c.padTraining != null, alert: st[Stat.bladder] > 80),
       _ActionBtn(Icons.bathtub_rounded, '씻기', () => _washSheet(context),
           alert: st[Stat.cleanliness] < 30),
       _ActionBtn(
@@ -599,6 +607,7 @@ class _ActionBtn extends StatelessWidget {
             Text(
               on ? '취소' : label,
               maxLines: 1,
+              softWrap: false,
               style: const TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: 11,
@@ -759,7 +768,9 @@ class _WalkHud extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        Align(alignment: Alignment.centerLeft, child: _QuestPanel(w: w)),
+        Align(alignment: Alignment.centerLeft, child: w.pottyActive || w.potty == PottyPhase.carry
+                ? _WalkPottyGuide(w: w)
+                : _QuestPanel(w: w)),
         const Spacer(),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -828,6 +839,201 @@ class _WalkHud extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// 지금 몇 번째 단계이고 무엇을 하면 되는지 알려 주는 카드
+class _GuideCard extends StatelessWidget {
+  const _GuideCard({
+    required this.steps,
+    required this.now,
+    required this.title,
+    required this.body,
+    this.action,
+    this.onAction,
+    this.onStop,
+  });
+  final List<String> steps;
+  final int now;
+  final String title;
+  final String body;
+  final String? action;
+  final VoidCallback? onAction;
+  final VoidCallback? onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 430),
+      child: HudPanel(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              for (final (i, s) in steps.indexed)
+                Expanded(
+                  child: Column(children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      height: 4,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4),
+                        color: i < now
+                            ? PetColors.mint
+                            : i == now
+                                ? PetColors.orange
+                                : AppColors.track,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      child: Text(
+                        s,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight:
+                              i == now ? FontWeight.w800 : FontWeight.w600,
+                          color: i == now
+                              ? PetColors.orangeDeep
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ]),
+                ),
+            ]),
+            const SizedBox(height: 10),
+            Text(title,
+                style: AppTheme.display(15, color: AppColors.textPrimary)),
+            const SizedBox(height: 3),
+            Text(body,
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.4,
+                    color: AppColors.textSecondary)),
+            if (action != null || onStop != null) ...[
+              const SizedBox(height: 10),
+              Row(children: [
+                if (onStop != null)
+                  TextButton(
+                      onPressed: onStop,
+                      child: const Text('그만하기',
+                          style: TextStyle(
+                              fontSize: 13, color: AppColors.textSecondary))),
+                const SizedBox(width: 8),
+                if (action != null)
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(44)),
+                      onPressed: onAction,
+                      child: Text(action!),
+                    ),
+                  ),
+              ]),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 산책 중 볼일 볼 때: 단계별 안내
+class _WalkPottyGuide extends StatelessWidget {
+  const _WalkPottyGuide({required this.w});
+  final WalkSession w;
+
+  @override
+  Widget build(BuildContext context) {
+    final (now, title, body) = switch (w.potty) {
+      PottyPhase.sniffing => (
+          0,
+          '킁킁대며 맴돌면 볼일 신호예요',
+          '오른쪽 아래 "멈추기"를 눌러 자리를 고르게 기다려 주세요.'
+        ),
+      PottyPhase.going => (1, '볼일을 보고 있어요', '말을 걸거나 줄을 당기지 말고 조용히 기다려요.'),
+      PottyPhase.praise => (
+          2,
+          '끝났어요! 바로 칭찬해요',
+          '오른쪽 아래 "칭찬하기"를 눌러요. 1~2초 안에 칭찬해야 밖에서 싸는 걸 배워요.'
+        ),
+      PottyPhase.cleanup => w.pottyPoop
+          ? (3, '봉투로 주워요', '길 위의 응가를 손가락으로 탭하세요.')
+          : (3, '물을 뿌려요', '길 위의 물방울을 손가락으로 탭하세요.'),
+      _ => (4, '봉투를 들고 계속 걸어요', '앞에 쓰레기통이 나오면 "배변봉투 수거함"을 탭해서 버려요.'),
+    };
+    return _GuideCard(
+      steps: [
+        '멈추기',
+        '기다리기',
+        '칭찬',
+        '치우기',
+        if (w.pottyPoop && now >= 3) '버리기',
+      ],
+      now: now,
+      title: title,
+      body: body,
+    );
+  }
+}
+
+/// 집 배변 패드 훈련: 단계별 안내와 버튼
+class _PadGuide extends StatelessWidget {
+  const _PadGuide({required this.c, required this.p});
+  final SimController c;
+  final PadSession p;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = c.s.dogName;
+    final (now, title, body, action, onAction) = switch (p.phase) {
+      PadPhase.signal => p.dry
+          ? (
+              0,
+              '지금은 마렵지 않아요',
+              '대신 패드와 친해지는 연습을 해요. 밥 먹은 뒤, 자고 일어난 뒤, 신나게 논 뒤에 다시 하면 진짜 훈련을 할 수 있어요.',
+              '패드로 데려가기',
+              c.padLead
+            )
+          : (
+              0,
+              '$name의 신호를 봐요',
+              '바닥을 킁킁대며 빙글빙글 돌면 마렵다는 뜻이에요. 지금 바로 패드로 데려가요.',
+              '패드로 데려가기',
+              c.padLead
+            ),
+      PadPhase.leading => (1, '패드로 가는 중이에요', '안아 옮기기보다 스스로 걸어가게 이끌어요.', null, null),
+      PadPhase.going => (2, '볼일을 보고 있어요', '빤히 보거나 말을 걸지 말고 조용히 기다려요.', null, null),
+      PadPhase.praise => (
+          p.dry ? 2 : 3,
+          p.dry ? '패드 냄새를 맡았어요!' : '패드에 성공했어요!',
+          '바로 칭찬하고 간식을 줘요. "패드에 가면 좋은 일이 생겨"를 배워요.',
+          '칭찬하기',
+          c.padPraise
+        ),
+      PadPhase.change => (
+          4,
+          '이제 패드를 갈아요',
+          '더러운 패드는 밟기 싫어해서 다른 곳에 쌀 수 있어요. 바로 갈아 주세요.',
+          '새 패드로 갈기',
+          c.padChange
+        ),
+    };
+    return _GuideCard(
+      steps: p.dry
+          ? const ['준비', '패드로', '칭찬']
+          : const ['신호', '패드로', '볼일', '칭찬', '패드 갈기'],
+      now: now,
+      title: title,
+      body: body,
+      action: action,
+      onAction: onAction,
+      onStop: p.phase == PadPhase.change ? null : c.stopPadTraining,
     );
   }
 }
@@ -1476,7 +1682,7 @@ class _PottyButton extends StatelessWidget {
           '기다려 주기',
           [const Color(0xFFFFC94A), const Color(0xFFE59A12)],
           c.pottyStop,
-          5.0,
+          w.guided ? 0.0 : 5.0,
         ),
       PottyPhase.praise => (
           '🍪',
@@ -1484,7 +1690,7 @@ class _PottyButton extends StatelessWidget {
           '지금 바로!',
           [PetColors.mint, const Color(0xFF2F9E83)],
           c.pottyPraise,
-          4.0,
+          w.guided ? 0.0 : 4.0,
         ),
       PottyPhase.cleanup => (
           w.pottyPoop ? '🛍️' : '💦',
@@ -1545,7 +1751,7 @@ class _PottyButton extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(emoji, style: const TextStyle(fontSize: 22)),
+                    Text(emoji, style: const TextStyle(fontSize: 17)),
                     Text(label, style: AppTheme.display(15)),
                     Text(
                       sub,
