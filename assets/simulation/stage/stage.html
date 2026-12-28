@@ -12,7 +12,7 @@
   - Flutter 웹: iframe + postMessage({petoryCall:[method, ...args]})
   - Flutter 모바일: WebView runJavaScript("petory.method(...)"), 이벤트는 PetoryBridge 채널
   - 보내는 이벤트: ready, animFinished{name}, tapDog{x,y}, tapGround{x,y},
-      treatThrown, treatEaten, boneGot{x,y}, dogShown, padArrived, fetchThrown, fetchReturned{count},
+      treatThrown, treatEaten, boneGot{x,y}, dogShown, padArrived, weather{kind,temp}, fetchThrown, fetchReturned{count},
       pull, pullResult{ok}, bathStep{step,progress}, bathDone,
       groomStep{step,progress}, groomWiggle{on}, groomNick, groomDone{nicks},
       pottyPicked, pottyRinsed, cleanMiss, binsNear, binTap{kind}, binMissed,
@@ -125,13 +125,57 @@ const day = { sun: sun.intensity, sunColor: sun.color.clone(), fill: fill.intens
 let nightOn = false;
 const C_DAY = new THREE.Color(0xffffff), C_DAWN = new THREE.Color(0xffbf85), C_MOON = new THREE.Color(0x8ea6ff);
 const C_HEMI_NIGHT = new THREE.Color(0x5d6ca6), C_GROUND_NIGHT = new THREE.Color(0x2b2933), C_NIGHT_BG = new THREE.Color(0x1f2540);
+// ---- 실제 시각과 날씨 (petory.setClock · petory.syncWeather) ----
+// dark 0 낮 ~ 1 밤 (해 뜨고 지는 시각 앞뒤 40분에 걸쳐 바뀜), cloud 0 맑음 ~ 1 비
+const sky = { hour: 12, rise: 6.5, set: 18.5, kind: 'clear', cloud: 0, park: [], glass: null, bulbs: [], falls: null, fallKind: '', lat: null, lon: null, at: -1e9 };
+const CLOUD = { clear: 0, cloud: 0.6, rain: 1, snow: 0.75 }, C_GREY = new THREE.Color(0x9aa5ad), C_SKYNIGHT = new THREE.Color(0x26314f), C_PARKGREY = new THREE.Color().setRGB(0.3, 0.35, 0.42), C_PARKNIGHT = new THREE.Color().setRGB(0.03, 0.042, 0.09), C_FOGGREY = new THREE.Color(0x838b8c), C_FOGNIGHT = new THREE.Color(0x1c2334), tint = new THREE.Color();
+const skyDark = () => Math.max(1 - ss(sky.rise - 0.65, sky.rise + 0.65, sky.hour), ss(sky.set - 0.65, sky.set + 0.65, sky.hour));
+const streetGlow = new THREE.PointLight(0xffd59a, 0, 6, 1.6); streetGlow.position.set(0.85, 1.9, -0.9); scene.add(streetGlow);
+async function syncWeather(lat, lon) {
+  if (lat === sky.lat && lon === sky.lon && performance.now() - sky.at < 25 * 60e3) return;
+  Object.assign(sky, { lat, lon, at: performance.now() });
+  try {
+    const r = await window.fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=1`);
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json(), c = j.current.weather_code, hm = s => +s.slice(11, 13) + +s.slice(14, 16) / 60;
+    sky.rise = hm(j.daily.sunrise[0]); sky.set = hm(j.daily.sunset[0]);
+    sky.kind = (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c >= 51 ? 'rain' : c >= 2 ? 'cloud' : 'clear';
+    send('weather', { kind: sky.kind, temp: Math.round(j.current.temperature_2m) });
+  } catch (e) { sky.at = performance.now() - 20 * 60e3; console.warn('날씨를 못 받음', String(e)); }      // 5분 뒤 다시
+}
+function makeFalls(kind) {
+  if (sky.falls) { scene.remove(sky.falls); sky.falls.geometry.dispose(); sky.falls.material.dispose(); sky.falls = null; }
+  sky.fallKind = kind; if (kind !== 'rain' && kind !== 'snow') return;
+  const n = kind === 'rain' ? 420 : 520, per = kind === 'rain' ? 2 : 1, a = new Float32Array(n * per * 3);
+  for (let i = 0; i < n; i++) { const x = rand(-3, 3), y = rand(0, 3.4), z = rand(-7, 1.2); a.set([x, y, z], i * per * 3); if (per === 2) a.set([x + 0.006, y + 0.085, z], i * 6 + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  sky.falls = kind === 'rain' ? new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xdbe6ee, transparent: true, opacity: 0.42, depthWrite: false }))
+    : new THREE.Points(g, new THREE.PointsMaterial({ size: 0.045, map: canvasTex(32, 32, (q) => { const r = q.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, '#fff'); r.addColorStop(0.5, 'rgba(255,255,255,.8)'); r.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = r; q.fillRect(0, 0, 32, 32); }), transparent: true, opacity: 0.95, depthWrite: false }));
+  sky.falls.frustumCulled = false; scene.add(sky.falls);
+}
+function updateSky(dt, out) {
+  if (sky.fallKind !== sky.kind) makeFalls(sky.kind);
+  if (sky.jump) sky.cloud = CLOUD[sky.kind];
+  sky.cloud += (CLOUD[sky.kind] - sky.cloud) * (1 - Math.exp(-dt * 0.8));
+  if (sky.falls) {
+    sky.falls.visible = out;
+    if (out) { const p = sky.falls.geometry.attributes.position, per = sky.kind === 'rain' ? 2 : 1, v = sky.kind === 'rain' ? 5.2 : 0.55;
+      for (let i = 0; i < p.count; i += per) { let y = p.getY(i) - v * dt; if (y < 0) y += 3.4; p.setY(i, y); if (per === 2) p.setY(i + 1, y + 0.085); else p.setX(i, p.getX(i) + Math.sin(clock * 0.9 + i) * 0.12 * dt); }
+      p.needsUpdate = true; }
+  }
+}
 function updateNight(dt) {
-  let goal = sceneId === 'home' ? night.goal : 0;
+  const out = sceneId === 'yard' || sceneId === 'walk', dark = skyDark(), indoor = sceneId === 'home';
+  updateSky(dt, out);
+  // 집: 저녁엔 불을 켜 둔 만큼만 어두움, 잠들면 더 어둡게. 밖: 가로등 켜진 밤 길
+  let goal = indoor ? Math.max(night.goal, 0.26 * dark) : out ? 0.8 * dark : 0;
+  if (sky.jump) { night.k = goal; sky.jump = false; }      // 장면이 바뀌면 서서히가 아니라 바로 그 시각의 하늘로
   night.k += (goal - night.k) * (1 - Math.exp(-dt * (goal > night.k ? 0.8 : 0.6)));
   if (Math.abs(goal - night.k) < 1e-4) night.k = goal;
   const n = night.k;
-  if (n === 0 && !nightOn) return;          // 낮에는 장면 조명을 건드리지 않음
-  nightOn = n > 0;
+  const cl = out ? sky.cloud : indoor ? sky.cloud * 0.5 * (1 - dark) : 0;
+  if (n === 0 && cl < 0.005 && !nightOn) return;          // 맑은 낮에는 장면 조명을 건드리지 않음
+  nightOn = n > 0 || cl >= 0.005;
   if (!(trouble.flash > 0)) hemi.intensity = hemiBase * (1 - 0.72 * n);
   hemi.color.copy(hemiDay.sky).lerp(C_HEMI_NIGHT, n);
   hemi.groundColor.copy(hemiDay.ground).lerp(C_GROUND_NIGHT, n);
@@ -142,6 +186,16 @@ function updateNight(dt) {
   renderer.toneMappingExposure = day.exposure * (1 - 0.18 * n);
   scene.environmentIntensity = day.env * (1 - 0.85 * n);
   const s = scenes[sceneId];
+  sun.intensity *= 1 - 0.72 * cl; if (out) hemi.color.lerp(C_GREY, 0.35 * cl * (1 - n));
+  if (out) {
+    tint.setRGB(0.95, 0.95, 0.95).lerp(C_PARKGREY, 0.9 * cl).lerp(C_PARKNIGHT, dark);
+    for (const m of sky.park) m.color.copy(tint);
+    if (s && s.fog) s.fog.color.set(HAZE).lerp(C_FOGGREY, 0.9 * cl).lerp(C_FOGNIGHT, dark);
+    if (walkDapple) walkDapple.material.opacity = sky.dapple * (1 - cl) * (1 - dark);
+  }
+  if (sky.glass) sky.glass.color.setRGB(1, 1, 1).lerp(C_GREY, 0.5 * sky.cloud).lerp(C_SKYNIGHT, 0.92 * dark);
+  for (const m of sky.bulbs) m.emissiveIntensity = 0.5 + 2.6 * dark;
+  streetGlow.intensity = out ? 5 * dark : 0;
   if (s && s.bg) { bgNow.copy(s.bg).lerp(C_NIGHT_BG, n * 0.85); scene.background = bgNow; }
   if (night.lamp) { night.lamp.intensity = 1.2 + 3.2 * n; night.lamp.distance = 2.5 + 1.5 * n; }
   if (night.shade) night.shade.emissiveIntensity = 0.6 + 1.4 * n;
@@ -375,6 +429,7 @@ function lampPost() {
   const g = new THREE.Group(), add = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.y = y; g.add(o); return o; };
   add(new THREE.CylinderGeometry(0.05, 0.065, 0.12, 16), ironMat, 0.06); add(new THREE.CylinderGeometry(0.018, 0.026, 1.75, 12), ironMat, 0.95);
   add(new THREE.CylinderGeometry(0.06, 0.035, 0.03, 16), ironMat, 1.83); add(new THREE.CylinderGeometry(0.075, 0.05, 0.17, 16), new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffe2a8, emissiveIntensity: 0.5, roughness: 0.3 }), 1.93);
+  sky.bulbs.push(g.children[g.children.length - 1].material);
   add(new THREE.ConeGeometry(0.1, 0.07, 16), ironMat, 2.05); return shadowed(g);
 }
 function bench() {
@@ -388,7 +443,7 @@ const HAZE = 0xc9bd8e;
 function parkBackdrop(z) {
   const R = 27, H = 15, geo = new THREE.CylinderGeometry(R, R, H, 48, 1, true, Math.PI - 1.35, 2.7);
   parkTex.repeat.set(5, 1);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: parkTex, side: THREE.BackSide, fog: false, toneMapped: false, color: 0xf2f2f2 }));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: parkTex, side: THREE.BackSide, fog: false, toneMapped: false, color: 0xf2f2f2 })); sky.park.push(m.material);
   m.position.set(0, H / 2 - 0.5, z); m.userData.back = true; return m;
 }
 
@@ -574,7 +629,7 @@ function buildFurniture() {
     // 창밖: 공원 사진을 흐리게, 커튼은 주름진 얇은 천
     const view = new THREE.CanvasTexture(document.createElement('canvas')), glass = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.5), new THREE.MeshBasicMaterial({ map: view, toneMapped: false, color: 0xffffff }));
     view.colorSpace = THREE.SRGBColorSpace; view.repeat.set(0.42, 0.62); view.offset.set(0.3, 0.3); texLoader.load('tex_park.jpg', t => { const c = document.createElement('canvas'); c.width = 320; c.height = 160; const q = c.getContext('2d'); q.filter = 'blur(2px) brightness(1.18)'; q.drawImage(t.image, 0, 0, 320, 160); view.dispose(); view.image = c; view.needsUpdate = true; });
-    g.add(glass);
+    g.add(glass); sky.glass = glass.material;
     for (const y of [0.27, -0.27]) g.add(box(0.72, 0.045, 0.05, frameM, 0, y, 0.01)); g.add(box(0.8, 0.02, 0.1, frameM, 0, -0.3, 0.04));
     for (const x of [-0.33, 0, 0.33]) g.add(box(x ? 0.045 : 0.025, 0.56, 0.045, frameM, x, 0, 0.01));
     const cloth = canvasTex(128, 128, (q, w, h) => { q.fillStyle = '#e9e2d6'; q.fillRect(0, 0, w, h); for (let i = 0; i < w; i += 2) { q.fillStyle = 'rgba(120,105,85,.10)'; q.fillRect(i, 0, 1, h); q.fillRect(0, i, w, 1); } }, 3, 6), cur = mat(0xffffff, 1, { map: cloth, side: THREE.DoubleSide, emissive: 0xfff0d8, emissiveIntensity: 0.1 });
@@ -749,7 +804,7 @@ binStation.visible = false;
   for (let i = 0; i < 6; i++) { const l = lawn(430, () => { const q = Math.random() < 0.5 ? -1 : 1; return [q * (0.76 + Math.abs(rand(0, 1)) * rand(0.05, 1.6)), rand(-2.17, 2.17)]; }, 0.025, 0.06); along(l, 0, -i * 4.33 + 1); }
   { const sh = new THREE.Shape(); sh.moveTo(0, -0.018); sh.quadraticCurveTo(0.013, -0.004, 0, 0.02); sh.quadraticCurveTo(-0.013, -0.004, 0, -0.018); const lg = new THREE.ShapeGeometry(sh, 4), lm = mat(0xffffff, 0.9, { side: THREE.DoubleSide }), o = new THREE.Object3D(), c = new THREE.Color();
     for (let k = 0; k < 6; k++) { const im = new THREE.InstancedMesh(lg, lm, 12); for (let i = 0; i < 12; i++) { o.position.set(rand(-0.95, 0.95) * (i % 3 ? 1 : 0.72), 0.007, rand(-2.17, 2.17)); o.rotation.set(-Math.PI / 2 + rand(-0.25, 0.25), rand(-0.2, 0.2), rand(0, 6.28)); o.scale.setScalar(rand(0.6, 1.15)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.set([0xa9793a, 0xc79a4a, 0x7d8a3a, 0xe3b6bd][i % 4])); } im.userData.flat = true; im.receiveShadow = true; along(im, 0, -k * 4.33 + 1); } }
-  walkDapple = dapple(9, 26, 2, 6, 0.66); walkDapple.position.z = -9; g.add(walkDapple);
+  walkDapple = dapple(9, 26, 2, 6, 0.66); walkDapple.position.z = -9; g.add(walkDapple); sky.dapple = walkDapple.material.opacity;
   g.add(parkBackdrop(3));
   g.add(binStation);
   scenes.walk = { group: g, bg: new THREE.Color(0xbfdcee), fog: new THREE.Fog(HAZE, 8, 23) };
@@ -2012,11 +2067,12 @@ function bodyFx(dt) {
     for (const l of ['FL', 'FR']) { rotDog(B['leg_' + l + '_up'], -1.05 * k, 0, 0); rotDog(B['leg_' + l + '_low'], -0.25 * k, 0, 0); rotDog(B['leg_' + l + '_paw'], 0.95 * k, 0, 0); }
     rotDog(B.neck, -0.42 * k, 0, 0); rotDog(headBone, -0.12 * k, 0, 0);
   } else if (currentName === 'Shake') {
-    const k = env(ANIMS.Shake.dur, 0.12, 0.5), w = clock * 36;
-    rotDog(B.hips, 0, 0, Math.sin(w - 1.2) * 0.16 * k);
-    rotDog(B.chest, 0, 0, Math.sin(w) * 0.3 * k);
-    rotDog(B.neck, 0, 0, Math.sin(w + 0.7) * 0.28 * k);
-    rotDog(headBone, 0, Math.sin(w + 1.3) * 0.12 * k, Math.sin(w + 1.3) * 0.35 * k);
+    // 머리 → 목 → 가슴 → 엉덩이 순서로 물결이 지나감. 뒤로 갈수록 작고, 다리는 반대로 돌려 발이 땅에 붙어 있음
+    const w = t * 27, e = (a, b) => ss(a, a + 0.16, t) * (1 - ss(b - 0.4, b, t));
+    const head = Math.sin(w) * 0.34 * e(0, 1.0), neck = Math.sin(w - 0.5) * 0.12 * e(0.06, 1.08), chest = Math.sin(w - 1.1) * 0.075 * e(0.18, 1.25), hips = Math.sin(w - 2) * 0.035 * e(0.36, 1.4);
+    rotDog(B.hips, 0, 0, hips); rotDog(B.chest, 0, 0, chest); rotDog(B.neck, 0.1 * e(0, 1.1), 0, neck); rotDog(headBone, 0.05 * e(0, 1), head * 0.18, head);
+    for (const l of ['FL', 'FR']) rotDog(B['leg_' + l + '_up'], 0, 0, -(hips + chest) * 0.9);
+    for (const l of ['BL', 'BR']) rotDog(B['leg_' + l + '_up'], 0, 0, -hips * 0.9);
   }
   else if (currentName === 'Bark') {      // 짖기: 고개를 튕겨 올리며 앞으로 움찔
     const k = Math.sin(Math.min(1, (t % ANIMS.Bark.dur) / 0.3) * Math.PI);
@@ -2142,7 +2198,7 @@ const ANIMS = {
   Beg:     { dur: 2, pose: (t, p) => { p.pitch = -0.3; p.tuck = 0.5; p.y = -0.02; p.hp = -0.15; p.hr = Math.sin(t * 0.8) * 0.2; p.wag = 0.4; p.wagSpd = 7; } },
   Scratch: { dur: 2.4, pose: (t, p) => { p.pitch = -0.3; p.tuck = 0.5; p.hr = 0.35; p.hp = 0.1; p.eye = 0.6; } },
   Stretch: { dur: 2.6, pose: (t, p) => { const k = Math.sin(Math.min(1, t / 2.6) * Math.PI); p.pitch = 0.3 * k; p.hp = -0.25 * k; p.wag = 0.3; p.wagSpd = 5; } },
-  Shake:   { dur: 1.2, pose: (t, p) => { const k = Math.max(0, 1 - t / 1.2); p.hr = Math.sin(t * 36) * 0.4 * k; p.ear = -0.3; p.eye = 0.6; } },
+  Shake:   { dur: 1.45, pose: (t, p) => { p.ear = -0.3; p.eye = 0.35; } },
 };
 Object.assign(ANIMS, {      // 말썽·짖기 (실사 강아지는 bodyFx 에서 뼈를 더 돌림)
   Bark:  { dur: 0.55, pose: (t, p) => { p.hp = -0.2; p.wag = 0.3; p.mouth = 1; } },
@@ -3573,7 +3629,7 @@ function applyScene(id) {
   hemiDay.sky.set(outdoor ? 0xeaf6ff : 0xfff4e6); hemi.color.copy(hemiDay.sky);
   hemiDay.ground.set(outdoor ? 0x7aa055 : (sceneId === 'bath' ? 0xd5e6e3 : (sceneId === 'salon' ? 0xeedde2 : 0xcdb79a)));
   hemi.groundColor.copy(hemiDay.ground);
-  day.sun = sun.intensity; day.sunColor.copy(sun.color); day.fill = fill.intensity; day.exposure = renderer.toneMappingExposure; day.env = scene.environmentIntensity; nightOn = true;
+  day.sun = sun.intensity; day.sunColor.copy(sun.color); day.env = scene.environmentIntensity; nightOn = true; sky.jump = true;      // fill·exposure 는 장면마다 같아서 처음 값 그대로
   for (const k in PROPS) PROPS[k].el.style.visibility = sceneId === 'home' ? 'visible' : 'hidden';
   if (sceneId !== 'walk') { showSpot(false); leashState.potty = null; setCarry(false); hideBins(); cleanup.mode = null; clearMeet(); }
   emptyBowl.visible = true;
@@ -4088,6 +4144,9 @@ window.petory = {
     moveTo(p.x - 0.1, p.z + 0.5, 0.3, 'Walk', () => { turnTo(camera.position.x, camera.position.z); playOnce('Sit', 3, () => { setMode('wander'); wanderWait = 2; }); });
   },
   // 밤 정도 0(낮)~1(한밤). 잘 때 1, 깰 때쯤 0.1~0.3 으로 줄이면 아침처럼 밝아짐. instant 면 바로 바뀜
+  setClock: (h) => { sky.hour = ((+h || 0) % 24 + 24) % 24; },
+  syncWeather: (lat, lon) => syncWeather(lat, lon),
+  setWeather: (kind) => { if (kind in CLOUD) { sky.kind = kind; } },      // 테스트용
   setNight: (k, instant) => { night.goal = clamp(+k || 0, 0, 1); if (instant) night.k = night.goal; },
   startBath: () => startBath(),
   startSalon: (long) => startSalon(!!long),

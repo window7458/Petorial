@@ -47,7 +47,7 @@ class EventOverlay extends StatelessWidget {
                           colors: chosen == null
                               ? [const Color(0xFFFF8A5C), PetColors.orange]
                               : chosen.correct
-                              ? [PetColors.mint, const Color(0xFF6FD3B8)]
+                              ? [PetColors.orange, const Color(0xFFFF8A5C)]
                               : [
                                   const Color(0xff77777f),
                                   const Color(0xff9c9ca4),
@@ -151,11 +151,11 @@ class EventOverlay extends StatelessWidget {
                 _Pill(
                   '${d.key.emoji} ${d.key.label} ${d.value > 0 ? '+' : ''}${d.value.round()}',
                   d.value > 0
-                      ? const Color(0xFFDDF5E6)
-                      : const Color(0xFFFFE1DC),
+                      ? AppColors.field
+                      : AppColors.primaryLight,
                 ),
               if (chosen.cost > 0)
-                _Pill('💸 ${formatWon(-chosen.cost)}', const Color(0xFFFFF0C2)),
+                _Pill('💸 ${formatWon(-chosen.cost)}', AppColors.field),
             ],
           ),
         ],
