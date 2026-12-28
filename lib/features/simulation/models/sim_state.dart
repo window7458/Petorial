@@ -103,6 +103,9 @@ class SimState {
 
   /// 산책 퀘스트로 모은 경험치
   int walkXp = 0;
+
+  /// 집 배변 패드 훈련도 (0~100): 높을수록 스스로 패드를 써요
+  double padSkill = 0;
   int meals;
   int pets;
   int overfeeds;
@@ -242,6 +245,7 @@ class SimState {
     'walkManners': walkManners,
     'mannersQuizBest': mannersQuizBest,
     'walkXp': walkXp,
+    'padSkill': padSkill,
     'meals': meals,
     'pets': pets,
     'overfeeds': overfeeds,
@@ -328,7 +332,9 @@ class SimState {
       wallpaper: j['wall'] as String? ?? 'cream',
       breedId: j['breedId'] as String? ?? 'shiba',
       breedChosen: j['breedChosen'] == true,
-    )..walkXp = i('walkXp');
+    )
+      ..walkXp = i('walkXp')
+      ..padSkill = d('padSkill');
     Map<String, DateTime> times(String k) => {
       for (final e in ((j[k] as Map?) ?? {}).entries)
         e.key as String: DateTime.fromMillisecondsSinceEpoch(e.value as int),

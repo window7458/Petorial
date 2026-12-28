@@ -89,6 +89,53 @@ void main() {
     expect(c.s.treatsToday, 0);
   });
 
+  test('패드 훈련: 신호 → 패드로 → 볼일 → 칭찬 → 갈기, 훈련도가 저장돼요', () async {
+    final c = _controller();
+    addTearDown(c.dispose);
+    c.s.stats[Stat.bladder] = 60;
+    c.startPadTraining();
+    expect(c.padTraining!.dry, isFalse);
+    expect(c.padTraining!.guided, isTrue);
+    c.padPraise(); // 아직 칭찬할 때가 아니면 아무 일도 없어요
+    expect(c.s.padSkill, 0);
+    c.padLead();
+    await _event(c, '{"type":"padArrived"}');
+    expect(c.padTraining!.phase, PadPhase.going);
+    c.padTraining!.phase = PadPhase.praise;
+    c.padPraise();
+    expect(c.s.padSkill, 12);
+    c.padChange();
+    expect(c.padTraining, isNull);
+    expect(SimState.fromJson(c.s.toJson()).padSkill, 12);
+  });
+
+  test('패드 훈련: 안 마려우면 연습만 하고, 다른 버튼을 누르면 그만둬요', () async {
+    final c = _controller();
+    addTearDown(c.dispose);
+    c.s.stats[Stat.bladder] = 5;
+    c.startPadTraining();
+    expect(c.padTraining!.dry, isTrue);
+    c.feed();
+    expect(c.padTraining, isNull);
+    c.s.stats[Stat.bladder] = 5;
+    c.startPadTraining();
+    expect(c.goBack(), isTrue);
+    expect(c.padTraining, isNull);
+    expect(c.s.accidents, 0);
+  });
+
+  test('첫 산책에서는 볼일을 꼭 배우고, 그다음부터는 시간 제한이 있어요', () {
+    final c = _controller();
+    addTearDown(c.dispose);
+    c.startWalk();
+    expect(c.walk!.guided, isTrue);
+    expect(c.walk!.pottyAt, lessThan(0.2));
+    c.finishWalk();
+    c.s.outdoorPotty = 1;
+    c.startWalk();
+    expect(c.walk!.guided, isFalse);
+  });
+
   for (final w in [320.0, 360.0, 430.0]) {
     testWidgets('집·간식·산책·결과 화면이 $w 폭에서 넘치지 않아요', (t) async {
       final c = _controller();
@@ -106,8 +153,21 @@ void main() {
       await t.drag(find.text('놀기'), const Offset(-300, 0));
       await t.pump(const Duration(milliseconds: 600));
       expect(t.getCenter(find.text('꾸미기')).dx, lessThan(w));
+      // 배변 안내 카드가 단계마다 넘치지 않아요
+      c.startPadTraining();
+      for (final p in PadPhase.values) {
+        c.padTraining!.phase = p;
+        c.notifyListeners();
+        await t.pump(const Duration(milliseconds: 400));
+      }
+      c.stopPadTraining();
       c.startWalk();
-      await t.pump(const Duration(milliseconds: 600));
+      for (final p in PottyPhase.values.reversed) {
+        c.walk!.potty = p;
+        c.walk!.pottyPoop = true;
+        c.notifyListeners();
+        await t.pump(const Duration(milliseconds: 400));
+      }
       await t.tap(find.textContaining('산책 퀘스트'));
       await t.pump(const Duration(milliseconds: 600));
       expect(find.text(WalkQuest.finish.title), findsOneWidget);
