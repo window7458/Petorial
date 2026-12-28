@@ -51,6 +51,9 @@ class WalkSession {
   WalkSession(this.startedAt);
   final DateTime startedAt;
   double progress = 0;
+
+  /// 강아지가 아직 안 보여서 기다린 시간(초)
+  double waited = 0;
   bool short = false;
   bool pulling = false;
   int pullsOk = 0;
@@ -248,6 +251,9 @@ class SimController extends ChangeNotifier {
   SimMode mode = SimMode.home;
   WalkSession? walk;
   WalkResult? lastWalk;
+
+  /// 3D 강아지가 화면에 나왔는지
+  bool dogShown = false;
 
   /// 간식 던질 곳을 고르는 중
   bool treatAiming = false;
@@ -1469,6 +1475,11 @@ class SimController extends ChangeNotifier {
   void _tickWalk(double realSec) {
     final w = walk!;
     if (pendingEvent != null) return; // 이벤트 중엔 멈춤
+    // 강아지를 받는 동안에는 산책을 시작하지 않아요 (못 받아도 20초 뒤엔 시작)
+    if (!dogShown && w.waited < 20) {
+      w.waited += realSec;
+      return;
+    }
     _tickPotty(w, realSec);
     _tickMeet(w, realSec);
     final stopped =
@@ -2269,7 +2280,10 @@ class SimController extends ChangeNotifier {
 
   void _onStage(StageEvent e) {
     switch (e.type) {
+      case 'dogShown':
+        dogShown = true;
       case 'ready':
+        dogShown = false;
         // 저장된 상태를 3D 장면에 반영
         if (mode != SimMode.home) {
           walk = null;
@@ -2560,7 +2574,7 @@ class SimController extends ChangeNotifier {
     bool big = false,
   }) {
     _feedback.add(
-      SimFeedback(text, color: color, x: x, y: y ?? 0.28, big: big),
+      SimFeedback(text, color: color, x: x, y: y ?? (mode == SimMode.walk ? 0.42 : 0.28), big: big),
     );
   }
 

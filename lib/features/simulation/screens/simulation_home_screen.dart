@@ -858,7 +858,10 @@ class _QuestPanelState extends State<_QuestPanel> {
   Widget build(BuildContext context) {
     final w = widget.w;
     final left = w.quests.keys.where((q) => !w.isDone(q)).toList();
-    final shown = _open ? w.quests.keys.toList() : left.take(1).toList();
+    // 누가 다가오는 동안에는 한 줄로 줄여 얼굴이 보이게 해요
+    final shown = _open
+        ? w.quests.keys.toList()
+        : left.take(w.meet == null ? 1 : 0).toList();
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 236),
       child: HudPanel(

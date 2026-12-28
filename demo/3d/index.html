@@ -14,7 +14,7 @@
   - Flutter 웹: iframe + postMessage({petoryCall:[method, ...args]})
   - Flutter 모바일: WebView runJavaScript("petory.method(...)"), 이벤트는 PetoryBridge 채널
   - 보내는 이벤트: ready, animFinished{name}, tapDog{x,y}, tapGround{x,y},
-      treatThrown, treatEaten, boneGot{x,y}, fetchThrown, fetchReturned{count},
+      treatThrown, treatEaten, boneGot{x,y}, dogShown, fetchThrown, fetchReturned{count},
       pull, pullResult{ok}, bathStep{step,progress}, bathDone,
       groomStep{step,progress}, groomWiggle{on}, groomNick, groomDone{nicks},
       pottyPicked, pottyRinsed, cleanMiss, binsNear, binTap{kind}, binMissed,
@@ -725,9 +725,16 @@ function parkBackdrop(z) {
 
 // 도형으로 만든 물건(group)을 실사 GLB 로 바꿈. fit: { w | h | d: 미터 }, 바닥 가운데가 (x, y, z), ry 회전.
 // keep: 남겨 둘 자식(조명 등). 못 읽으면 도형이 그대로 보임.
+// 받는 순서: 강아지 → 집 가구 → 나머지(욕실·미용실·마당). 강아지가 가장 먼저 보이게
+const HOME_PROPS = new Set(['sofa', 'pet_stairs', 'paw_frame', 'areca_palm', 'floor_lamp', 'rug', 'toy_basket', 'nosework_mat', 'hideout', 'dog_bed']);
+const gate = () => { let open; const p = new Promise(r => { open = r; }); return { p, open }; };
+const homeGate = gate(), restGate = gate(), homeLoads = [];
+setTimeout(() => { homeGate.open(); restGate.open(); }, 9000);      // 강아지를 못 받아도 소품은 나오게
 async function useProp(group, name, { w, h, d, x = 0, y = 0, z = 0, ry = 0, rx = 0, keep = [], kind } = {}) {
   try {
-    const { scene: g, meshes } = await loadGLB(`prop_${name}.glb`);
+    const home = HOME_PROPS.has(name), job = (home ? homeGate : restGate).p.then(() => loadGLB(`prop_${name}.glb`));
+    if (home) homeLoads.push(job.catch(() => {}));
+    const { scene: g, meshes } = await job;
     const holder = new THREE.Group();
     g.rotation.set(rx, ry, 0);
     holder.add(g); holder.updateMatrixWorld(true);
@@ -1236,7 +1243,7 @@ const knitTex = canvasTex(128, 128, (g, w, h) => {
   for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) { g.strokeStyle = 'rgba(40,40,46,.42)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 4, y + 7, x + 4, y + 8); g.moveTo(x + 8, y); g.quadraticCurveTo(x + 4, y + 7, x + 4, y + 8); g.stroke(); g.fillStyle = 'rgba(255,255,255,.32)'; g.fillRect(x + 1.5, y + 1, 1.6, 4); g.fillRect(x + 5.6, y + 1, 1.6, 4); }
 }, 10, 14);
 const palmGrip = new THREE.Object3D();
-loadGLB('prop_hand.glb').then(({ scene: h, meshes }) => {
+restGate.p.then(() => loadGLB('prop_hand.glb')).then(({ scene: h, meshes }) => {
   const m = meshes[0], B = Object.fromEntries(m.skeleton.bones.map(b => [b.name, b])), P = m.geometry.attributes.position, N = m.geometry.attributes.normal;
   // 살색: 손마디·손끝은 붉게, 손톱은 밝은 분홍
   h.updateMatrixWorld(true);
@@ -2350,7 +2357,8 @@ async function applyBreed(id) {
   breedId = BREEDS[id] ? id : 'shiba';
   const next = BREEDS[breedId], real = REAL[breedId];
   let glb = null;
-  try { glb = await loadGLB(`dog_${breedId}.glb`); } catch (e) { console.warn('강아지 GLB 실패', breedId, e); }
+  const dogLoad = loadGLB(`dog_${breedId}.glb`); homeGate.open();
+  try { glb = await dogLoad; } catch (e) { console.warn('강아지 GLB 실패', breedId, e); }
   if (job !== breedJob) return;      // 그사이 다른 견종을 고름
   for (const m of dogMats) { if (m.map) m.map.dispose(); m.dispose(); }
   dog.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); });
@@ -2363,7 +2371,9 @@ async function applyBreed(id) {
   dog.scale.setScalar(breed.size);
   bedNode.scale.setScalar(Math.max(1.05, breed.size * 1.4));
   if (salon.on) growFur();      // 미용 중에 늦게 불러온 경우
-  document.getElementById('loading').classList.add('hide');
+  // 가구까지 자리 잡으면 보여 줌 (최대 2.5초만 기다림)
+  await Promise.race([Promise.all(homeLoads), new Promise(r => setTimeout(r, 2500))]);
+  document.getElementById('loading').classList.add('hide'); restGate.open(); send('dogShown');
 }
 let coatTint = [1, 1, 1];      // 털 밝기 (까만 래브라도는 살짝 연하고 윤기 있게)
 function setWet(w) {
@@ -3123,7 +3133,7 @@ function boneTap(e) {
   best.userData.got = 1e-3; send('boneGot', { x: e.clientX / innerWidth, y: e.clientY / innerHeight }); return true;
 }
 function startLeash() {
-  clearBones();
+  clearBones(); if (!nextPerson) pickPerson();
   cancelSpecial();
   setMode('walk');
   Object.assign(leashState, { act: null, on: true, short: false, paused: false, pulling: false, nextPull: rand(5, 8), resolved: false, potty: null });
@@ -3217,10 +3227,12 @@ scene.add(meet.g);
 const MEET_OX = -0.44;            // 마주 오는 강아지가 걷는 줄 (보호자는 더 바깥)
 const SIDE_SPOT = new THREE.Vector3(0.1, 0, -0.16);   // 짧게 잡으면 내 오른쪽 옆에 붙음 (지나가는 쪽 반대)
 // 산책길 사람: 실사 모델 4명 (Microsoft Rocketbox, MIT) + 걷기·서 있기 동작
-let lastPerson = 0;
+let lastPerson = 0, nextPerson = 0;
+function pickPerson() { let n; do n = 1 + (Math.random() * 4 | 0); while (n === lastPerson); nextPerson = n; window.fetch(`person_${n}.glb`).catch(() => {}); }      // 산책을 나설 때 미리 받아 둠
 function makePerson() {
   const g = new THREE.Group(), u = g.userData = { mixer: null, acts: null, act: '', hand: null };
-  let n; do n = 1 + (Math.random() * 4 | 0); while (n === lastPerson); lastPerson = n;
+  if (!nextPerson) pickPerson();
+  const n = lastPerson = nextPerson; pickPerson();
   loadGLB(`person_${n}.glb`).then(({ scene: s, clips, meshes }) => {
     for (const m of meshes) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.material.envMapIntensity = 0.7; }
     s.traverse(o => { if (o.name === 'Bip01_L_Hand') u.hand = o; });
@@ -4401,7 +4413,7 @@ window.addEventListener('message', e => {
 applyScene('home');
 startBase();
 // 앱이 바로 견종을 알려 주므로 잠깐 기다렸다가, 말이 없으면 기본 견종
-setTimeout(() => { if (!breedJob) applyBreed(breedId); }, 600);
+setTimeout(() => { if (!breedJob) applyBreed(breedId); }, 3000);
 requestAnimationFrame(frame);
 setTimeout(() => send('ready', { animations: Object.keys(ANIMS) }), 0);
 </script>
