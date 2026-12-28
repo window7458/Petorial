@@ -162,7 +162,7 @@ class _ItemCard extends StatelessWidget {
               color: PetColors.tile,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Text(item.emoji, style: const TextStyle(fontSize: 28)),
+            child: Text(item.emoji, style: const TextStyle(fontSize: 23)),
           ),
           const SizedBox(width: 12),
           Expanded(

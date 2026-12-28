@@ -37,8 +37,16 @@ class PetorialBottomNavigation extends StatelessWidget {
                     offset: Offset(0, 4))
               ]),
           clipBehavior: Clip.antiAlias,
-          child: NavigationBar(
-            height: 66,
+          // 메뉴바 위에서 손가락을 옆으로 밀면 그 자리의 탭으로 넘어가요
+          child: LayoutBuilder(builder: (context, box) => GestureDetector(
+            onHorizontalDragUpdate: (d) {
+              final i = (d.localPosition.dx / box.maxWidth * items.length)
+                  .floor()
+                  .clamp(0, items.length - 1);
+              if (i != currentIndex) onTap(i);
+            },
+            child: NavigationBar(
+            height: 58,
             backgroundColor: Colors.white,
             surfaceTintColor: Colors.transparent,
             elevation: 0,
@@ -48,15 +56,15 @@ class PetorialBottomNavigation extends StatelessWidget {
               for (final i in items)
                 NavigationDestination(
                   icon: CustomPaint(
-                      size: const Size.square(27),
+                      size: const Size.square(22),
                       painter: _TabArt(i.label, false)),
                   selectedIcon: CustomPaint(
-                      size: const Size.square(27),
+                      size: const Size.square(22),
                       painter: _TabArt(i.label, true)),
                   label: i.label,
                 ),
             ],
-          )));
+          )))));
 }
 
 class _TabArt extends CustomPainter {
@@ -65,11 +73,12 @@ class _TabArt extends CustomPainter {
   final bool on;
   @override
   void paint(Canvas c, Size size) {
+    c.scale(size.width / 28); // 28칸 기준으로 그린 그림
     final p = Paint()
       ..color = on ? const Color(0xffff572b) : const Color(0xff202022)
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 1.85
+      ..strokeWidth = 2.1
       ..style = PaintingStyle.stroke;
     final path = Path();
     switch (label) {

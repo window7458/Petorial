@@ -11,6 +11,7 @@ import '../data/shop_items.dart';
 import '../data/sim_events.dart';
 import '../data/sim_storage.dart';
 import '../data/walk_manners.dart';
+import '../data/walk_quests.dart';
 import '../models/expense.dart';
 import '../models/readiness.dart';
 import '../models/room_photo.dart';
@@ -86,6 +87,11 @@ class WalkSession {
   /// (잘했는지, 한 줄) 기록
   final List<(bool, String)> manners = [];
 
+  /// 이번 산책의 퀘스트 → 한 만큼
+  final Map<WalkQuest, int> quests = {};
+  bool isDone(WalkQuest q) => (quests[q] ?? 0) >= q.goal;
+  int get questsDone => quests.keys.where(isDone).length;
+
   bool get pottyActive =>
       potty == PottyPhase.sniffing ||
       potty == PottyPhase.going ||
@@ -118,6 +124,9 @@ class MeetSession {
   MeetSession({required this.dog, this.breedId = ''});
   final bool dog;
   final String breedId;
+
+  /// 이 만남 전까지 적힌 예절 기록 수
+  int notesFrom = 0;
   MeetPhase phase = MeetPhase.coming;
   double t = 0;
   DogSignal sig = DogSignal.good;
@@ -166,6 +175,9 @@ class WalkResult {
     this.wrongBin = 0,
     this.manners = const [],
     this.mannersGain = 0,
+    this.quests = const {},
+    this.xp = 0,
+    this.xpBefore = 0,
   });
   final double progress;
   final StatDelta gains;
@@ -183,6 +195,11 @@ class WalkResult {
   final int wrongBin;
   final List<(bool, String)> manners;
   final double mannersGain;
+
+  /// 퀘스트 → 한 만큼, 받은 산책 경험치, 받기 전 경험치
+  final Map<WalkQuest, int> quests;
+  final int xp;
+  final int xpBefore;
 }
 
 /// 목욕 단계
@@ -819,6 +836,7 @@ class SimController extends ChangeNotifier {
   // ------------------------------------------------------------------
 
   bool _wakeIfSleeping() {
+    _stopAiming();
     if (!s.sleeping) return false;
     s.sleeping = false;
     s.stats.add(Stat.happiness, -3);
@@ -855,12 +873,47 @@ class SimController extends ChangeNotifier {
   }
 
   /// 간식 버튼: 바닥을 탭해서 던지는 모드로
+  /// 다시 누르면 취소돼요
   void giveTreat() {
+    if (treatAiming) return cancelTreat();
     _wakeIfSleeping();
     if (mode != SimMode.home) return;
     treatAiming = true;
     stage.call('startTreat');
     notifyListeners();
+  }
+
+  /// 간식 던지기를 고르다가 다른 버튼을 누르면 조용히 취소
+  void _stopAiming() {
+    if (!treatAiming) return;
+    treatAiming = false;
+    stage.call('cancelTreat');
+  }
+
+  /// 뒤로 가기: 하던 일을 멈추고 우리 집으로. 할 일이 없으면 false
+  bool goBack() {
+    if (mannersOpen) {
+      closeManners();
+      return true;
+    }
+    if (lastWalk != null) {
+      clearWalkResult();
+      return true;
+    }
+    switch (mode) {
+      case SimMode.walk:
+        finishWalk();
+      case SimMode.yard:
+        finishYard();
+      case SimMode.bath:
+        cancelBath();
+      case SimMode.salon:
+        cancelSalon();
+      case SimMode.home:
+        if (!treatAiming) return false;
+        cancelTreat();
+    }
+    return true;
   }
 
   void cancelTreat() {
@@ -1097,6 +1150,7 @@ class SimController extends ChangeNotifier {
   }
 
   void toggleSleep() {
+    _stopAiming();
     if (s.sleeping) {
       _wakeIfSleeping();
       _after();
@@ -1391,6 +1445,10 @@ class SimController extends ChangeNotifier {
     // 산책 예절 연습: 초반에 사람, 중반에 강아지와 마주침
     w.personAt = 0.18 + _rng.nextDouble() * 0.1;
     w.dogAt = 0.48 + _rng.nextDouble() * 0.1;
+    for (final q in WalkQuest.values) {
+      // 볼일 신호가 없는 산책에는 배변 퀘스트를 넣지 않아요
+      if (q != WalkQuest.potty || w.pottyAt < 1) w.quests[q] = 0;
+    }
     lastWalk = null;
     stage
       ..hideAllProps()
@@ -1611,6 +1669,7 @@ class SimController extends ChangeNotifier {
     if (w == null || w.potty != PottyPhase.cleanup) return;
     w.cleaned = true;
     w.potty = PottyPhase.carry;
+    _quest(w, WalkQuest.potty);
     w.binsAt = min(0.95, w.progress + 0.1);
     _spend(ExpenseCategory.hygiene, '배변 봉투', 100);
     stage.call('pottyEnd');
@@ -1628,6 +1687,7 @@ class SimController extends ChangeNotifier {
     if (w == null || w.potty != PottyPhase.cleanup) return;
     w.cleaned = true;
     w.potty = PottyPhase.done;
+    _quest(w, WalkQuest.potty);
     s.eventsTotal++;
     s.eventsCorrect++;
     stage.call('pottyEnd');
@@ -1674,9 +1734,32 @@ class SimController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 퀘스트 한 걸음. 다 하면 알려 줘요
+  void _quest(WalkSession w, WalkQuest q) {
+    if (!w.quests.containsKey(q) || w.isDone(q)) return;
+    w.quests[q] = w.quests[q]! + 1;
+    if (w.isDone(q)) {
+      _say(
+        '⭐ 퀘스트 완료! ${q.title}  +${q.xp}',
+        color: const Color(0xFFFFD36B),
+        big: true,
+        y: 0.2,
+      );
+    }
+    notifyListeners();
+  }
+
   void finishWalk() {
     final w = walk;
     if (w == null) return;
+    // 잘못 눌러 바로 돌아온 산책은 없던 일로 해요
+    if (w.progress < 0.04 && !w.relieved) {
+      walk = null;
+      _say('산책을 취소했어요', color: Colors.white70);
+      _backHome();
+      return;
+    }
+    if (w.progress >= 1) _quest(w, WalkQuest.finish);
     if (w.potty == PottyPhase.carry) {
       // 수거함을 못 찾았으면 집에 가져가 종량제 봉투에
       w.disposal = 'home';
@@ -1719,6 +1802,10 @@ class SimController extends ChangeNotifier {
       s.walks++;
       s.lastWalk = s.simNow;
     }
+    final xpBefore = s.walkXp;
+    var xp = w.quests.keys.where(w.isDone).fold(0, (a, q) => a + q.xp);
+    if (w.questsDone == w.quests.length) xp += allQuestBonus;
+    s.walkXp += xp;
     _advance(minutes / 60, quiet: true);
     lastWalk = WalkResult(
       progress: p,
@@ -1737,6 +1824,9 @@ class SimController extends ChangeNotifier {
       wrongBin: w.wrongBin,
       manners: List.of(w.manners),
       mannersGain: s.walkManners - beforeManners,
+      quests: Map.of(w.quests),
+      xp: xp,
+      xpBefore: xpBefore,
     );
     _log('🦮', p >= 1 ? '$minutes분 동안 산책했어요' : '산책을 일찍 끝냈어요 ($minutes분)');
     walk = null;
@@ -1766,7 +1856,9 @@ class SimController extends ChangeNotifier {
       if (w.pottyActive || pendingEvent != null) return;
       if (!w.personDone && w.progress >= w.personAt) {
         w.personDone = true;
-        w.meet = MeetSession(dog: false)..phase = MeetPhase.person;
+        w.meet = MeetSession(dog: false)
+          ..phase = MeetPhase.person
+          ..notesFrom = w.manners.length;
         stage.call('meetPerson');
         _say(
           '건너편에서 사람이 와요! 짧게 잡기를 꾹 눌러 내 옆에 붙여요',
@@ -1777,7 +1869,8 @@ class SimController extends ChangeNotifier {
         w.dogDone = true;
         final pool = breeds.where((b) => b.id != s.breedId).toList();
         final b = pool[_rng.nextInt(pool.length)];
-        final mm = w.meet = MeetSession(dog: true, breedId: b.id);
+        final mm = w.meet = MeetSession(dog: true, breedId: b.id)
+          ..notesFrom = w.manners.length;
         final r = _rng.nextDouble();
         mm.sig = r < 0.55
             ? DogSignal.good
@@ -2235,6 +2328,12 @@ class SimController extends ChangeNotifier {
       case 'meetGone':
         final w = walk;
         if (w != null) {
+          final m = w.meet;
+          final notes = m == null ? const <(bool, String)>[] : w.manners.sublist(m.notesFrom);
+          // 이번 만남에서 실수가 없었으면 퀘스트 성공
+          if (notes.isNotEmpty && notes.every((n) => n.$1)) {
+            _quest(w, m!.dog ? WalkQuest.friend : WalkQuest.person);
+          }
           w.meet = null;
           notifyListeners();
         }
@@ -2245,6 +2344,15 @@ class SimController extends ChangeNotifier {
       case 'animFinished':
         if (e.name == 'Eating' && mode == SimMode.home && !treatAiming) {
           stage.showProp('bowl', false);
+        }
+      case 'treatThrown':
+        treatAiming = false;
+        notifyListeners();
+      case 'boneGot':
+        final w = walk;
+        if (w != null) {
+          _feedback.add(SimFeedback('🦴 +1', x: e.x, y: e.y, color: const Color(0xFFFFD36B)));
+          _quest(w, WalkQuest.bones);
         }
       case 'treatEaten':
         treatAiming = false;
@@ -2286,6 +2394,7 @@ class SimController extends ChangeNotifier {
           final ok = e.data['ok'] == true;
           if (ok) {
             w.pullsOk++;
+            _quest(w, WalkQuest.leash);
             _say(
               '잘했어요! 당길 땐 멈추고 줄을 짧게 잡아요',
               color: const Color(0xFFB9F6CA),

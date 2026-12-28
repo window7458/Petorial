@@ -226,7 +226,7 @@ class _DogFormScreenState extends State<DogFormScreen> {
               const SizedBox(height: 18),
               const Text('우리 강아지를 소개해 주세요',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 16)
             ],
             Center(

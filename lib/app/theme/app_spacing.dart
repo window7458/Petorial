@@ -23,7 +23,7 @@ class AppSpacing {
   /// 카드 사이 간격 12~16
   static const double cardGap = 12;
 
-  static const double buttonHeight = 54;
+  static const double buttonHeight = 50;
   static const double minTouch = 48;
 }
 

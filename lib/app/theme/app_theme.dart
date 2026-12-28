@@ -25,6 +25,7 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.background,
       fontFamily: AppTextStyles.fontFamily,
+      iconTheme: const IconThemeData(size: 21),
       textTheme: const TextTheme(
         displaySmall: AppTextStyles.largeTitle,
         headlineSmall: AppTextStyles.pageTitle,
@@ -91,7 +92,7 @@ class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith(
             (s) => AppTextStyles.caption.copyWith(
                   fontFamily: AppTextStyles.fontFamily,
-                  fontSize: 12,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: s.contains(WidgetState.selected)
                       ? AppColors.primary

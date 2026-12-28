@@ -12,7 +12,7 @@
   - Flutter 웹: iframe + postMessage({petoryCall:[method, ...args]})
   - Flutter 모바일: WebView runJavaScript("petory.method(...)"), 이벤트는 PetoryBridge 채널
   - 보내는 이벤트: ready, animFinished{name}, tapDog{x,y}, tapGround{x,y},
-      treatThrown, treatEaten, fetchThrown, fetchReturned{count},
+      treatThrown, treatEaten, boneGot{x,y}, fetchThrown, fetchReturned{count},
       pull, pullResult{ok}, bathStep{step,progress}, bathDone,
       groomStep{step,progress}, groomWiggle{on}, groomNick, groomDone{nicks},
       pottyPicked, pottyRinsed, cleanMiss, binsNear, binTap{kind}, binMissed,
@@ -891,17 +891,63 @@ const leashTex = canvasTex(64, 64, (g, w, h) => {
   g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, 0, 4, h); g.fillRect(w - 4, 0, 4, h);
   g.fillStyle = 'rgba(255,255,255,.9)'; for (let y = 0; y < h; y += 16) { g.fillRect(9, y, 2, 10); g.fillRect(w - 11, y, 2, 10); }
 }, 1, 60);
-const leashMat = new THREE.MeshStandardMaterial({ color: 0xd23a2e, roughness: 0.75, map: leashTex, side: THREE.DoubleSide }); noFlip(leashMat);
+const leashMat = new THREE.MeshStandardMaterial({ color: 0x1f63d6, roughness: 0.75, map: leashTex, side: THREE.DoubleSide }); noFlip(leashMat);
 const leash = new THREE.Mesh(new THREE.BufferGeometry(), leashMat);
 leash.visible = false; scene.add(leash);
-// 줄을 쥔 손 (tools/asset3d/make_hand.py). 화면 오른쪽 아래에서 앞으로 뻗음
+// 줄을 쥔 손: 손가락 뼈가 있는 손 모델(WebXR generic-hand, MIT)을 주먹 쥔 모양으로 접음. 화면 오른쪽 아래에서 앞으로 뻗음
 const hand = new THREE.Group(); hand.visible = false; scene.add(hand);
+const skinTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 5200; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(150,80,60,.05)' : 'rgba(255,240,225,.10)'; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 0.6 + Math.random() * 1.7, 0, 7); g.fill(); }
+}, 3, 3);
+const knitTex = canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = '#c9c9c9'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) { g.strokeStyle = 'rgba(40,40,46,.42)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 4, y + 7, x + 4, y + 8); g.moveTo(x + 8, y); g.quadraticCurveTo(x + 4, y + 7, x + 4, y + 8); g.stroke(); g.fillStyle = 'rgba(255,255,255,.32)'; g.fillRect(x + 1.5, y + 1, 1.6, 4); g.fillRect(x + 5.6, y + 1, 1.6, 4); }
+}, 10, 14);
+const palmGrip = new THREE.Object3D();
 loadGLB('prop_hand.glb').then(({ scene: h, meshes }) => {
-  for (const m of meshes) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
-  hand.add(h);
-  // 손에 감긴 손잡이 고리
-  const pts = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * 0.0475 - 0.001, Math.sin(a) * 0.0235 - 0.0025, -0.012 + Math.cos(a) * 0.006)); }
-  const loop = new THREE.Mesh(ribbon(pts, 0.016, () => new THREE.Vector3(0, 0, 1)), leashMat); loop.castShadow = true; hand.add(loop);
+  const m = meshes[0], B = Object.fromEntries(m.skeleton.bones.map(b => [b.name, b])), P = m.geometry.attributes.position, N = m.geometry.attributes.normal;
+  // 살색: 손마디·손끝은 붉게, 손톱은 밝은 분홍
+  h.updateMatrixWorld(true);
+  const at = n => new THREE.Vector3().setFromMatrixPosition(B[n].matrixWorld), v = new THREE.Vector3(), nn = new THREE.Vector3(), col = new Float32Array(P.count * 3), c = new THREE.Color(), base = new THREE.Color(0xe9b795), red = new THREE.Color(0xd98d72), nail = new THREE.Color(0xf6cfc2);
+  const F = ['index-finger', 'middle-finger', 'ring-finger', 'pinky-finger'], tips = [...F.map(f => f + '-tip'), 'thumb-tip'].map(at), knk = F.flatMap(f => [at(f + '-phalanx-proximal'), at(f + '-phalanx-intermediate'), at(f + '-phalanx-distal')]);
+  const up = F.concat('thumb').map(f => new THREE.Vector3(0, 1, 0).applyQuaternion(B[f === 'thumb' ? 'thumb-phalanx-distal' : f + '-phalanx-distal'].getWorldQuaternion(new THREE.Quaternion())));
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i); nn.fromBufferAttribute(N, i); c.copy(base);
+    c.lerp(red, Math.max(...knk.map(k => 0.42 * ss(0.017, 0.006, v.distanceTo(k))), ...tips.map(k => 0.5 * ss(0.024, 0.006, v.distanceTo(k)))));
+    tips.forEach((k, j) => { if (v.distanceTo(k) < 0.0125 && nn.dot(up[j]) > 0.72) c.copy(nail); });
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  m.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  m.material = new THREE.MeshPhysicalMaterial({ vertexColors: true, map: skinTex, bumpMap: skinTex, bumpScale: 0.35, roughness: 0.56, metalness: 0, sheen: 0.35, sheenColor: new THREE.Color(0xff9a80), sheenRoughness: 0.5 });
+  m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+  // 손 방향: 손가락은 앞으로, 손등은 위쪽·바깥쪽으로 (모델 축에 기대지 않고 뼈 자리로 잼)
+  const wr0 = at('wrist'), fw = at('middle-finger-phalanx-proximal').sub(wr0).normalize(), ds = at('index-finger-phalanx-proximal').sub(wr0).cross(at('pinky-finger-phalanx-proximal').sub(wr0)).normalize().negate();
+  const frame = (f, d) => { const x = f.clone().cross(d).normalize(); return new THREE.Matrix4().makeBasis(x, x.clone().cross(f).normalize(), f.clone().negate()); };
+  const aim = new THREE.Quaternion().setFromRotationMatrix(frame(new THREE.Vector3(0, 0, -1), new THREE.Vector3(Math.sin(0.75), Math.cos(0.75), 0)).multiply(frame(fw, ds).transpose()));
+  // 이 손은 뼈가 모두 나란히 붙어 있어서, 마디를 손목 → 손가락 끝 순서로 이어 줌
+  for (const f of F) { const c = ['-metacarpal', '-phalanx-proximal', '-phalanx-intermediate', '-phalanx-distal', '-tip'].map(x => B[f + x]); B.wrist.attach(c[0]); for (let i = 1; i < 5; i++) c[i - 1].attach(c[i]); }
+  { const c = ['metacarpal', 'phalanx-proximal', 'phalanx-distal', 'tip'].map(x => B['thumb-' + x]); B.wrist.attach(c[0]); for (let i = 1; i < 4; i++) c[i - 1].attach(c[i]); }
+  const bend = (n, x, y = 0, z = 0) => B[n].quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)));
+  F.forEach((f, i) => { bend(f + '-phalanx-proximal', -1.12 - i * 0.05); bend(f + '-phalanx-intermediate', -1.5); bend(f + '-phalanx-distal', -0.85); });
+  bend('thumb-metacarpal', -0.32, 0.1, 0.2); bend('thumb-phalanx-proximal', -0.5); bend('thumb-phalanx-distal', -0.55);
+  const g = new THREE.Group(); g.add(h); g.quaternion.copy(aim); hand.add(g);
+  hand.updateMatrixWorld(true);
+  const kn = at('middle-finger-phalanx-proximal'), it = at('middle-finger-phalanx-intermediate'), wr = at('wrist');
+  hand.worldToLocal(kn); hand.worldToLocal(it); hand.worldToLocal(wr);
+  g.position.sub(kn.clone().lerp(wr, 0.25)); wr.sub(kn.clone().lerp(wr, 0.25)); it.sub(kn.clone().lerp(hand.worldToLocal(at('wrist')), 0.25));
+  // 소매: 손목에서 뒤로 넓어지는 니트 + 골지 단
+  const prof = [[0.0262, 0], [0.0305, 0.001], [0.0318, 0.008], [0.0312, 0.03], [0.0325, 0.034], [0.0372, 0.045], [0.040, 0.09], [0.0435, 0.16], [0.047, 0.24], [0.051, 0.42]].map(q => new THREE.Vector2(q[0], q[1]));
+  const sg = new THREE.LatheGeometry(prof, 48), sp = sg.attributes.position;
+  for (let i = 0; i < sp.count; i++) { const y = sp.getY(i), a = Math.atan2(sp.getZ(i), sp.getX(i)), k = y < 0.034 ? 1 + 0.022 * Math.cos(a * 34) : 1 + 0.035 * Math.sin(y * 95 + a * 2) * ss(0.04, 0.08, y); sp.setX(i, sp.getX(i) * k); sp.setZ(i, sp.getZ(i) * k); }
+  sg.computeVertexNormals();
+  const sleeve = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0x5f7fa6, map: knitTex, bumpMap: knitTex, bumpScale: 2.2, roughness: 0.96, side: THREE.DoubleSide }));
+  sleeve.rotation.x = Math.PI / 2; sleeve.position.copy(wr).add(new THREE.Vector3(0, 0, -0.004)); sleeve.scale.set(1.06, 1, 0.88); sleeve.castShadow = true; sleeve.frustumCulled = false; hand.add(sleeve);
+  palmGrip.position.copy(it).multiplyScalar(0.55); hand.add(palmGrip);
+  // 손잡이 고리: 주먹 안을 지나 손등 쪽으로 한 바퀴
+  const c0 = palmGrip.position, pts = [];
+  for (let i = 0; i <= 44; i++) { const a = i / 44 * Math.PI * 2; pts.push(new THREE.Vector3(c0.x + 0.021 + Math.cos(a) * 0.029, c0.y + Math.sin(a) * 0.056 + 0.006, c0.z + 0.012 + Math.cos(a) * 0.016)); }
+  const loop = new THREE.Mesh(ribbon(pts, 0.017, () => new THREE.Vector3(0.1, 0, 1).normalize()), leashMat); loop.castShadow = true; hand.add(loop);
 }).catch(e => console.warn('손 GLB 실패', e));
 const clipRing = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0028, 10, 24), new THREE.MeshStandardMaterial({ color: 0xd5d8da, roughness: 0.25, metalness: 0.9 })); hand.userData.ring = clipRing; clipRing.visible = false; scene.add(clipRing);
 // 점들을 따라가는 띠. wide(i, 진행방향) = 폭 방향
@@ -965,9 +1011,9 @@ const FACE = {
   corgi: { eyes: [-0.03, 0.333, 0.03, 0.333], r: 0.0100, mouth: [0.0, 0.272], jl: 0.046, ear: 0.39 },
   golden: { eyes: [-0.028, 0.3975, 0.028, 0.3975], r: 0.0085, mouth: [0.0, 0.343] },
   maltese: { eyes: [-0.033, 0.359, 0.023, 0.359], r: 0.0090, mouth: [-0.005, 0.319], jl: 0.034, jw: 0.026, soft: 1 },
-  poodle: { eyes: [-0.059, 0.395, -0.004, 0.39], r: 0.0075, mouth: [-0.061, 0.334], jl: 0.045, jw: 0.03 },
-  shihtzu: { eyes: [0.0085, 0.347, 0.06, 0.3565], r: 0.0090, mouth: [0.0475, 0.316], jl: 0.03, jw: 0.026, soft: 1 },
-  bichon: { eyes: [-0.0265, 0.375, 0.045, 0.379], r: 0.0080, mouth: [0.029, 0.324], jl: 0.034, jw: 0.026, soft: 1 },
+  poodle: { eyes: [-0.0283, 0.3934, 0.0284, 0.3904], r: 0.0075, mouth: [0, 0.3327], jl: 0.045, jw: 0.03 },
+  shihtzu: { eyes: [-0.0288, 0.3519, 0.0286, 0.3524], r: 0.0090, mouth: [0, 0.3158], jl: 0.03, jw: 0.026, soft: 1 },
+  bichon: { eyes: [-0.029, 0.3823, 0.029, 0.3823], r: 0.0085, mouth: [0, 0.329], jl: 0.034, jw: 0.026, soft: 1 },
   pomeranian: { eyes: [-0.025, 0.37, 0.0265, 0.37], r: 0.0085, mouth: [0.0, 0.325], jl: 0.034, jw: 0.026 },
   chihuahua: { eyes: [-0.023, 0.349, 0.0345, 0.349], r: 0.0100, mouth: [0.0, 0.302], jl: 0.038, jw: 0.03, ear: 0.41 },
   yorkie: { eyes: [-0.03, 0.355, 0.03, 0.355], r: 0.0085, mouth: [0.0, 0.3], jl: 0.036, jw: 0.028, ear: 0.42 },
@@ -1060,7 +1106,7 @@ const SPH = (r) => new THREE.SphereGeometry(r, 40, 28);
 // ---------------- 털 셸 ----------------
 const SHELLS = 16;
 function furMaterial(layer, len, cell, curl, map = null, face = null) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: !map, map, roughness: 0.95, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.95, metalness: 0 });
   m.userData.layer = layer; m.userData.gloss = { value: 0.6 }; m.alphaToCoverage = true;
   Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });      // 화면 투명도는 건드리지 않음
   m.onBeforeCompile = sh => {
@@ -1278,7 +1324,7 @@ const FACE_GLSL = `
           transformed += mv; }`;
 // 얼굴 둘레의 면을 잘게 나눔 (입이 벌어질 자리와 눈썹이 부드럽게 휘도록). 가운데점으로 고르므로 이음매가 벌어지지 않음
 function refineFace(geo, f) {
-  const names = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'], src = names.map(k => geo.attributes[k]);
+  const names = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].concat(geo.attributes.color ? ['color'] : []), src = names.map(k => geo.attributes[k]);
   const data = src.map(a => { const o = []; for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) o.push(a.getComponent(i, c)); return o; });
   let idx = Array.from(geo.index.array); const P = data[0];
   let mz = -9; for (let i = 0; i < P.length; i += 3) if (Math.hypot(P[i] - f.mouth[0], P[i + 1] - f.mouth[1]) < 0.012) mz = Math.max(mz, P[i + 2]);
@@ -1297,7 +1343,7 @@ function refineFace(geo, f) {
       if (!want(a, b)) return -1;
       const key = a < b ? a * 1e6 + b : b * 1e6 + a; if (mid.has(key)) return mid.get(key);
       const n = P.length / 3; did++;
-      for (const k of [0, 1, 2]) { const c = src[k].itemSize, v = []; for (let i = 0; i < c; i++) v.push((data[k][a * c + i] + data[k][b * c + i]) / 2); if (k === 1) { const l = Math.hypot(...v) || 1; for (let i = 0; i < 3; i++) v[i] /= l; } data[k].push(...v); }
+      for (const k of src[5] ? [0, 1, 2, 5] : [0, 1, 2]) { const c = src[k].itemSize, v = []; for (let i = 0; i < c; i++) v.push((data[k][a * c + i] + data[k][b * c + i]) / 2); if (k === 1) { const l = Math.hypot(...v) || 1; for (let i = 0; i < 3; i++) v[i] /= l; } data[k].push(...v); }
       const w = new Map(); for (const o of [a, b]) for (let i = 0; i < 4; i++) { const j = data[3][o * 4 + i]; w.set(j, (w.get(j) || 0) + data[4][o * 4 + i] / 2); }
       const top = [...w].sort((p, q) => q[1] - p[1]).slice(0, 4), sum = top.reduce((t, p) => t + p[1], 0); while (top.length < 4) top.push([0, 0]);
       for (const t of top) { data[3].push(t[0]); data[4].push(t[1] / sum); }
@@ -1479,6 +1525,7 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
   dog.position.y = 0;
   dog.add(model);
   const mesh = meshes[0], geo = mesh.geometry;
+  mesh.material.vertexColors = !!geo.attributes.color;
   if (FACE[breedId]) refineFace(geo, FACE[breedId]);
   if (HANG_TAIL[breedId]) freeTail(geo, mesh.skeleton.bones.map(b => b.name), HANG_TAIL[breedId]);
   const pos = geo.attributes.position, n = pos.count;
@@ -1521,6 +1568,8 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
       if (d > -0.02 && d < jl + 0.02 && Math.abs(v.x - face.mouth.C.x) < 0.06) mask[i] *= ss(0.009, 0.02, Math.abs(v.y - face.mouth.C.y - 0.1 * clamp(d, 0, jl)));
     }
   }
+  if (face) for (let i = 0; i < n; i++) if (parts[i] === 'head') mask[i] *= ss(0.012, 0.022, v.fromBufferAttribute(pos, i).distanceTo(nose));      // 코끝에는 털이 없음
+  if (geo.attributes.color) for (let i = 0; i < n; i++) if (geo.attributes.color.getX(i) < 0.9) mask[i] = 0;      // 발바닥에도
   geo.setAttribute('aFurMask', new THREE.BufferAttribute(mask, 1));
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.userData.parts = parts;
@@ -1529,7 +1578,7 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
   dogMats.push(mesh.material); pickables.push(mesh);
   const shells = real.fur <= 0.004 ? 5 : 10;
   for (let i = 1; i <= shells; i++) {
-    const m = furMaterial(i / shells, real.fur, breed.curl > 0.5 ? 0.0042 : 0.0021, breed.curl, mesh.material.map, face && face.u);
+    const m = furMaterial(i / shells, real.fur, breed.curl > 0.5 ? 0.0042 : 0.0021, breed.curl, mesh.material.map, face && face.u); m.vertexColors = !!geo.attributes.color;
     dogMats.push(m);
     const s = new THREE.SkinnedMesh(geo, m);
     s.bind(mesh.skeleton, mesh.bindMatrix); s.frustumCulled = false; s.receiveShadow = true;
@@ -1555,7 +1604,7 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
   rig.chin = 0.3; rig.raise = rig.shift = 0; rig.jaw = []; rig.paws = {}; rig.under = [];
   { const c = []; for (let i = 0; i < n; i++) if (parts[i] === 'torso' && pos.getY(i) < belly + 0.02) c.push(i); rig.under = c.filter((_, i) => i % Math.max(1, Math.ceil(c.length / 40)) === 0); }
   { const c = []; for (let i = 0; i < n; i++) if (parts[i] === 'head' && pos.getZ(i) > nose.z - 0.075 && pos.getY(i) < nose.y - 0.012) c.push(i); rig.jaw = c.filter((_, i) => i % Math.max(1, Math.ceil(c.length / 40)) === 0); }
-  for (const l of ['FL', 'FR', 'BL', 'BR']) { const j = names.indexOf('leg_' + l + '_low'), a = []; for (let i = 0; i < n; i++) if (si.getComponent(i, 0) === j && sw.getComponent(i, 0) > 0.5) a.push(i); rig.paws[l] = a.filter((_, i) => i % Math.max(1, Math.ceil(a.length / 26)) === 0); }
+  for (const l of ['FL', 'FR', 'BL', 'BR']) { const j = Math.max(names.indexOf('leg_' + l + '_paw'), names.indexOf('leg_' + l + '_low')), a = []; for (let i = 0; i < n; i++) if (si.getComponent(i, 0) === j && sw.getComponent(i, 0) > 0.5) a.push(i); rig.paws[l] = a.filter((_, i) => i % Math.max(1, Math.ceil(a.length / 26)) === 0); }
   if (face) {
     const o = marker(headBone, face.mouth.C), pink = new THREE.MeshStandardMaterial({ color: 0xc9727a, roughness: 0.42, side: THREE.DoubleSide });
     o.quaternion.copy(headBone.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(dog.getWorldQuaternion(new THREE.Quaternion())));
@@ -1577,7 +1626,71 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
     const o = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 20, 16), mat(0x2b2220, 0.35)); o.scale.set(1.15, 0.85, 0.8);
     rig.nose.add(o);
   }
+  rig.harness = buildHarness(mesh, bones, parts, real.fur); rig.harness.show(mode === 'walk');
   dogReach = nose.z * real.size;
+}
+// 하네스(가슴줄): 몸 둘레를 재서 띠를 두르고, 몸 뼈를 그대로 따라 움직이게 함. 목·가슴 둘레 + 등·가슴 끈 + 등 위 고리
+const harnessTex = canvasTex(64, 128, (g, w, h) => {
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 4) for (let x = (y / 4 % 2) * 4; x < w; x += 8) { g.fillStyle = 'rgba(0,0,0,.13)'; g.fillRect(x, y, 4, 3); }
+  g.fillStyle = 'rgba(0,0,0,.32)'; g.fillRect(0, 0, 6, h); g.fillRect(w - 6, 0, 6, h);
+  g.fillStyle = 'rgba(255,255,255,.95)'; for (let y = 0; y < h; y += 10) { g.fillRect(9, y, 2, 6); g.fillRect(w - 11, y, 2, 6); }
+}, 1, 1);
+const harnessMat = new THREE.MeshStandardMaterial({ color: 0x1f63d6, roughness: 0.62, map: harnessTex, bumpMap: harnessTex, bumpScale: 0.6, side: THREE.DoubleSide });
+const reflectMat = new THREE.MeshStandardMaterial({ color: 0xeef2f5, roughness: 0.3, metalness: 0.35, side: THREE.DoubleSide }), ringMat = new THREE.MeshStandardMaterial({ color: 0xd5d8da, roughness: 0.22, metalness: 0.95 });
+function buildHarness(mesh, bones, parts, fur) {
+  const g0 = mesh.geometry, pos = g0.attributes.position, si = g0.attributes.skinIndex, sw = g0.attributes.skinWeight, body = [], v = new THREE.Vector3();
+  let fz = -9, bz = 9; for (let i = 0; i < pos.count; i++) if (parts[i] === 'leg' && pos.getY(i) < 0.03) { fz = Math.max(fz, pos.getZ(i)); bz = Math.min(bz, pos.getZ(i)); }
+  for (let i = 0; i < pos.count; i++) if (parts[i] === 'torso' || (parts[i] === 'leg' && pos.getY(i) > 0.12)) body.push(i);
+  const lift = 0.004 + fur * 0.75, inv = mesh.skeleton.boneInverses, nb = mesh.skeleton.bones.indexOf(bones.neck), np = new THREE.Vector3().setFromMatrixPosition(inv[nb].clone().invert());
+  // 평면(가운데 c, 법선 n)으로 자른 몸 둘레
+  const ring = (c, n, K = 40, slab = 0.011) => {
+    const X = new THREE.Vector3(1, 0, 0), Y = n.clone().cross(X).normalize(), r = new Float32Array(K);
+    for (const i of body) { v.fromBufferAttribute(pos, i).sub(c); if (Math.abs(v.dot(n)) > slab) continue; const a = Math.atan2(v.dot(Y), v.x), k = ((Math.round(a / (Math.PI * 2) * K) % K) + K) % K; r[k] = Math.max(r[k], Math.min(0.14, Math.hypot(v.dot(Y), v.x))); }
+    const ok = [...r].filter(x => x > 0).sort((a, b) => a - b), med = ok[ok.length >> 1] || 0.07;
+    for (let k = 0; k < K; k++) if (!r[k]) { let a = 1, b = 1; while (a < K && !r[(k - a + K * 2) % K]) a++; while (b < K && !r[(k + b) % K]) b++; const p = r[(k - a + K * 2) % K] || med, q = r[(k + b) % K] || med; r[k] = -(p * b + q * a) / (a + b); }
+    for (let k = 0; k < K; k++) r[k] = clamp(Math.abs(r[k]), med * 0.6, med * 1.45);
+    for (let it = 0; it < 3; it++) { const s = Float32Array.from(r); for (let k = 0; k < K; k++) r[k] = Math.max(s[k] * 0.985, (s[(k + K - 1) % K] + s[k] * 2 + s[(k + 1) % K]) / 4); }
+    const pts = [], out = []; for (let k = 0; k <= K; k++) { const a = k / K * Math.PI * 2, d = X.clone().multiplyScalar(Math.cos(a)).addScaledVector(Y, Math.sin(a)); pts.push(c.clone().addScaledVector(d, r[k % K] + lift)); out.push(d); }
+    return { pts, out, wide: pts.map(() => n) };
+  };
+  const zg = fz + (bz - fz) * 0.36, belt = []; for (const i of body) if (Math.abs(pos.getZ(i) - zg) < 0.012) belt.push(pos.getY(i));
+  const mid = belt.length ? (Math.min(...belt) + Math.max(...belt)) / 2 : 0.19;
+  const girth = ring(new THREE.Vector3(0, mid, zg), new THREE.Vector3(0, 0, 1)), nn = new THREE.Vector3(0, 0.62, 0.78).normalize(), collar = ring(np.clone().setX(0).add(new THREE.Vector3(0, 0.006, -0.012)), nn);
+  const pick = (R, sgn) => R.pts.reduce((b, p, i) => (p.y * sgn > R.pts[b].y * sgn ? i : b), 0);
+  // 두 띠를 잇는 끈: 등(위)·가슴(아래) 겉면을 따라감
+  const strap = sgn => {
+    const A = girth.pts[pick(girth, sgn)], B = collar.pts[pick(collar, sgn)], pts = [], out = [], K = 12;
+    for (let k = 0; k <= K; k++) {
+      const t = k / K, z = A.z + (B.z - A.z) * t; let y = A.y + (B.y - A.y) * t, e = -9;
+      for (const i of body) if (Math.abs(pos.getZ(i) - z) < 0.012 && Math.abs(pos.getX(i)) < 0.016) e = Math.max(e, pos.getY(i) * sgn);
+      if (e > -9 && k && k < K) y = clamp(e * sgn + lift * sgn, Math.min(y - 0.02, y + 0.02 * sgn), Math.max(y - 0.02, y + 0.02));
+      pts.push(new THREE.Vector3(0, y, z)); out.push(new THREE.Vector3(0, sgn, 0));
+    }
+    for (let it = 0; it < 2; it++) for (let k = 1; k < K; k++) pts[k].y = (pts[k - 1].y + pts[k].y * 2 + pts[k + 1].y) / 4;
+    return { pts, out, wide: pts.map(() => new THREE.Vector3(1, 0, 0)) };
+  };
+  const group = new THREE.Group();
+  const near = p => { let b = 0, d = 9; for (const i of body) { const q = v.fromBufferAttribute(pos, i).distanceToSquared(p); if (q < d) { d = q; b = i; } } return b; };
+  const band = (R, width, mat, up = 0) => {
+    const P = [], U = [], J = [], W = [], I = []; let len = 0; const th = 0.0045;
+    R.pts.forEach((p, i) => {
+      if (i) len += p.distanceTo(R.pts[i - 1]); const k = near(p);
+      for (const [a, b] of [[-1, -0.3], [-0.86, 1], [0.86, 1], [1, -0.3]]) { const q = p.clone().addScaledVector(R.wide[i], a * width / 2).addScaledVector(R.out[i], b * th + up); P.push(q.x, q.y, q.z); U.push((a + 1) / 2, len * 11); for (let c = 0; c < 4; c++) { J.push(si.getComponent(k, c)); W.push(sw.getComponent(k, c)); } }
+      if (i) for (let c = 0; c < 3; c++) { const a = (i - 1) * 4 + c, b = i * 4 + c; I.push(a, a + 1, b, a + 1, b + 1, b); }
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(J, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(W, 4)); g.setIndex(I); g.computeVertexNormals();
+    const m = new THREE.SkinnedMesh(g, mat); m.bind(mesh.skeleton, mesh.bindMatrix); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m); return m;
+  };
+  const back = strap(1), chest = strap(-1), S = clamp(mid / 0.19, 0.8, 1.15);
+  band(girth, 0.021 * S, harnessMat); band(collar, 0.021 * S, harnessMat); band(back, 0.034 * S, harnessMat, 0.001); band(chest, 0.024 * S, harnessMat);
+  band(girth, 0.004 * S, reflectMat, 0.0012); band(collar, 0.004 * S, reflectMat, 0.0012);
+  // 등 위 고리: 줄이 걸리는 자리
+  const at = back.pts[4].clone(), hook = new THREE.Object3D(), D = new THREE.Mesh(new THREE.TorusGeometry(0.0105, 0.0023, 10, 24), ringMat); D.castShadow = true; D.position.y = 0.011; hook.add(D);
+  const kb = si.getComponent(near(at), 0), bone = mesh.skeleton.bones[kb]; hook.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv[kb], new THREE.Matrix4().makeTranslation(at.x, at.y + 0.004, at.z))); bone.add(hook);
+  mesh.parent.add(group);
+  const show = on => { group.visible = hook.visible = on; };
+  return { group, hook, show };
 }
 let dogReach = 0;      // 몸 가운데에서 코끝까지 (m). 0 이면 도형 강아지
 // 걸음·달리기 클립의 제 속도 (강아지 키 기준 m/s): 땅을 딛고 있는 발이 몸에 대해 뒤로 가는 빠르기.
@@ -1588,7 +1701,7 @@ function measureGait(model, clips, mesh, names, parts) {
   // 다리마다 가장 낮은 정점 = 발바닥 (아래다리 뼈 기준 자리로 바꿔 둠)
   const feet = [];
   for (const leg of ['FL', 'FR', 'BL', 'BR']) {
-    const j = names.indexOf('leg_' + leg + '_low'); if (j < 0) continue;
+    const j = Math.max(names.indexOf('leg_' + leg + '_paw'), names.indexOf('leg_' + leg + '_low')); if (j < 0) continue;
     let low = null, y = 9; const v = new THREE.Vector3();
     for (let i = 0; i < pos.count; i++) if (si.getComponent(i, 0) === j && pos.getY(i) < y) { y = pos.getY(i); low = v.fromBufferAttribute(pos, i).clone(); }
     if (low) feet.push({ b: bones[j], p: low.applyMatrix4(mesh.skeleton.boneInverses[j].clone().multiply(mesh.bindMatrix)) });
@@ -1738,7 +1851,8 @@ function snoozeFit(k) {
 const SIT = [['hips', -0.62, 0, 0], ['chest', 0.02, 0, 0], ['neck', 0.3, 0, 0], ['head', 0.3, 0, 0], ['leg_FL_up', 0.6, 0, 0], ['leg_FR_up', 0.6, 0, 0],
 ['leg_BL_up', -0.75, 0, 0], ['leg_BR_up', -0.75, 0, 0], ['leg_BL_low', 0.55, 0, 0], ['leg_BR_low', 0.55, 0, 0], ['tail1', 0.35, 0, 0]];
 const LIE = [['neck', -0.12, 0, 0], ['head', 0.12, 0, 0], ['leg_FL_up', -1.25, 0, 0], ['leg_FR_up', -1.25, 0, 0], ['leg_FL_low', 0.12, 0, 0], ['leg_FR_low', 0.12, 0, 0],
-['leg_BL_up', -1.05, 0, 0], ['leg_BR_up', -1.05, 0, 0], ['leg_BL_low', -0.4, 0, 0], ['leg_BR_low', -0.4, 0, 0]];
+['leg_BL_up', -1.05, 0, 0], ['leg_BR_up', -1.05, 0, 0], ['leg_BL_low', -0.4, 0, 0], ['leg_BR_low', -0.4, 0, 0],
+['leg_FL_paw', 1.05, 0, 0], ['leg_FR_paw', 1.05, 0, 0], ['leg_BL_paw', 1.3, 0, 0], ['leg_BR_paw', 1.3, 0, 0]];      // 발목을 꺾어 발바닥이 바닥에 닿게
 function foldTo(table, k) {
   for (const b of rig.bones) b.quaternion.slerp(b.userData.rest, k);
   dog.updateMatrixWorld(true); dog.getWorldQuaternion(qDog);
@@ -1841,7 +1955,7 @@ function bodyFx(dt) {
     const k = ss(0, 1, env(ANIMS.Stretch.dur, 0.6, 0.6));
     rotDog(B.hips, 0.3 * k, 0, 0);
     for (const l of ['BL', 'BR']) rotDog(B['leg_' + l + '_up'], -0.3 * k, 0, 0);
-    for (const l of ['FL', 'FR']) { rotDog(B['leg_' + l + '_up'], -1.05 * k, 0, 0); rotDog(B['leg_' + l + '_low'], -0.25 * k, 0, 0); }
+    for (const l of ['FL', 'FR']) { rotDog(B['leg_' + l + '_up'], -1.05 * k, 0, 0); rotDog(B['leg_' + l + '_low'], -0.25 * k, 0, 0); rotDog(B['leg_' + l + '_paw'], 0.95 * k, 0, 0); }
     rotDog(B.neck, -0.42 * k, 0, 0); rotDog(headBone, -0.12 * k, 0, 0);
   } else if (currentName === 'Shake') {
     const k = env(ANIMS.Shake.dur, 0.12, 0.5), w = clock * 36;
@@ -2650,13 +2764,41 @@ const bagEl = document.getElementById('prop-bag');
 function setCarry(on) { cleanup.carrying = !!on; bagEl.classList.toggle('on', cleanup.carrying); }
 function hideBins() { binStation.visible = false; cleanup.binsNear = false; }
 const HEEL = new THREE.Vector3(-0.18, 0, -0.35);
+// ---- 산책 퀘스트: 길 위의 황금 뼈다귀를 탭해서 모으기 ----
+const boneMat = new THREE.MeshStandardMaterial({ color: 0xffc53a, metalness: 0.85, roughness: 0.24, emissive: 0x7a4a00, emissiveIntensity: 0.35 });
+const goldBones = [];
+let boneGap = 2.4;
+function spawnBone() {
+  const g = new THREE.Group(), put = (geo, x, y) => { const m = new THREE.Mesh(geo, boneMat); m.position.set(x, y, 0); m.castShadow = true; g.add(m); return m; };
+  put(new THREE.CapsuleGeometry(0.021, 0.085, 8, 18), 0, 0).rotation.z = Math.PI / 2;
+  const ball = new THREE.SphereGeometry(0.029, 20, 16); for (const x of [-0.058, 0.058]) for (const y of [-0.021, 0.021]) put(ball, x, y);
+  g.scale.setScalar(1.5); g.position.set(rand(-0.5, 0.42), 0.2, -6.5); g.userData = { got: 0, y: 0.2 }; scene.add(g); goldBones.push(g);
+}
+function dropBone(b) { scene.remove(b); b.traverse(o => o.geometry && o.geometry.dispose()); goldBones.splice(goldBones.indexOf(b), 1); }
+function clearBones() { while (goldBones.length) dropBone(goldBones[0]); boneGap = 2.4; }
+function updateBones(dt, speed) {
+  if (!meet.kind && !leashState.potty && !binStation.visible) { boneGap -= speed * dt; if (boneGap <= 0) { boneGap = rand(2.6, 4); spawnBone(); } }
+  for (const b of [...goldBones]) {
+    const u = b.userData; b.rotation.y += dt * (u.got ? 14 : 2.2);
+    if (u.got) { u.got += dt; b.position.y += dt * 1.1; b.scale.setScalar(1.5 * Math.max(0.01, 1 - u.got / 0.55)); if (u.got > 0.55) dropBone(b); continue; }
+    b.position.z += speed * dt; b.position.y = u.y + Math.sin(clock * 2.6 + b.position.x * 9) * 0.018;
+    if (b.position.z > 0.75) dropBone(b);
+  }
+}
+function boneTap(e) {
+  const v = new THREE.Vector3(); let best = null, bd = 58;
+  for (const b of goldBones) { if (b.userData.got) continue; v.copy(b.position).project(camera); const d = Math.hypot((v.x + 1) / 2 * innerWidth - e.clientX, (1 - v.y) / 2 * innerHeight - e.clientY); if (v.z < 1 && d < bd) { bd = d; best = b; } }
+  if (!best) return false;
+  best.userData.got = 1e-3; send('boneGot', { x: e.clientX / innerWidth, y: e.clientY / innerHeight }); return true;
+}
 function startLeash() {
+  clearBones();
   cancelSpecial();
   setMode('walk');
   Object.assign(leashState, { act: null, on: true, short: false, paused: false, pulling: false, nextPull: rand(5, 8), resolved: false, potty: null });
   showSpot(false); setCarry(false); hideBins(); cleanup.mode = null; clearMeet();
   dog.position.copy(HEEL); dog.rotation.y = Math.PI; faceGoal = Math.PI;
-  leash.visible = true; hand.visible = true;
+  leash.visible = true; hand.visible = true; if (rig && rig.harness) rig.harness.show(true);
   start('Walk', true);
 }
 const hq = new THREE.Quaternion(), he = new THREE.Euler();
@@ -2711,19 +2853,20 @@ function updateLeash(dt) {
   if (curbs[0]) curbs[0].offset.x += speed * dt * 2;
   for (const t of walkTrees) { t.position.z += speed * dt; if (t.position.z > 3) t.position.z -= 26; }
   updateMeet(dt, speed);
+  updateBones(dt, speed);
   // 리드줄 곡선
   const collar = new THREE.Vector3();
   if (!(neckBone || headBone)) return;      // 강아지를 아직 불러오는 중
-  (neckBone || headBone).getWorldPosition(collar);
+  if (rig.harness) { rig.harness.hook.getWorldPosition(collar); collar.y += 0.018 * dog.scale.x; } else (neckBone || headBone).getWorldPosition(collar);
   // 손: 카메라 기준 오른쪽 아래 (세로 화면이면 안쪽으로). 당기면 앞으로 끌려가고, 줄을 짧게 잡으면 몸 쪽으로
   const half = Math.tan(camera.fov * Math.PI / 360) * 0.7, tall = camera.aspect < 1;
   L.reach = (L.reach || 0) + ((tug ? 1 : (L.short ? -0.6 : 0)) - (L.reach || 0)) * (1 - Math.exp(-dt * 7));
   const bob = stopped ? 0 : Math.sin(clock * 5.2) * 0.006;
-  hand.position.set(Math.max(Math.min(0.26, half * camera.aspect * 0.52), half * camera.aspect - 0.17), -half * (tall ? 0.2 : 0.42) + bob, -0.7 - L.reach * 0.09).applyMatrix4(camera.matrixWorld);
+  hand.position.set(Math.max(Math.min(0.26, half * camera.aspect * 0.52), half * camera.aspect - 0.17), -half * (tall ? 0.36 : 0.45) + bob, -0.62 - L.reach * 0.07).applyMatrix4(camera.matrixWorld);
   if (tug) hand.position.x += Math.sin(clock * 31) * 0.0025;
-  hand.quaternion.copy(camera.quaternion).multiply(hq.setFromEuler(he.set(-0.02 - L.reach * 0.1, 0.42, 0.22)));
+  hand.quaternion.copy(camera.quaternion).multiply(hq.setFromEuler(he.set(0.42 - L.reach * 0.14, 0.36, 0.05)));
   hand.updateMatrixWorld(true);
-  const hp = new THREE.Vector3(-0.03, -0.03, -0.045).applyMatrix4(hand.matrixWorld);
+  const hp = palmGrip.position.clone().add(new THREE.Vector3(0.004, -0.045, 0.008)).applyMatrix4(hand.matrixWorld);
   const taut = tug ? 1 : (L.short ? 0.7 : 0);
   const mid = collar.clone().lerp(hp, 0.5); mid.y -= 0.2 * (1 - taut) + 0.015;
   const curve = new THREE.QuadraticBezierCurve3(collar, mid, hp), side = new THREE.Vector3();
@@ -2731,7 +2874,7 @@ function updateLeash(dt) {
   leash.geometry = ribbon(curve.getPoints(28), 0.018, (i, t) => side.set(0.35, 1, 0.2).cross(t).normalize().clone().negate());
   leash.castShadow = true;
   clipRing.visible = true; clipRing.position.copy(collar); clipRing.lookAt(mid); clipRing.rotateY(Math.PI / 2);
-  leashMat.color.set(tug ? 0xf01c1c : (L.short ? 0xe0662c : 0xc8352b));
+  leashMat.color.set(tug ? 0xf0381c : 0x1f63d6);
 }
 
 // ---- 산책 중 마주침: 건너편에서 오는 사람 / 다른 강아지와 인사 ----
@@ -2742,36 +2885,24 @@ const meet = { kind: null, phase: null, g: new THREE.Group(), owner: null, other
 scene.add(meet.g);
 const MEET_OX = -0.44;            // 마주 오는 강아지가 걷는 줄 (보호자는 더 바깥)
 const SIDE_SPOT = new THREE.Vector3(0.1, 0, -0.16);   // 짧게 잡으면 내 오른쪽 옆에 붙음 (지나가는 쪽 반대)
+// 산책길 사람: 실사 모델 4명 (Microsoft Rocketbox, MIT) + 걷기·서 있기 동작
+let lastPerson = 0;
 function makePerson() {
-  const g = new THREE.Group(), pick = a => a[(Math.random() * a.length) | 0];
-  const skin = mat(pick([0xf3cfb0, 0xe8b894, 0xd29b74]), 0.75), top = mat(pick([0x5b8fd6, 0xe9795f, 0x77b79a, 0xf0c25a, 0x9a7fd1]), 0.85);
-  const pants = mat(pick([0x34405a, 0x5c4a3e, 0x6c7178]), 0.9), shoe = mat(0x2d2a28, 0.6), hair = mat(pick([0x2b211c, 0x4a3324, 0x111111]), 0.8);
-  const legs = [], arms = [];
-  for (const s of [-1, 1]) {
-    const hip = new THREE.Group(); hip.position.set(s * 0.085, 0.86, 0); g.add(hip);
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.7, 4, 10), pants); leg.position.y = -0.41; hip.add(leg);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.22), shoe); foot.position.set(0, -0.82, 0.04); hip.add(foot);
-    legs.push(hip);
-    const sh = new THREE.Group(); sh.position.set(s * 0.225, 1.4, 0); g.add(sh);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.5, 4, 10), top); arm.position.y = -0.27; sh.add(arm);
-    const hnd = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), skin); hnd.position.y = -0.56; sh.add(hnd);
-    arms.push(sh);
-  }
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.42, 6, 14), top); body.position.y = 1.18; body.scale.z = 0.7; g.add(body);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 12), skin); neck.position.y = 1.5; g.add(neck);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 16), skin); head.position.y = 1.64; head.scale.set(0.92, 1.05, 0.95); g.add(head);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.122, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hair); cap.position.set(0, 1.665, -0.012); g.add(cap);
-  shadowed(g);
-  g.userData = { legs, arms, phase: Math.random() * 6 };
+  const g = new THREE.Group(), u = g.userData = { mixer: null, acts: null, act: '', hand: null };
+  let n; do n = 1 + (Math.random() * 4 | 0); while (n === lastPerson); lastPerson = n;
+  loadGLB(`person_${n}.glb`).then(({ scene: s, clips, meshes }) => {
+    for (const m of meshes) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.material.envMapIntensity = 0.7; }
+    s.traverse(o => { if (o.name === 'Bip01_L_Hand') u.hand = o; });
+    u.mixer = new THREE.AnimationMixer(s); u.acts = Object.fromEntries(clips.map(c => [c.name, u.mixer.clipAction(c)])); g.add(s);
+    u.act = 'Walk'; u.acts.Walk.play();
+  }).catch(e => console.warn('사람 GLB 실패', e));
   return g;
 }
 function stridePerson(p, dt, moving) {
-  const u = p.userData; if (moving) u.phase += dt * 6.5;
-  const a = moving ? Math.sin(u.phase) * 0.45 : 0;
-  u.legs[0].rotation.x = a; u.legs[1].rotation.x = -a;
-  u.arms[0].rotation.x = -a * 0.7; u.arms[1].rotation.x = a * 0.7 * (u.holding ? 0.2 : 1);
-  if (u.holding) u.arms[1].rotation.x += -0.5;
-  p.position.y = moving ? Math.abs(Math.cos(u.phase)) * 0.015 : 0;
+  const u = p.userData; if (!u.mixer) return;
+  const want = moving ? 'Walk' : 'Idle';
+  if (u.act !== want) { u.acts[want].reset().setEffectiveWeight(1).play(); u.acts[u.act].crossFadeTo(u.acts[want], 0.35, false); u.act = want; }
+  u.acts.Walk.timeScale = 0.72; u.mixer.update(dt);
 }
 function otherPlay(name, speed = 1) {
   if (!meet.acts) return;
@@ -2784,7 +2915,7 @@ function otherPlay(name, speed = 1) {
 }
 function clearMeet() {
   meet.g.clear(); meet.kind = null; meet.phase = null; meet.owner = meet.other = meet.head = null;
-  if (meet.mixer) meet.mixer.stopAllAction(); meet.mixer = meet.acts = null; meet.act = '';
+  if (meet.mixer) meet.mixer.stopAllAction(); meet.mixer = meet.acts = meet.harness = null; meet.act = '';
   setMeetBubble('');
 }
 function setMeetBubble(t) { meet.bubble = t; meetBubble.textContent = t; meetBubble.classList.toggle('on', !!t); }
@@ -2814,6 +2945,9 @@ async function meetDog(id) {
   meet.acts = Object.fromEntries(glb.clips.map(c => [c.name, meet.mixer.clipAction(c)]));
   glb.scene.traverse(b => { if (!meet.head && b.isBone && /neck/i.test(b.name)) meet.head = b; });
   if (!meet.head) glb.scene.traverse(b => { if (!meet.head && b.isBone && /head/i.test(b.name)) meet.head = b; });
+  { const m = glb.meshes[0], a = m.geometry.attributes, nm = m.skeleton.bones.map(b => b.name), parts = [];
+    for (let i = 0; i < a.position.count; i++) { let k = 0; for (let c = 1; c < 4; c++) if (a.skinWeight.getComponent(i, c) > a.skinWeight.getComponent(i, k)) k = c; parts.push(partOfBone(nm[a.skinIndex.getComponent(i, k)])); }
+    m.material.vertexColors = !!a.color; meet.harness = buildHarness(m, Object.fromEntries(m.skeleton.bones.map(b => [b.name, b])), parts, 0.002); meet.harness.show(true); }
   otherPlay('Walk');
 }
 // 다른 강아지의 몸짓: good(말랑하게 흔듦) / uneasy(고개 돌리고 앉음) / danger(굳어서 노려보고 짖음) / growl(잠깐 으르렁)
@@ -2901,10 +3035,10 @@ function updateMeet(dt, speed) {
   o.rotation.y += (yaw - o.rotation.y) * (1 - Math.exp(-dt * 5));
   meet.mixer.update(dt);
   // 보호자 손 → 목줄
-  if (P && meet.head) {
+  if (P && P.userData.hand && meet.head) {
     P.updateMatrixWorld(true);
-    const hp = new THREE.Vector3(0, -0.58, 0).applyMatrix4(P.userData.arms[1].matrixWorld), col = new THREE.Vector3();
-    meet.head.getWorldPosition(col);
+    const hp = P.userData.hand.getWorldPosition(new THREE.Vector3()), col = new THREE.Vector3(); hp.y -= 0.06;
+    if (meet.harness) meet.harness.hook.getWorldPosition(col); else meet.head.getWorldPosition(col);
     const mid = col.clone().lerp(hp, 0.5); mid.y -= 0.12;
     meet.oLeash.geometry.dispose();
     meet.oLeash.geometry = ribbon(new THREE.QuadraticBezierCurve3(col, mid, hp).getPoints(20), 0.012, (i, t) => _mv.set(0.3, 1, 0.2).cross(t).normalize().clone().negate());
@@ -3241,7 +3375,7 @@ function cancelSpecial() {
   hideCursor();
   treatFly = null; treat.visible = false;
   fetch.state = 'off'; fetch.fly = fetch.drop = null; fetch.hold = false; ball.visible = false;
-  leashState.on = false; leash.visible = false; hand.visible = false; clipRing.visible = false;
+  leashState.on = false; leash.visible = false; hand.visible = false; clipRing.visible = false; clearBones(); if (rig && rig.harness) rig.harness.show(false);
   salon.on = false; clearClips();
   bath.on = false; clearBubbles(); bath.wet = 0; bath.aim = null; bath.aiming = false; bath.out = false; bath.hop = null; bath.afterHop = null; bath.moving = false;
   stopMove(); clearLife(); clearTrouble();
@@ -3403,7 +3537,8 @@ function cameraFor() {
   let fov = 34;
   if (sceneId === 'walk') {
     fov = portrait ? 54 : 40;
-    p.set(0.15, portrait ? 0.95 : 0.8, portrait ? 1.45 : 1.15); l.set(-0.08, 0.12, -0.9);
+    p.set(0.13, portrait ? 0.98 : 0.8, portrait ? 1.5 : 1.15); l.set(-0.08, portrait ? 0.27 : 0.16, -0.9);
+    if (meet.kind && meet.z < 0.2) { const k = ss(-7, -3.4, meet.z); l.y += (portrait ? 0.27 : 0.2) * k; l.x -= 0.1 * k; p.z += 0.22 * k; fov += 5 * k; }      // 사람 얼굴이 잘리지 않게 고개를 듦
   } else if (sceneId === 'yard') {
     fov = portrait ? 56 : 42;
     const d = dog.position;
@@ -3449,6 +3584,7 @@ function updateCamera(dt) {
     fcP.set(fcL.x + Math.sin(a) * 0.62, fcL.y + 0.09, fcL.z + Math.cos(a) * 0.62); fcL.y -= 0.075;
     camPos.lerp(fcP, k); camLook.lerp(fcL, k);
   } else { camPos.lerp(c.p, k); camLook.lerp(c.l, k); }
+  if (Math.abs(c.fov - camera.fov) > 0.05) { camera.fov += (c.fov - camera.fov) * k; camera.updateProjectionMatrix(); }
   camera.position.copy(camPos); camera.lookAt(camLook);
   sun.position.set(camLook.x + 1.2, 2.6, camLook.z + 1.8);
   sun.target.position.copy(camLook);
@@ -3486,12 +3622,12 @@ function realHit(r) {
 }
 
 let down = null, lastMove = null;
-renderer.domElement.addEventListener('pointerdown', e => {
+function onDown(e) {
   down = { x: e.clientX, y: e.clientY, t: performance.now() };
   lastMove = { x: e.clientX, y: e.clientY };
-  renderer.domElement.setPointerCapture(e.pointerId);
-});
-renderer.domElement.addEventListener('pointermove', e => {
+  if (e.pointerId !== undefined) renderer.domElement.setPointerCapture(e.pointerId);
+}
+function onMove(e) {
   if (cursorEl.style.display === 'block') cursorEl.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`;
   if (!down || !lastMove) return;
   const d = Math.hypot(e.clientX - lastMove.x, e.clientY - lastMove.y);
@@ -3503,8 +3639,8 @@ renderer.domElement.addEventListener('pointermove', e => {
   }
   if (mode === 'salon') groomRub(e, d);
   lastMove = { x: e.clientX, y: e.clientY };
-});
-renderer.domElement.addEventListener('pointerup', e => {
+}
+function onUp(e) {
   if (!down) return;
   const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
   const quick = performance.now() - down.t < 450;
@@ -3527,10 +3663,13 @@ renderer.domElement.addEventListener('pointerup', e => {
   }
   if (hit && sceneId === 'home' && mode === 'wander') { stopMove(); turnTo(camera.position.x, camera.position.z); life.glance = clock + 2; satisfy('play', 0.06); }
   send(hit ? 'tapDog' : 'tapGround', { x: nx, y: ny });
-});
+}
+function onCancel() { down = null; lastMove = null; bath.aiming = false; }
+for (const [k, f] of [['pointerdown', onDown], ['pointermove', onMove], ['pointerup', onUp], ['pointercancel', onCancel]]) renderer.domElement.addEventListener(k, f);
 
 // 산책 중 탭: 💩 줍기 / 쉬에 물 뿌리기 / 봉투 버리기
 function walkTap(e) {
+  if (boneTap(e)) return;
   if (cleanup.mode && spot.on) {
     const p = spotScreen();
     if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 75) { send('cleanMiss'); return; }
@@ -3798,6 +3937,8 @@ function frame(now) {
 // Flutter 에서 호출하는 API
 // ============================================================
 window.petory = {
+  // 앱이 받은 터치를 넘겨 줌: 'down' 'move' 'up' 'cancel', 화면 왼쪽 위 기준 px
+  pointer: (type, x, y) => ({ down: onDown, move: onMove, up: onUp, cancel: onCancel })[type]?.({ clientX: x, clientY: y }),
   play: (name, opts = {}) => {
     if (opts.base) base = opts.base;
     if (mode === 'wander') { stopMove(); wanderWait = 3; }

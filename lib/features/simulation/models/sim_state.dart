@@ -100,6 +100,9 @@ class SimState {
 
   /// 소파 학습 퀴즈 최고 점수 (맞힌 개수)
   int mannersQuizBest;
+
+  /// 산책 퀘스트로 모은 경험치
+  int walkXp = 0;
   int meals;
   int pets;
   int overfeeds;
@@ -238,6 +241,7 @@ class SimState {
     'outdoorPotty': outdoorPotty,
     'walkManners': walkManners,
     'mannersQuizBest': mannersQuizBest,
+    'walkXp': walkXp,
     'meals': meals,
     'pets': pets,
     'overfeeds': overfeeds,
@@ -324,7 +328,7 @@ class SimState {
       wallpaper: j['wall'] as String? ?? 'cream',
       breedId: j['breedId'] as String? ?? 'shiba',
       breedChosen: j['breedChosen'] == true,
-    );
+    )..walkXp = i('walkXp');
     Map<String, DateTime> times(String k) => {
       for (final e in ((j[k] as Map?) ?? {}).entries)
         e.key as String: DateTime.fromMillisecondsSinceEpoch(e.value as int),

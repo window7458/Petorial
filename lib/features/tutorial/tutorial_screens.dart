@@ -157,7 +157,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
           children: [
             Text(
               text,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
             ),
             const SizedBox(width: 9),
             const Icon(Icons.arrow_forward_rounded, size: 19),
@@ -248,7 +248,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
             Flexible(
                 flex: 8,
                 child: Text(name.isEmpty ? '우리 집 미리보기' : '$name의 하루',
-                    style: headline.copyWith(fontSize: 32),
+                    style: headline.copyWith(fontSize: 26),
                     overflow: TextOverflow.ellipsis)),
             const Icon(Icons.keyboard_arrow_down_rounded),
           ])),
@@ -275,7 +275,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                       errorBuilder: (_, __, ___) => fallback()))),
       const SizedBox(height: 17),
       Text(done.length == 49 ? '모든 미션 완료' : '오늘의 미션',
-          style: caption.copyWith(fontSize: 17)),
+          style: caption.copyWith(fontSize: 14.5)),
       const SizedBox(height: 5),
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         Expanded(child: Text(lessons[next].$2, style: headline)),
@@ -389,7 +389,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(children: [
-                    PetorialIconBox(icon, size: 52),
+                    PetorialIconBox(icon, size: 42),
                     const SizedBox(height: 8),
                     Text(label,
                         style: small.copyWith(
@@ -468,7 +468,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                       Icon(
                         Icons.pets,
                         color: count(i) == 7 ? leaf : line,
-                        size: 28,
+                        size: 22,
                       ),
                   ],
                 ),
@@ -664,7 +664,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                             ]),
                         child: checked
                             ? const Icon(Icons.check_rounded,
-                                size: 29, color: Color(0xff378037))
+                                size: 23, color: Color(0xff378037))
                             : Text('${i + 1}',
                                 style: TextStyle(
                                     fontWeight: FontWeight.w800,
@@ -774,7 +774,7 @@ class _TodayState extends State<_Today> {
                 color: checked.contains(i) ? leaf : ink),
             title: Text(task,
                 style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 14.5,
                     decoration: checked.contains(i)
                         ? TextDecoration.lineThrough
                         : null)),
@@ -804,13 +804,13 @@ class _TodayState extends State<_Today> {
 
 const lavender = Color(0xffffeee9);
 const headline = TextStyle(
-  fontSize: 28,
+  fontSize: 23,
   fontWeight: FontWeight.w800,
   color: ink,
   letterSpacing: -1.1,
 );
 const subhead = TextStyle(
-  fontSize: 19,
+  fontSize: 16.5,
   fontWeight: FontWeight.w700,
   color: ink,
   letterSpacing: -.65,
@@ -892,7 +892,7 @@ Widget heading(String title, String subtitle) => Padding(
             children: [
               const RotatedBox(
                 quarterTurns: 3,
-                child: Icon(Icons.grass, color: leaf, size: 27),
+                child: Icon(Icons.grass, color: leaf, size: 22),
               ),
               Flexible(
                 child: Padding(
@@ -902,7 +902,7 @@ Widget heading(String title, String subtitle) => Padding(
               ),
               const RotatedBox(
                 quarterTurns: 1,
-                child: Icon(Icons.grass, color: leaf, size: 27),
+                child: Icon(Icons.grass, color: leaf, size: 22),
               ),
             ],
           ),

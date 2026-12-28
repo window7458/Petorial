@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/petorial_controls.dart';
 import '../controller/sim_controller.dart';
 import '../data/walk_manners.dart';
+import '../data/walk_quests.dart';
 import '../models/expense.dart';
 import '../models/stat.dart';
 import '../stage/dog_stage_view.dart';
@@ -55,7 +56,21 @@ class _SimulationHomeScreenState extends State<SimulationHomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ListenableBuilder(
+      listenable: c,
+      builder: (context, child) => PopScope(
+        // 산책·목욕 중이거나 간식을 고르는 중이면 앱을 끄지 않고 우리 집으로
+        canPop: !c.loaded ||
+            (c.mode == SimMode.home &&
+                !c.treatAiming &&
+                !c.mannersOpen &&
+                c.lastWalk == null),
+        onPopInvoked: (did) {
+          if (!did) c.goBack();
+        },
+        child: child!,
+      ),
+      child: Scaffold(
       backgroundColor: const Color(0xFF3B2F25),
       body: Stack(
         fit: StackFit.expand,
@@ -130,7 +145,7 @@ class _SimulationHomeScreenState extends State<SimulationHomeScreen>
           ),
         ],
       ),
-    );
+    ));
   }
 
   void _maybeShowAway() {
@@ -189,13 +204,13 @@ class _HomeHud extends StatelessWidget {
                 Text(s.dogName,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 29,
+                        fontSize: 22,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -1,
                         color: Color(0xff151515))),
                 Text('함께한 지 ${s.day}일  ·  ${formatClock(s.simNow)}',
                     style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 12,
                         color: Colors.black87,
                         fontWeight: FontWeight.w600)),
               ])),
@@ -209,10 +224,12 @@ class _HomeHud extends StatelessWidget {
               child: IconButton.filledTonal(
                   tooltip: '양육 메뉴',
                   onPressed: () => showSimMenu(context, c),
-                  icon: const Icon(Icons.more_horiz_rounded)))
+                  iconSize: 19,
+                  constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                  icon: const Icon(Icons.menu_rounded)))
         ]),
         if (MediaQuery.sizeOf(context).height > 570) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           PointerInterceptor(child: _StatusCard(c: c)),
         ],
         const SizedBox(height: 8),
@@ -231,13 +248,18 @@ class _HomeHud extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const _PromptPill(
-                  icon: Icons.ads_click_rounded,
-                  text: '🦴 바닥을 탭해서 간식을 던져 주세요',
-                  big: true,
+                const Flexible(
+                  child: _PromptPill(
+                    icon: Icons.ads_click_rounded,
+                    text: '바닥을 탭하면 간식을 던져요',
+                    big: true,
+                  ),
                 ),
                 const SizedBox(width: 8),
-                HudChip(label: '취소', onTap: c.cancelTreat),
+                HudChip(
+                    icon: Icons.close_rounded,
+                    label: '취소',
+                    onTap: c.cancelTreat),
               ],
             ),
           )
@@ -351,51 +373,76 @@ class _PromptPill extends StatelessWidget {
   }
 }
 
-/// 좌하단 상태 카드: 이름, 하트, 게이지
+/// 상태 카드: 일곱 가지를 한 줄에 모두 보여 줘요. 누르면 자세히
 class _StatusCard extends StatelessWidget {
   const _StatusCard({required this.c});
   final SimController c;
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-        onTap: () => openSimPage(context, c, SimPage.status),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-          for (final stat in [Stat.fullness, Stat.happiness, Stat.energy])
-            Container(
-                width: 75,
-                height: 75,
-                decoration: const BoxDecoration(
-                    shape: BoxShape.circle, color: Color(0xebffffff)),
-                child: Stack(alignment: Alignment.center, children: [
-                  Transform.rotate(
-                      angle: -2,
-                      child: SizedBox.square(
-                          dimension: 68,
-                          child: CircularProgressIndicator(
-                              strokeCap: StrokeCap.round,
-                              strokeWidth: 6,
-                              value: 0.64 * c.s.stats[stat] / 100,
-                              color: const Color(0xffff592b)))),
-                  Column(mainAxisSize: MainAxisSize.min, children: [
-                    const SizedBox(height: 10),
-                    Icon(
-                        stat == Stat.happiness
-                            ? Icons.favorite_border_rounded
-                            : stat.icon,
-                        size: 19,
-                        color: Colors.black),
-                    Text(stat.label,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w600, fontSize: 11)),
-                    Text('${c.s.stats[stat].round()}%',
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w800))
-                  ])
-                ]))
-        ]));
+    return Material(
+        color: const Color(0xebffffff),
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+            onTap: () => openSimPage(context, c, SimPage.status),
+            child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                child: Row(children: [
+                  for (final stat in Stat.values)
+                    Expanded(child: _StatRing(stat, c.s.stats))
+                ]))));
   }
 }
 
+class _StatRing extends StatelessWidget {
+  const _StatRing(this.stat, this.stats);
+  final Stat stat;
+  final DogStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = stats[stat];
+    // 친밀도는 천천히 쌓는 수치라 낮아도 경고하지 않아요
+    final ok = stat == Stat.bond || stats.isOk(stat);
+    final color = ok ? stat.color : const Color(0xFFE5484D);
+    return Semantics(
+      label: '${stat.label} ${v.round()}',
+      excludeSemantics: true,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox.square(
+            dimension: 32,
+            child: Stack(fit: StackFit.expand, children: [
+              TweenAnimationBuilder<double>(
+                  tween: Tween(end: v / 100),
+                  duration: const Duration(milliseconds: 500),
+                  curve: Curves.easeOut,
+                  builder: (_, t, __) => CircularProgressIndicator(
+                      strokeCap: StrokeCap.round,
+                      strokeWidth: 3.2,
+                      value: t,
+                      backgroundColor: color.withOpacity(.16),
+                      color: color)),
+              Icon(stat.icon, size: 15, color: color),
+            ])),
+        const SizedBox(height: 4),
+        FittedBox(
+            child: Text(stat.label,
+                style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 10.5,
+                    color: AppColors.textSecondary))),
+        Text('${v.round()}',
+            style: TextStyle(
+                fontSize: 12,
+                height: 1.2,
+                fontWeight: FontWeight.w800,
+                color: ok ? AppColors.textPrimary : color)),
+      ]),
+    );
+  }
+}
+
+/// 아래 버튼 줄: 모든 돌봄을 한 줄에. 옆으로 밀면 더 나와요
 class _ActionDock extends StatelessWidget {
   const _ActionDock({required this.c});
   final SimController c;
@@ -412,67 +459,38 @@ class _ActionDock extends StatelessWidget {
         _ActionBtn(
             Icons.local_hospital_rounded, '병원', () => _confirmVet(context),
             alert: true),
-      _ActionBtn(Icons.restaurant_rounded, '밥', c.feed,
+      _ActionBtn(Icons.restaurant_rounded, '밥 주기', c.feed,
           alert: st[Stat.fullness] < 25),
-      _ActionBtn(Icons.cookie_rounded, '간식', c.giveTreat),
-      _ActionBtn(Icons.sports_baseball_rounded, '놀이', c.playBall,
+      _ActionBtn(Icons.cookie_rounded, '간식', c.giveTreat, on: c.treatAiming),
+      _ActionBtn(Icons.sports_baseball_rounded, '놀기', c.playBall,
           alert: st[Stat.happiness] < 30),
       _ActionBtn(Icons.directions_walk_rounded, '산책', c.startWalk,
           alert: st[Stat.bladder] > 80),
-      _ActionBtn(
-        Icons.bathtub_rounded,
-        '씻기',
-        () => _washSheet(context),
-        alert: st[Stat.cleanliness] < 30,
-      ),
+      _ActionBtn(Icons.bathtub_rounded, '씻기', () => _washSheet(context),
+          alert: st[Stat.cleanliness] < 30),
       _ActionBtn(
         s.sleeping ? Icons.wb_sunny_rounded : Icons.bedtime_rounded,
         s.sleeping ? '깨우기' : '재우기',
         c.toggleSleep,
         alert: !s.sleeping && st[Stat.energy] < 20,
       ),
+      _ActionBtn(Icons.chair_rounded, '꾸미기',
+          () => openSimPage(context, c, SimPage.shop)),
     ];
-    final primary = buttons
-        .where((b) => b is _ActionBtn && ['밥', '놀이', '산책'].contains(b.label))
-        .toList();
-    final more = buttons.where((b) => !primary.contains(b)).toList();
     return Container(
-        constraints: const BoxConstraints(maxWidth: 430),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        constraints: const BoxConstraints(maxWidth: 470),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
             color: const Color(0xf5ffffff),
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(22),
             boxShadow: const [
               BoxShadow(color: Colors.black12, blurRadius: 12)
             ]),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-          ...primary,
-          Badge(
-              isLabelVisible: more.whereType<_ActionBtn>().any((b) => b.alert),
-              child: IconButton(
-                  tooltip: '간식 · 위생 · 수면 · 돌봄',
-                  icon: const Icon(Icons.more_horiz),
-                  onPressed: () => showModalBottomSheet<void>(
-                      context: context,
-                      showDragHandle: true,
-                      backgroundColor: AppColors.surface,
-                      constraints: const BoxConstraints(
-                          minWidth: double.infinity),
-                      builder: (ctx) => PointerInterceptor(
-                          child: SafeArea(
-                              child: Padding(
-                              padding: const EdgeInsets.only(bottom: 24),
-                              child: Wrap(
-                                  alignment: WrapAlignment.center,
-                                  children: [
-                                    for (final b
-                                        in more.whereType<_ActionBtn>())
-                                      _ActionBtn(b.icon, b.label, () {
-                                        Navigator.pop(ctx);
-                                        b.onTap();
-                                      }, alert: b.alert)
-                                  ])))))))
-        ]));
+        child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+            child: Row(children: buttons)));
   }
 
   void _washSheet(BuildContext context) {
@@ -539,81 +557,55 @@ class _ActionDock extends StatelessWidget {
 }
 
 class _ActionBtn extends StatelessWidget {
-  const _ActionBtn(this.icon, this.label, this.onTap, {this.alert = false});
+  const _ActionBtn(this.icon, this.label, this.onTap,
+      {this.alert = false, this.on = false});
   final IconData icon;
   final String label;
   final VoidCallback onTap;
   final bool alert;
 
+  /// 고르는 중 (다시 누르면 취소)
+  final bool on;
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: SizedBox(
-          width: 54,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: alert
-                          ? const Color(0x33FF8A5C)
-                          : const Color(0xffffefe6),
-                      border: Border.all(
-                        color: alert ? const Color(0xFFFF8A5C) : Colors.white24,
-                        width: alert ? 2 : 1,
-                      ),
-                    ),
-                    child: Icon(icon,
-                        size: 27,
-                        color: label == "놀이"
-                            ? const Color(0xff5382c9)
-                            : const Color(0xffe65723)),
-                  ),
-                  if (alert)
-                    const Positioned(
-                      right: -1,
-                      top: -1,
-                      child: CircleAvatar(
-                        radius: 8,
-                        backgroundColor: Color(0xFFFF5A5A),
-                        child: Text(
-                          '!',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label == "밥"
-                    ? "밥 주기"
-                    : label == "놀이"
-                        ? "놀기"
-                        : label,
-                style: const TextStyle(
-                  color: Colors.black,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: SizedBox(
+        width: 52,
+        height: 54,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Badge(
+              isLabelVisible: alert,
+              smallSize: 8,
+              backgroundColor: const Color(0xFFFF5A5A),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: on ? PetColors.orange : AppColors.primaryLight,
                 ),
+                child: Icon(on ? Icons.close_rounded : icon,
+                    size: 18, color: on ? Colors.white : PetColors.orangeDeep),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              on ? '취소' : label,
+              maxLines: 1,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -712,8 +704,8 @@ class _WalkHud extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 40,
-                      height: 40,
+                      width: 34,
+                      height: 34,
                       alignment: Alignment.center,
                       decoration: const BoxDecoration(
                         shape: BoxShape.circle,
@@ -722,7 +714,7 @@ class _WalkHud extends StatelessWidget {
                         ),
                       ),
                       child: const Icon(Icons.directions_walk_rounded,
-                          size: 22, color: Colors.white),
+                          size: 18, color: Colors.white),
                     ),
                     const SizedBox(width: 10),
                     Flexible(
@@ -766,6 +758,8 @@ class _WalkHud extends StatelessWidget {
                 icon: Icons.home_rounded, label: '집으로', onTap: c.finishWalk),
           ],
         ),
+        const SizedBox(height: 8),
+        Align(alignment: Alignment.centerLeft, child: _QuestPanel(w: w)),
         const Spacer(),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -774,7 +768,7 @@ class _WalkHud extends StatelessWidget {
               child: Align(
                 alignment: Alignment.bottomLeft,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 260),
+                  constraints: const BoxConstraints(maxWidth: 190),
                   child: HudPanel(
                     padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                     child: Column(
@@ -834,6 +828,181 @@ class _WalkHud extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// 산책 퀘스트 목록. 누르면 접고 펼쳐요
+class _QuestPanel extends StatefulWidget {
+  const _QuestPanel({required this.w});
+  final WalkSession w;
+
+  @override
+  State<_QuestPanel> createState() => _QuestPanelState();
+}
+
+class _QuestPanelState extends State<_QuestPanel> {
+  bool _open = false;
+
+  @override
+  void didUpdateWidget(_QuestPanel old) {
+    super.didUpdateWidget(old);
+    // 사람이나 강아지가 다가오면 얼굴을 가리지 않게 접어요
+    if (widget.w.meet != null && !_met) _open = false;
+    _met = widget.w.meet != null;
+  }
+
+  bool _met = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget.w;
+    final left = w.quests.keys.where((q) => !w.isDone(q)).toList();
+    final shown = _open ? w.quests.keys.toList() : left.take(1).toList();
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 236),
+      child: HudPanel(
+        padding: EdgeInsets.zero,
+        radius: 16,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 8, 9),
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                alignment: Alignment.topLeft,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      const Icon(Icons.star_rounded,
+                          size: 16, color: Color(0xFFFFB020)),
+                      const SizedBox(width: 4),
+                      Expanded(
+                          child: Text(
+                              '산책 퀘스트 ${w.questsDone}/${w.quests.length}',
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary))),
+                      Icon(
+                          _open
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          size: 18,
+                          color: AppColors.textSecondary),
+                    ]),
+                    if (left.isEmpty && !_open)
+                      const Text('모두 끝냈어요! 🎉',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w700)),
+                    for (final q in shown)
+                      _QuestLine(q, w.quests[q]!, hint: !w.isDone(q)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuestLine extends StatelessWidget {
+  const _QuestLine(this.q, this.n, {this.hint = false});
+  final WalkQuest q;
+  final int n;
+  final bool hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final done = n >= q.goal;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(q.emoji, style: const TextStyle(fontSize: 14)),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(q.title,
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: done
+                        ? AppColors.textSecondary
+                        : AppColors.textPrimary)),
+            if (hint)
+              Text(q.hint,
+                  style: const TextStyle(
+                      fontSize: 11, color: AppColors.textSecondary)),
+          ]),
+        ),
+        const SizedBox(width: 6),
+        if (done)
+          const Icon(Icons.check_circle_rounded, size: 17, color: PetColors.mint)
+        else
+          Text('$n/${q.goal}',
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: PetColors.orangeDeep)),
+      ]),
+    );
+  }
+}
+
+/// 산책 결과: 퀘스트별 성공 여부와 산책 단계
+class _QuestResult extends StatelessWidget {
+  const _QuestResult({required this.r});
+  final WalkResult r;
+
+  @override
+  Widget build(BuildContext context) {
+    final before = WalkLevel.of(r.xpBefore);
+    final now = WalkLevel.of(r.xpBefore + r.xp);
+    final up = now.level > before.level;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: AppTheme.card,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+              child: Text('Lv.${now.level} ${now.title}',
+                  style: AppTheme.display(16, color: PetColors.brown))),
+          Text('+${r.xp}',
+              style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: PetColors.orangeDeep)),
+        ]),
+        const SizedBox(height: 8),
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: up ? 0 : before.ratio, end: now.ratio),
+          duration: const Duration(milliseconds: 900),
+          curve: Curves.easeOutCubic,
+          builder: (_, t, __) => ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+                value: t,
+                minHeight: 8,
+                backgroundColor: AppColors.track,
+                color: PetColors.orange),
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+            up
+                ? '산책 단계가 올랐어요! 🎉'
+                : '다음 단계까지 ${now.need - now.into}',
+            style:
+                const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+        for (final e in r.quests.entries) _QuestLine(e.key, e.value),
+      ]),
     );
   }
 }
@@ -986,8 +1155,8 @@ class _LeashButton extends StatelessWidget {
         onPointerCancel: (_) => c.setLeashShort(false),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          width: on || alert ? 98 : 88,
-          height: on || alert ? 98 : 88,
+          width: on || alert ? 88 : 80,
+          height: on || alert ? 88 : 80,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: LinearGradient(
@@ -1018,7 +1187,7 @@ class _LeashButton extends StatelessWidget {
                 on ? '잡는 중' : '꾹 누르기',
                 style: const TextStyle(
                   color: Colors.white70,
-                  fontSize: 9.5,
+                  fontSize: 10,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -1072,8 +1241,8 @@ class _MiniGameHud extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 40,
-                      height: 40,
+                      width: 34,
+                      height: 34,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
@@ -1179,7 +1348,8 @@ class _BathHud extends StatelessWidget {
       instruction: done ? '부르르~ 물기를 털어요! 💦' : '$guide (강아지 위를 문지르기)',
       endLabel: done ? '집으로' : '그만하기',
       onEnd: c.cancelBath,
-      steps: PointerInterceptor(
+      steps: FittedBox(
+        fit: BoxFit.scaleDown,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1335,15 +1505,15 @@ class _PottyButton extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: SizedBox(
-          width: 104,
-          height: 104,
+          width: 92,
+          height: 92,
           child: Stack(
             alignment: Alignment.center,
             children: [
               if (limit > 0)
                 SizedBox(
-                  width: 104,
-                  height: 104,
+                  width: 92,
+                  height: 92,
                   child: CircularProgressIndicator(
                     value: left,
                     strokeWidth: 5,
@@ -1352,8 +1522,8 @@ class _PottyButton extends StatelessWidget {
                   ),
                 ),
               Container(
-                width: 92,
-                height: 92,
+                width: 82,
+                height: 82,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: LinearGradient(
@@ -1378,7 +1548,7 @@ class _PottyButton extends StatelessWidget {
                       sub,
                       style: const TextStyle(
                         color: Colors.white70,
-                        fontSize: 9.5,
+                        fontSize: 10,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -1434,7 +1604,7 @@ class _WalkResultOverlay extends StatelessWidget {
                 children: [
                   Text(
                     r.progress >= 1 ? '🏁' : '🏠',
-                    style: const TextStyle(fontSize: 44),
+                    style: const TextStyle(fontSize: 32),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -1446,6 +1616,10 @@ class _WalkResultOverlay extends StatelessWidget {
                     '${r.minutes}분 산책${peed ? ' · 배변 해결 🚽' : ''}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
+                  if (r.quests.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _QuestResult(r: r),
+                  ],
                   if (r.relieved) ...[
                     const SizedBox(height: 6),
                     Text(

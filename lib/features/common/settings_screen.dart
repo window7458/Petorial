@@ -140,6 +140,12 @@ class SettingsScreen extends StatelessWidget {
               title: '버전',
               trailing: Text('0.1.0'),
             ),
+            MenuTile(
+              icon: Icons.description_outlined,
+              title: '오픈소스 라이선스',
+              onTap: () =>
+                  showLicensePage(context: context, applicationName: '펫토리얼'),
+            ),
           ]),
           const Padding(
             padding: EdgeInsets.zero,

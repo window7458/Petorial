@@ -44,7 +44,7 @@ assets/simulation/stage/stage.html  three.js 장면 + 미니게임 + 강아지(�
   눈은 원본 사진 그대로 쓰고 눈꺼풀만 덮음. 화난 얼굴은 이빨 없이 눈썹·귀·콧등으로 표현. 얼굴 텍스처를 다시 만드는 법은 `tools/asset3d/face/README.md`.
 - 잠자기: 방석(`BED_POS`)에 올라가 몸을 말고 잠. 각도는 `CURL`. 카펫·방석 높이만큼 강아지를 올림(`rugTop`, `bedTop`).
 - 화면을 가리는 창이 있으면 `petory.setInset(오른쪽px, 아래px)` 로 알려 주면 강아지와 손이 그 뒤로 숨지 않음.
-- 야외: 원경 `tex_park.jpg`, 나무·관목은 `tex_leaf.png` 카드로 코드에서 만듦. 리드줄 쥔 손은 `prop_hand.glb` (`tools/asset3d/make_hand.py`).
+- 야외: 원경 `tex_park.jpg`, 나무·관목은 `tex_leaf.png` 카드로 코드에서 만듦. 리드줄 쥔 손은 `prop_hand.glb` (WebXR generic-hand, 손가락 뼈를 코드에서 접음), 산책길 사람은 `person_1~4.glb` (Microsoft Rocketbox). 둘 다 MIT 이고 문구는 `LICENSES.txt`. 하네스는 `buildHarness` 가 몸 둘레를 재서 만듦.
 - 웹 체험판: `python tools/asset3d/build_site.py 나갈폴더` → main 의 `demo/3d/` 에 넣으면 https://window7458.github.io/Petorial/3d/ 로 배포됨. 주소 뒤에 `?breed=labrador&scene=walk` 처럼 견종(`dog_<견종>`)과 장면(home yard walk bath salon)을 붙여 열 수 있음, `&auto=0` 이면 조르기 끔. 체험판은 조르기가 켜져 있고, 조를 때 왼쪽 위에 작은 말풍선("배고파 보여요 — 밥 주기")이 떠서 누르면 그 돌봄을 함. 오른쪽 위(가로 화면은 왼쪽 아래) "소리" 버튼.
 - 소품·바닥: `prop_*.glb` 는 `useProp` 이 도형 가구 자리에 끼워 넣음, 바닥·벽 사진은 `tex_*.jpg`. 새 GLB 는 `tools/asset3d/pack_app.py` 로 줄여서 이 폴더에 바로(하위 폴더 없이) 넣음 (모바일 서버가 파일 이름만 봄).
 - 장면(집·마당·산책로·욕실)은 `stage.html` 안에서 three.js 도형으로 만듦. 집에서는 강아지가 스스로 지냄(`homeLife`): 돌아다니기·킁킁·앉기(`Sit`)·눕기(`Lie`)·뒷발로 긁기(`Scratch`)·기지개(`Stretch`)·몸 털기(`Shake`)·하품·보호자 쳐다보기·장난감 바구니/밥그릇 들르기. 앱이 `setBase` 로 다른 기본 동작(아픔 등)을 정하면 예전처럼 느긋하게 걷기만 함.

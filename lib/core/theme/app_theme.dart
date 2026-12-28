@@ -45,7 +45,8 @@ class AppTheme {
   }) =>
       TextStyle(
         fontFamily: AppTextStyles.fontFamily,
-        fontSize: size,
+        // 폰 화면에 맞게 큰 제목일수록 조금 더 줄여요
+        fontSize: size <= 14 ? size : 14 + (size - 14) * .72,
         color: color,
         fontWeight: weight ?? FontWeight.w800,
         height: 1.25,

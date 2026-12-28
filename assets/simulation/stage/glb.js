@@ -39,7 +39,8 @@ export async function loadGLB(url) {
   }));
   const materials = (j.materials || []).map(m => {
     const p = m.pbrMetallicRoughness || {};
-    return new THREE.MeshStandardMaterial({
+    const cut = m.alphaMode === 'MASK' ? { alphaTest: m.alphaCutoff ?? 0.5, alphaToCoverage: true } : {};      // 사람 머리카락 끝
+    return new THREE.MeshStandardMaterial({ ...cut,
       map: p.baseColorTexture ? textures[j.textures[p.baseColorTexture.index].source] : null,
       roughness: p.roughnessFactor ?? 1, metalness: p.metallicFactor ?? 1, side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
     });
@@ -68,6 +69,7 @@ export async function loadGLB(url) {
       g.setAttribute('position', attribute(at.POSITION));
       g.setAttribute('normal', attribute(at.NORMAL));
       g.setAttribute('uv', attribute(at.TEXCOORD_0));
+      if (at.COLOR_0 !== undefined) g.setAttribute('color', attribute(at.COLOR_0));      // 발바닥 젤리 색
       g.setIndex(attribute(p.indices));
       let mesh;
       if (n.skin !== undefined) {

@@ -1,0 +1,151 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:petorial/core/data/local_store.dart';
+import 'package:petorial/core/widgets/petorial_bottom_navigation.dart';
+import 'package:petorial/features/simulation/controller/sim_controller.dart';
+import 'package:petorial/features/simulation/data/sim_storage.dart';
+import 'package:petorial/features/simulation/data/walk_quests.dart';
+import 'package:petorial/features/simulation/models/sim_state.dart';
+import 'package:petorial/features/simulation/models/stat.dart';
+import 'package:petorial/features/simulation/screens/simulation_home_screen.dart';
+
+SimController _controller() {
+  final c = SimController(storage: SimStorage(MemoryStore({})));
+  c.s.stats[Stat.energy] = 90;
+  return c;
+}
+
+Future<void> _event(SimController c, String json) async {
+  c.stage.handleMessage(json);
+  await Future<void>.delayed(Duration.zero);
+}
+
+Future<void> _show(WidgetTester t, SimController c, double width) async {
+  t.view.physicalSize = Size(width * 3, 640 * 3);
+  t.view.devicePixelRatio = 3;
+  addTearDown(t.view.reset);
+  c.loaded = true;
+  await t.pumpWidget(MaterialApp(home: SimulationHomeScreen(controller: c)));
+  await t.pump(const Duration(milliseconds: 600));
+}
+
+void main() {
+  setUpAll(() => initializeDateFormatting('ko'));
+
+  test('산책 단계: 경험치가 쌓이면 오르고, 저장해도 남아요', () {
+    expect(WalkLevel.of(0).level, 1);
+    expect(WalkLevel.of(99).level, 1);
+    expect(WalkLevel.of(100).level, 2);
+    expect(WalkLevel.of(249).level, 2);
+    expect(WalkLevel.of(250).level, 3);
+    final s = SimState.fresh(DateTime(2026, 12, 28))..walkXp = 120;
+    expect(SimState.fromJson(s.toJson()).walkXp, 120);
+  });
+
+  test('뼈다귀 5개와 줄 당김 2번을 하면 퀘스트가 끝나고 경험치를 받아요', () async {
+    final c = _controller()..startWalk();
+    addTearDown(c.dispose);
+    for (var i = 0; i < 6; i++) {
+      await _event(c, '{"type":"boneGot","x":0.5,"y":0.5}');
+    }
+    expect(c.walk!.quests[WalkQuest.bones], 5);
+    await _event(c, '{"type":"pullResult","ok":true}');
+    await _event(c, '{"type":"pullResult","ok":false}');
+    expect(c.walk!.isDone(WalkQuest.leash), isFalse);
+    await _event(c, '{"type":"pullResult","ok":true}');
+    expect(c.walk!.questsDone, 2);
+    c.walk!.progress = 1;
+    c.finishWalk();
+    // 뼈다귀 20 + 줄 20 + 끝까지 걷기 15
+    expect(c.lastWalk!.xp, 55);
+    expect(c.s.walkXp, 55);
+  });
+
+  test('잘못 눌러 바로 돌아온 산책은 결과 창 없이 취소돼요', () {
+    final c = _controller()..startWalk();
+    addTearDown(c.dispose);
+    final before = c.s.stats[Stat.happiness];
+    c.finishWalk();
+    expect(c.mode, SimMode.home);
+    expect(c.lastWalk, isNull);
+    expect(c.s.stats[Stat.happiness], before);
+  });
+
+  test('간식: 다시 누르거나, 다른 버튼을 누르거나, 뒤로 가면 취소돼요', () {
+    final c = _controller();
+    addTearDown(c.dispose);
+    c.giveTreat();
+    expect(c.treatAiming, isTrue);
+    c.giveTreat();
+    expect(c.treatAiming, isFalse);
+    c.giveTreat();
+    c.feed();
+    expect(c.treatAiming, isFalse);
+    c.giveTreat();
+    expect(c.goBack(), isTrue);
+    expect(c.treatAiming, isFalse);
+    expect(c.goBack(), isFalse);
+    expect(c.s.treatsToday, 0);
+  });
+
+  for (final w in [320.0, 360.0, 430.0]) {
+    testWidgets('집·간식·산책·결과 화면이 $w 폭에서 넘치지 않아요', (t) async {
+      final c = _controller();
+      await _show(t, c, w);
+      for (final s in Stat.values) {
+        expect(find.text(s.label), findsOneWidget);
+      }
+      await t.tap(find.text('간식'));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('취소'), findsNWidgets(2));
+      await t.tap(find.text('취소').first);
+      await t.pump(const Duration(milliseconds: 300));
+      expect(c.treatAiming, isFalse);
+      // 아래 버튼 줄은 옆으로 밀려요
+      await t.drag(find.text('놀기'), const Offset(-300, 0));
+      await t.pump(const Duration(milliseconds: 600));
+      expect(t.getCenter(find.text('꾸미기')).dx, lessThan(w));
+      c.startWalk();
+      await t.pump(const Duration(milliseconds: 600));
+      await t.tap(find.textContaining('산책 퀘스트'));
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.text(WalkQuest.finish.title), findsOneWidget);
+      c.walk!.progress = 1;
+      c.finishWalk();
+      await t.pump(const Duration(seconds: 2));
+      expect(find.textContaining('Lv.1'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      c.dispose();
+      await t.pump(const Duration(seconds: 5));
+    });
+  }
+
+  testWidgets('메뉴바를 옆으로 밀면 손가락 아래 탭으로 바뀌어요', (t) async {
+    var i = 0;
+    await t.pumpWidget(StatefulBuilder(
+      builder: (_, set) => MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: PetorialBottomNavigation(
+            currentIndex: i,
+            onTap: (v) => set(() => i = v),
+            items: [
+              for (final l in ['홈', '로드맵', '가이드', '마이'])
+                PetorialNavItem(
+                    label: l, icon: Icons.home, selectedIcon: Icons.home),
+            ],
+          ),
+        ),
+      ),
+    ));
+    final g = await t.startGesture(t.getCenter(find.text('홈')));
+    for (var k = 0; k < 10; k++) {
+      await g.moveBy(const Offset(42, 0));
+      await t.pump();
+    }
+    await g.up();
+    await t.pumpAndSettle();
+    expect(i, greaterThan(0));
+  });
+}
