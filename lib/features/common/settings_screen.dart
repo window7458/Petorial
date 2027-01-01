@@ -11,6 +11,7 @@ import '../../core/state/notification_center.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
 import '../tutorial/tutorial_progress.dart';
+import 'privacy_screen.dart';
 
 /// 설정: 알림, 모드, 프로필, 반려견, 데이터 관리
 class SettingsScreen extends StatelessWidget {
@@ -139,6 +140,13 @@ class SettingsScreen extends StatelessWidget {
               icon: Icons.info_outline_rounded,
               title: '버전',
               trailing: Text('0.1.0'),
+            ),
+            MenuTile(
+              icon: Icons.lock_outline_rounded,
+              title: '개인정보 안내',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const PrivacyScreen()),
+              ),
             ),
             MenuTile(
               icon: Icons.description_outlined,

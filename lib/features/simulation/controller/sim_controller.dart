@@ -100,6 +100,10 @@ class WalkSession {
   int wrongBin = 0;
   double binsAt = 2;
   bool binsShown = false;
+  bool binsGone = false; // 수거함을 지나침
+
+  /// 봉투를 버리러 가는 중: 그동안은 돌발 상황·마주침이 끼어들지 않아요
+  bool get seekingBin => potty == PottyPhase.carry && !binsGone;
 
   // 산책 예절: 마주 오는 사람(personAt) / 강아지(dogAt)
   MeetSession? meet;
@@ -1723,6 +1727,7 @@ class SimController extends ChangeNotifier {
     // 30%, 65% 지점에서 산책 이벤트 (배변 중엔 미룸)
     const marks = [0.3, 0.65];
     if (!w.pottyActive &&
+        !w.seekingBin &&
         w.meet == null &&
         w.marksDone < marks.length &&
         w.progress >= marks[w.marksDone]) {
@@ -2081,7 +2086,7 @@ class SimController extends ChangeNotifier {
   void _tickMeet(WalkSession w, double sec) {
     final m = w.meet;
     if (m == null) {
-      if (w.pottyActive || pendingEvent != null) return;
+      if (w.pottyActive || w.seekingBin || pendingEvent != null) return;
       if (!w.personDone && w.progress >= w.personAt) {
         w.personDone = true;
         w.meet = MeetSession(dog: false)
@@ -2684,6 +2689,7 @@ class SimController extends ChangeNotifier {
         _onBinTap(e.data['kind'] as String? ?? '');
       case 'binMissed':
         if (walk?.potty == PottyPhase.carry) {
+          walk!.binsGone = true;
           _say(
             '수거함을 지나쳤어요. 집에 가져가 종량제 봉투에 버리면 돼요',
             color: Colors.white70,
@@ -2793,8 +2799,6 @@ class SimController extends ChangeNotifier {
         SimFeedback(
           '💸 ${formatWon(-amount)}',
           color: const Color(0xFFFFE08A),
-          x: 0.82,
-          y: 0.12,
         ),
       );
     }
