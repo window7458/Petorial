@@ -127,21 +127,32 @@ const C_DAY = new THREE.Color(0xffffff), C_DAWN = new THREE.Color(0xffbf85), C_M
 const C_HEMI_NIGHT = new THREE.Color(0x5d6ca6), C_GROUND_NIGHT = new THREE.Color(0x2b2933), C_NIGHT_BG = new THREE.Color(0x1f2540);
 // ---- 실제 시각과 날씨 (petory.setClock · petory.syncWeather) ----
 // dark 0 낮 ~ 1 밤 (해 뜨고 지는 시각 앞뒤 40분에 걸쳐 바뀜), cloud 0 맑음 ~ 1 비
-const sky = { hour: 12, rise: 6.5, set: 18.5, kind: 'clear', cloud: 0, park: [], glass: null, bulbs: [], falls: null, fallKind: '', lat: null, lon: null, at: -1e9 };
+const sky = { hour: 12, rise: 6.5, set: 18.5, kind: 'clear', cloud: 0, park: [], glass: null, bulbs: [], falls: null, fallKind: '', lat: null, lon: null, next: 0 };
 const CLOUD = { clear: 0, cloud: 0.6, rain: 1, snow: 0.75 }, C_GREY = new THREE.Color(0x9aa5ad), C_SKYNIGHT = new THREE.Color(0x26314f), C_PARKGREY = new THREE.Color().setRGB(0.3, 0.35, 0.42), C_PARKNIGHT = new THREE.Color().setRGB(0.03, 0.042, 0.09), C_FOGGREY = new THREE.Color(0x838b8c), C_FOGNIGHT = new THREE.Color(0x1c2334), tint = new THREE.Color();
 const skyDark = () => Math.max(1 - ss(sky.rise - 0.65, sky.rise + 0.65, sky.hour), ss(sky.set - 0.65, sky.set + 0.65, sky.hour));
 const streetGlow = new THREE.PointLight(0xffd59a, 0, 6, 1.6); streetGlow.position.set(0.85, 1.9, -0.9); scene.add(streetGlow);
+// 해 뜨고 지는 시각 (기기 시간대 기준, 시). 날짜·위도·경도로 계산해서 인터넷이 없어도 맞음
+function sunTimes(lat, lon, d = new Date()) {
+  const rad = Math.PI / 180, day = (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / 864e5, B = 2 * Math.PI * (day - 81) / 364;
+  const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B), dec = -23.44 * rad * Math.cos(2 * Math.PI * (day + 10) / 365);
+  const c = (Math.sin(-0.833 * rad) - Math.sin(lat * rad) * Math.sin(dec)) / (Math.cos(lat * rad) * Math.cos(dec)), H = Math.acos(clamp(c, -1, 1)) / rad / 15, noon = 12 - lon / 15 - d.getTimezoneOffset() / 60 - eot / 60;
+  return [noon - H, noon + H];
+}
+// 날씨: 노르웨이 기상청 (MET Norway, CC BY 4.0 · 상업용 가능). 앱에서는 앱 안 서버가 대신 받아 옴 (dog_stage_view_mobile.dart)
+const weatherKind = (code) => /snow/.test(code) ? 'snow' : /rain|sleet/.test(code) ? 'rain' : /cloudy|fog/.test(code) ? 'cloud' : 'clear';
 async function syncWeather(lat, lon) {
-  if (lat === sky.lat && lon === sky.lon && performance.now() - sky.at < 25 * 60e3) return;
-  Object.assign(sky, { lat, lon, at: performance.now() });
+  [sky.rise, sky.set] = sunTimes(lat, lon);
+  if (lat === sky.lat && lon === sky.lon && Date.now() < sky.next) return;
+  Object.assign(sky, { lat, lon, next: Date.now() + 5 * 60e3 });      // 못 받으면 5분 뒤 다시
   try {
-    const r = await window.fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=1`);
+    const q = `lat=${lat}&lon=${lon}`, r = await window.fetch(location.hostname === '127.0.0.1' && window.PetoryBridge ? 'weather?' + q : 'https://api.met.no/weatherapi/locationforecast/2.0/compact?' + q);
     if (!r.ok) throw new Error(r.status);
-    const j = await r.json(), c = j.current.weather_code, hm = s => +s.slice(11, 13) + +s.slice(14, 16) / 60;
-    sky.rise = hm(j.daily.sunrise[0]); sky.set = hm(j.daily.sunset[0]);
-    sky.kind = (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c >= 51 ? 'rain' : c >= 2 ? 'cloud' : 'clear';
-    send('weather', { kind: sky.kind, temp: Math.round(j.current.temperature_2m) });
-  } catch (e) { sky.at = performance.now() - 20 * 60e3; console.warn('날씨를 못 받음', String(e)); }      // 5분 뒤 다시
+    const ts = (await r.json()).properties.timeseries, now = Date.now() + 30 * 60e3;
+    const e = ts.filter(x => Date.parse(x.time) <= now).pop() || ts[0], next = e.data.next_1_hours || e.data.next_6_hours;
+    sky.kind = weatherKind(next ? next.summary.symbol_code : '');
+    sky.next = Math.max(Date.parse(r.headers.get('expires')) || 0, Date.now() + 30 * 60e3) + Math.random() * 5 * 60e3;      // 알려 준 시각 전에는 다시 묻지 않음
+    send('weather', { kind: sky.kind, temp: Math.round(e.data.instant.details.air_temperature) });
+  } catch (e) { console.warn('날씨를 못 받음', String(e)); }
 }
 function makeFalls(kind) {
   if (sky.falls) { scene.remove(sky.falls); sky.falls.geometry.dispose(); sky.falls.material.dispose(); sky.falls = null; }
@@ -4147,6 +4158,7 @@ window.petory = {
   // 밤 정도 0(낮)~1(한밤). 잘 때 1, 깰 때쯤 0.1~0.3 으로 줄이면 아침처럼 밝아짐. instant 면 바로 바뀜
   setClock: (h) => { sky.hour = ((+h || 0) % 24 + 24) % 24; },
   syncWeather: (lat, lon) => syncWeather(lat, lon),
+  sunTimes: (lat, lon, iso) => sunTimes(lat, lon, iso ? new Date(iso) : undefined),      // 테스트용
   setWeather: (kind) => { if (kind in CLOUD) { sky.kind = kind; } },      // 테스트용
   setNight: (k, instant) => { night.goal = clamp(+k || 0, 0, 1); if (instant) night.k = night.goal; },
   startBath: () => startBath(),

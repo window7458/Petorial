@@ -66,6 +66,42 @@ class _DogStageViewState extends State<DogStageView> {
 class _StageServer {
   static HttpServer? _server;
 
+  /// 날씨 서비스 규칙상 앱 이름과 연락처를 밝혀야 해요.
+  /// 출시할 때 `--dart-define=WEATHER_AGENT="앱이름/버전 연락처"`로 넣어요.
+  static const _agent = String.fromEnvironment('WEATHER_AGENT',
+      defaultValue: 'pet-care-app/1.0');
+
+  /// 3D 장면 대신 날씨를 받아 와요 (웹뷰는 앱 이름을 밝힐 수 없어서)
+  static Future<void> _weather(HttpRequest req) async {
+    final client = HttpClient()
+      ..userAgent = _agent
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final q = req.uri.queryParameters;
+      final res = await (await client.getUrl(Uri.https(
+        'api.met.no',
+        '/weatherapi/locationforecast/2.0/compact',
+        {'lat': q['lat'] ?? '', 'lon': q['lon'] ?? ''},
+      )))
+          .close()
+          .timeout(const Duration(seconds: 15));
+      req.response
+        ..statusCode = res.statusCode
+        ..headers.contentType = ContentType.json;
+      final expires = res.headers.value('expires');
+      if (expires != null) req.response.headers.set('expires', expires);
+      await req.response.addStream(res);
+    } catch (_) {
+      try {
+        req.response.statusCode = HttpStatus.badGateway;
+      } catch (_) {
+        // 이미 보내기 시작했으면 그대로 닫아요
+      }
+    } finally {
+      client.close();
+    }
+  }
+
   static Future<Uri> start() async {
     _server ??= await _bind();
     return Uri.parse('http://127.0.0.1:${_server!.port}/stage.html');
@@ -77,6 +113,11 @@ class _StageServer {
       final name = req.uri.pathSegments.isEmpty
           ? 'stage.html'
           : req.uri.pathSegments.last;
+      if (name == 'weather') {
+        await _weather(req);
+        await req.response.close();
+        return;
+      }
       try {
         final data = await rootBundle.load('assets/simulation/stage/$name');
         req.response.headers.contentType = _type(name);

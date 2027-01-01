@@ -209,7 +209,7 @@ void main() {
 
   testWidgets('개인정보 안내에 날씨 서비스로 보내는 위치가 적혀 있어요', (t) async {
     await t.pumpWidget(const MaterialApp(home: PrivacyScreen()));
-    expect(find.textContaining('Open-Meteo'), findsOneWidget);
+    expect(find.textContaining('MET Norway'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

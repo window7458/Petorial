@@ -139,7 +139,7 @@ class SettingsScreen extends StatelessWidget {
             const MenuTile(
               icon: Icons.info_outline_rounded,
               title: '버전',
-              trailing: Text('0.1.0'),
+              trailing: Text('1.0.0'),
             ),
             MenuTile(
               icon: Icons.lock_outline_rounded,
