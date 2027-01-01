@@ -10,3 +10,5 @@
 - `finish.py`: 발바닥 구멍 메우기 + 발목 뼈(`leg_*_paw`) 추가, `bichon.py`: 비숑 머리 다시 만들기. `PET_IN`(고치기 전 GLB 폴더) `PET_OUT` `PET_REF` 를 지정하고 `python finish.py [견종…]`. 이미 고친 파일은 건너뜀
 - `marks.py`: 견종별 눈·코·입 자리 / `bake.py`: 그림 맞추기·색 맞추기 / `write.py`: GLB 저장
 - 이미 구운 GLB 를 다시 넣으면 두 번 구워지니 꼭 원래 파일을 쓰세요.
+
+`tails.py`: 꼬리 바로잡기(등에 붙은 꼬리 끝 떼기, 꼬리뼈 다시 묶기). `finish.py` 다음에 한 번만 돌림.
