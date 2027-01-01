@@ -2883,7 +2883,7 @@ const bag3d = new THREE.Group();
   body.computeVertexNormals(); bag3d.add(new THREE.Mesh(body, m));
   const knot = new THREE.Mesh(new THREE.TorusGeometry(0.007, 0.004, 10, 20), m); knot.position.y = 0.012; knot.rotation.x = 1.2; bag3d.add(knot);
   for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.034, 10, 1, true), m); ear.position.set(s * 0.013, 0.028, 0); ear.rotation.z = Math.PI + s * -0.6; ear.scale.z = 0.35; bag3d.add(ear); }
-  bag3d.visible = false; scene.add(bag3d);
+  bag3d.scale.setScalar(0.62); bag3d.visible = false; scene.add(bag3d);
 }
 function setCarry(on) { cleanup.carrying = !!on; }
 function hideBins() { binStation.visible = false; cleanup.binsNear = false; }
@@ -2962,7 +2962,7 @@ function updateLeash(dt) {
   // 걷는 빠르기는 강아지 다리에 맞춤 (작은 강아지와는 천천히 걸음)
   const pace = rig && rig.gait ? clamp(rig.gait.Walk * dog.scale.x * 1.35, 0.42, 0.75) : 0.75, run = rig && rig.gait ? clamp(rig.gait.Gallop * dog.scale.x * 1.4, 0.8, 1.3) : 1.3;
   let speed = stopped ? 0 : (L.potty === 'sniff' ? 0.3 : (tug ? run : pace));
-  if (binStation.visible && binStation.position.z > -2.6 && binStation.position.z < 0.6) speed *= 0.5; // 수거함 앞에선 천천히
+  if (binStation.visible && binStation.position.z > -2.6 && binStation.position.z < 0.6) speed *= cleanup.carrying ? 0.22 : 0.5; // 수거함 앞에선 천천히
   if (spot.on) { spot.pos.z += speed * dt; if (spot.pos.z > 2.2) showSpot(false); }
   if (binStation.visible) {
     binStation.position.z += speed * dt;
@@ -3806,9 +3806,11 @@ function walkTap(e) {
   }
   if (cleanup.carrying && binStation.visible) {
     ray.setFromCamera(ndc(e), camera);
-    const hit = ray.intersectObjects(binParts, false)[0];
-    if (!hit) return;
-    const kind = hit.object.userData.kind;
+    let part = ray.intersectObjects(binParts, false)[0]?.object, near = 70;
+    // 기둥이 가늘어서, 빗나가도 손가락 둘레(70px) 안에서 가장 가까운 통으로
+    if (!part) for (const o of binParts) { o.getWorldPosition(tmp).project(camera); const d = Math.hypot((tmp.x + 1) / 2 * window.innerWidth - e.clientX, (1 - tmp.y) / 2 * window.innerHeight - e.clientY); if (d < near) { near = d; part = o; } }
+    if (!part) return;
+    const kind = part.userData.kind;
     if (kind === 'pet') { setCarry(false); }
     send('binTap', { kind });
   }

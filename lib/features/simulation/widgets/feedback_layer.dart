@@ -67,6 +67,7 @@ class _FeedbackLayerState extends State<FeedbackLayer> {
       return;
     }
     setState(() {
+      _small.remove(fb.text); // 같은 말은 한 번만
       _small.add(fb.text);
       if (_small.length > 3) _small.removeAt(0);
     });
