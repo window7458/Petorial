@@ -1616,18 +1616,6 @@ function bendTongue(mesh, out, lick) {
   p.needsUpdate = true; mesh.geometry.computeVertexNormals();
 }
 const partOfBone = n => n === 'head' ? 'head' : n.startsWith('leg') ? 'leg' : n.startsWith('tail') ? 'tail' : 'torso';
-// 처진 꼬리가 뒷다리 뼈에 묶여 있던 견종: 꼬리 뼈를 따르게 바꿈 [꼬리가 시작되는 z, 반폭 x, 아래 끝 y]
-const HANG_TAIL = { golden: [-0.222, 0.036, 0.03], poodle: [-0.172, 0.036, 0.09], chihuahua: [-0.162, 0.075, 0.02] };
-function freeTail(geo, names, [z0, hx, y0]) {
-  const { position: p, skinIndex: J, skinWeight: W } = geo.attributes, t1 = names.indexOf('tail1'), t2 = names.indexOf('tail2');
-  for (let i = 0; i < p.count; i++) {
-    const w = ss(z0, z0 - 0.022, p.getZ(i)) * ss(hx + 0.014, hx, Math.abs(p.getX(i))) * ss(y0, y0 + 0.02, p.getY(i)); if (w < 0.01) continue;
-    const m = new Map([[t1, w * 0.4], [t2, w * 0.6]]);
-    for (let c = 0; c < 4; c++) { const j = J.getComponent(i, c); m.set(j, (m.get(j) || 0) + W.getComponent(i, c) * (1 - w)); }
-    const top = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((t, x) => t + x[1], 0);
-    for (let c = 0; c < 4; c++) { J.setComponent(i, c, top[c] ? top[c][0] : 0); W.setComponent(i, c, top[c] ? top[c][1] / sum : 0); }
-  }
-}
 function buildRealDog({ scene: model, clips, meshes }, real) {
   dog.clear();
   pickables.length = 0; eyelids.length = 0; furShells.length = 0; dogMats.length = 0;
@@ -1636,7 +1624,6 @@ function buildRealDog({ scene: model, clips, meshes }, real) {
   const mesh = meshes[0], geo = mesh.geometry;
   mesh.material.vertexColors = !!geo.attributes.color;
   if (FACE[breedId]) refineFace(geo, FACE[breedId]);
-  if (HANG_TAIL[breedId]) freeTail(geo, mesh.skeleton.bones.map(b => b.name), HANG_TAIL[breedId]);
   const pos = geo.attributes.position, n = pos.count;
   const bones = Object.fromEntries(mesh.skeleton.bones.map(b => [b.name, b]));
   // 정점마다 어느 부위인지 (가장 많이 따라가는 뼈)
