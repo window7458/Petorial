@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:petorial/core/data/local_store.dart';
 import 'package:petorial/core/widgets/petorial_bottom_navigation.dart';
+import 'package:petorial/features/common/privacy_screen.dart';
 import 'package:petorial/features/simulation/controller/sim_controller.dart';
 import 'package:petorial/features/simulation/data/sim_storage.dart';
 import 'package:petorial/features/simulation/data/walk_quests.dart';
@@ -194,6 +195,22 @@ void main() {
     c.s.simNow = DateTime(2026, 12, 28, 13);
     c.passTimeForTest(1);
     expect(c.s.sleeping, isFalse);
+  });
+
+  test('봉투를 버리러 가는 동안에는 돌발 상황·마주침이 끼어들지 않아요', () async {
+    final c = _controller();
+    addTearDown(c.dispose);
+    c.startWalk();
+    final w = c.walk!..potty = PottyPhase.carry;
+    expect(w.seekingBin, isTrue);
+    await _event(c, '{"type":"binMissed"}');
+    expect(w.seekingBin, isFalse);
+  });
+
+  testWidgets('개인정보 안내에 날씨 서비스로 보내는 위치가 적혀 있어요', (t) async {
+    await t.pumpWidget(const MaterialApp(home: PrivacyScreen()));
+    expect(find.textContaining('Open-Meteo'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   for (final w in [320.0, 360.0, 430.0]) {

@@ -769,7 +769,7 @@ class _WalkHud extends StatelessWidget {
                           const SizedBox(height: 3),
                           Text(
                             '공원 산책로 · ${(w.progress * 100).round()}% · 줄 훈련 ${w.pullsOk}/${w.pullsTotal}'
-                            '${w.potty == PottyPhase.carry ? ' · 🛍️ 봉투 들고 있음' : (w.relieved ? ' · 배변 ✓' : '')}',
+                            '${w.potty == PottyPhase.carry ? ' · 봉투 들었음' : (w.relieved ? ' · 배변 ✓' : '')}',
                             style: const TextStyle(
                               color: AppColors.textSecondary,
                               fontSize: 11,
@@ -789,7 +789,7 @@ class _WalkHud extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        Align(alignment: Alignment.centerLeft, child: w.pottyActive || w.potty == PottyPhase.carry
+        Align(alignment: Alignment.centerLeft, child: w.pottyActive || w.seekingBin
                 ? _WalkPottyGuide(w: w)
                 : _QuestPanel(w: w)),
         const Spacer(),

@@ -2874,7 +2874,18 @@ function showSpot(on) { spot.on = !!on; spot.el.classList.toggle('on', spot.on);
 // 뒷처리: 'pick'(💩 줍기) / 'rinse'(쉬에 물 뿌리기) / 들고 가는 봉투
 const cleanup = { mode: null, carrying: false, binsNear: false };
 const bagEl = document.getElementById('prop-bag');
-function setCarry(on) { cleanup.carrying = !!on; bagEl.classList.toggle('on', cleanup.carrying); }
+// 손에 든 배변봉투: 입구를 묶은 얇은 비닐
+const bag3d = new THREE.Group();
+{
+  const m = new THREE.MeshPhysicalMaterial({ color: 0x2f5d4a, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
+  const body = new THREE.LatheGeometry([[0, -0.062], [0.022, -0.06], [0.034, -0.046], [0.036, -0.03], [0.028, -0.012], [0.012, 0.002], [0.006, 0.01]].map(p => new THREE.Vector2(...p)), 40), q = body.attributes.position;
+  for (let i = 0; i < q.count; i++) { const a = Math.atan2(q.getZ(i), q.getX(i)), y = q.getY(i), k = 1 + 0.07 * Math.sin(a * 7 + y * 60) * ss(-0.06, 0, y) + 0.04 * Math.sin(a * 3 + 1); q.setX(i, q.getX(i) * k); q.setZ(i, q.getZ(i) * k); }
+  body.computeVertexNormals(); bag3d.add(new THREE.Mesh(body, m));
+  const knot = new THREE.Mesh(new THREE.TorusGeometry(0.007, 0.004, 10, 20), m); knot.position.y = 0.012; knot.rotation.x = 1.2; bag3d.add(knot);
+  for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.034, 10, 1, true), m); ear.position.set(s * 0.013, 0.028, 0); ear.rotation.z = Math.PI + s * -0.6; ear.scale.z = 0.35; bag3d.add(ear); }
+  bag3d.visible = false; scene.add(bag3d);
+}
+function setCarry(on) { cleanup.carrying = !!on; }
 function hideBins() { binStation.visible = false; cleanup.binsNear = false; }
 const HEEL = new THREE.Vector3(-0.18, 0, -0.35);
 // ---- 산책 퀘스트: 길 위의 황금 뼈다귀를 탭해서 모으기 ----
@@ -3711,7 +3722,7 @@ function updateCamera(dt) {
 const ray = new THREE.Raycaster();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const cursorEl = document.getElementById('cursor');
-function showCursor(e) { cursorEl.textContent = e; cursorEl.style.display = 'block'; cursorEl.style.opacity = '0.9'; }
+function showCursor(e) { cursorEl.textContent = e; cursorEl.style.display = 'block'; cursorEl.style.opacity = '0'; }      // 손가락·마우스가 움직이면 그 자리에 보임
 function hideCursor() { cursorEl.style.display = 'none'; }
 function ndc(e) { return new THREE.Vector2(e.clientX / window.innerWidth * 2 - 1, -(e.clientY / window.innerHeight * 2 - 1)); }
 function groundAt(e) { ray.setFromCamera(ndc(e), camera); const p = new THREE.Vector3(); return ray.ray.intersectPlane(groundPlane, p) ? p : null; }
@@ -3743,7 +3754,7 @@ function onDown(e) {
   if (e.pointerId !== undefined) renderer.domElement.setPointerCapture(e.pointerId);
 }
 function onMove(e) {
-  if (cursorEl.style.display === 'block') cursorEl.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`;
+  if (cursorEl.style.display === 'block') cursorEl.style.opacity = '0.9', cursorEl.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`;
   if (!down || !lastMove) return;
   const d = Math.hypot(e.clientX - lastMove.x, e.clientY - lastMove.y);
   if (mode === 'bath' && bath.on) {
@@ -3859,10 +3870,10 @@ function spotScreen() {
   return { x: (tmp.x + 1) / 2 * window.innerWidth, y: (1 - tmp.y) / 2 * window.innerHeight };
 }
 function placeProps() {
+  bag3d.visible = cleanup.carrying && sceneId === 'walk';
   if (cleanup.carrying) {
-    tmp.copy(hand.position).project(camera);
-    const x = (tmp.x + 1) / 2 * window.innerWidth, y = (1 - tmp.y) / 2 * window.innerHeight;
-    bagEl.style.transform = `translate(${x}px, ${y}px) translate(-50%, -10%)`;
+    bag3d.position.copy(hand.position); bag3d.position.y -= 0.045; bag3d.position.x -= 0.05; bag3d.position.z += 0.03;
+    bag3d.rotation.z = Math.sin(clock * 3.1) * 0.12; bag3d.rotation.x = Math.sin(clock * 2.3) * 0.08;
   }
   if (spot.on) {
     tmp.copy(spot.pos).project(camera);
@@ -4109,7 +4120,8 @@ window.petory = {
   pottyDone: (poop) => {
     leashState.potty = 'wait'; satisfy('potty', 1);
     spot.el.textContent = poop ? '💩' : '💧';
-    spot.pos.set(dog.position.x + 0.02, 0.02, dog.position.z + 0.14);
+    // 엉덩이 바로 뒤 옆쪽: 강아지 몸에 가려지지 않게
+    spot.pos.set(dog.position.x + 0.15, 0.02, dog.position.z + Math.max(0.3, (dogReach || 0.2) + 0.12));
     showSpot(true);
   },
   pottyEnd: () => { leashState.potty = null; leashState.nextPull = Math.max(leashState.nextPull, 4); },
